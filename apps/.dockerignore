@@ -1,0 +1,13 @@
+node_modules/
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+ios/
+android/
+example/
+.env*
+.npmrc
+.git/
+.claude/
+.vscode/
