@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Andyvo1009/w2e/backend/internal/auth"
 	"github.com/Andyvo1009/w2e/backend/internal/config"
 	"github.com/Andyvo1009/w2e/backend/internal/database"
 	"github.com/Andyvo1009/w2e/backend/internal/server"
@@ -24,7 +25,11 @@ func main() {
 }
 
 func run(ctx context.Context) error {
-	cfg, err := config.Load()
+	cfg, err := config.LoadSystemConfig()
+	if err != nil {
+		return err
+	}
+	authConfig, err := config.LoadAuthConfig()
 	if err != nil {
 		return err
 	}
@@ -37,9 +42,14 @@ func run(ctx context.Context) error {
 	}
 	defer db.Close()
 
+	var authHandler *auth.Handler
+	if authConfig.GoogleClientID != "" {
+		authHandler = auth.NewHandler(auth.NewService(auth.NewPostgresRepo(db), authConfig.JWTSecret, authConfig.GoogleClientID))
+	}
+
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           server.NewRouter(),
+		Handler:           server.NewRouter(authHandler),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
