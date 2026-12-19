@@ -25,7 +25,7 @@ This monorepo builds the Expo app and Go backend independently.
 ├── docker-compose.yaml  # Local PostgreSQL
 ├── Makefile
 ├── plan.md
-└── .github/workflows/ci.yml
+└── .github/workflows/     # Backend and mobile CI
 ```
 
 - Before editing, inspect the relevant code, nearby tests, existing configuration, and any nested AGENTS.md.
@@ -50,7 +50,7 @@ make backend
 - Run the long-lived mobile and backend processes in separate terminals. `make mobile` starts Expo on the host. `make infra-up` starts only PostgreSQL and waits for readiness.
 - The local database uses `docker-compose.yaml` and a named volume. See `README.md` for the development connection URL.
 - `backend/cmd/api/main.go` is the backend entry point. Start it with `make backend` after PostgreSQL is ready.
-- GitHub Actions runs npm setup, Expo lint, generated Expo types, and TypeScript checks from `apps/`. Run the applicable Go checks locally for backend changes.
+- Mobile CI installs npm dependencies, runs Expo lint, generates Expo types, and typechecks from `apps/`. Backend CI runs `go test`, `go vet`, and `go build` from `backend/`. Each workflow runs for changes to its own area or when started manually.
 
 ## 3. Backend (Go)
 

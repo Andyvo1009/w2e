@@ -1,17 +1,23 @@
-name: CI
+name: Mobile CI
 
 on:
   pull_request:
     branches: [main]
+    paths:
+      - 'apps/**'
+      - '.github/workflows/mobile-ci.yml'
   push:
     branches: [main]
+    paths:
+      - 'apps/**'
+      - '.github/workflows/mobile-ci.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: mobile-ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
