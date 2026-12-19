@@ -1,41 +1,41 @@
-This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+# Mobile development
 
-## Expo has changed — do not trust your training data
+`apps/` is the Expo project root. Follow the repository-wide [AGENTS.md](../AGENTS.md) for pilot scope, API contracts, privacy, and rewards rules. Prioritize mobile-first patterns, performance, and compatibility on iOS and Android.
 
-Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
+## Expo documentation
 
-1. Read the major version of the `expo` package in `package.json`.
-2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
-3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
+Before changing an Expo, EAS, or React Native API, read the Expo major version in `apps/package.json` and fetch the matching SDK reference at `https://docs.expo.dev/versions/v<major>.0.0/`. The project currently uses SDK 58. For other Expo topics, follow the relevant page from the [Expo documentation index](https://docs.expo.dev/llms.txt).
 
 ## Commands
 
-Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
+Use npm and the checked-in `apps/package-lock.json`. Run `make mobile` from the repository root to start Expo locally. Keep Docker Compose for infrastructure.
 
-```bash
-npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
-npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
-npx expo-doctor             # diagnose dependency and config issues
-npx expo install --fix      # fix incompatible package versions
+Run Expo commands from `apps/`. Use `npx expo install <package>` for SDK dependencies, `npx expo-doctor` to diagnose compatibility, and `npx expo install --fix` when correcting SDK dependency versions.
+
+Run the same lint and type checks as CI. Generate Expo Router types before typechecking a clean checkout.
+
+```sh
+npm ci
+npm run lint
+npx --no-install expo customize tsconfig.json
+npx --no-install tsc --noEmit
 ```
 
-Run lint and typecheck before declaring any task done.
+Keep generated `expo-env.d.ts` and `.expo/` files out of Git.
 
 ## Navigation & Routing
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
+- Use **Expo Router** for navigation. Put screen routes and `_layout.tsx` files in `apps/src/app/`. Put components, hooks, and business logic elsewhere under `apps/src/`.
 - Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
 - Docs: https://docs.expo.dev/router/introduction.md
 
 ## Building with EAS
 
-Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
-Docs: https://docs.expo.dev/eas/index.md
+Use `npx eas-cli@latest <command>` from `apps/` for authorized cloud builds, submissions, and over-the-air updates. Check the project's EAS configuration and the [EAS documentation](https://docs.expo.dev/eas/index.md) before running a release command.
 
 ## Rules
 
-- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
-- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+- Use Continuous Native Generation. Configure native behavior in `apps/app.json` and config plugins. Let Expo generate `apps/ios/` and `apps/android/`.
+- Use a development build for native modules unavailable in Expo Go. Run `npx expo run:ios` or `npx expo run:android` locally, or use the configured EAS development build profile.
+- Check available skills and prefer SDK-compatible Expo modules when adding dependencies.
+- Validate HealthKit and Health Connect separately on physical devices. Handle denied and revoked permissions, offline sync, and foreground resume. Keep GPS recording opt-in and outside the daily step-earning path.
