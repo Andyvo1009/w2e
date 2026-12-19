@@ -19,6 +19,9 @@ jobs:
     name: Lint and typecheck
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps
 
     steps:
       - name: Check out the repository
@@ -31,6 +34,7 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+          cache-dependency-path: apps/package-lock.json
 
       - name: Install dependencies
         id: install
@@ -41,4 +45,6 @@ jobs:
 
       - name: Typecheck
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: npx --no-install tsc --noEmit
+        run: |
+          npx --no-install expo customize tsconfig.json
+          npx --no-install tsc --noEmit
