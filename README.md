@@ -29,3 +29,18 @@ Under `/api/v1`, mobile exchanges a Google ID token using `POST /auth/google` wi
 and `user`. Send the access token as `Authorization: Bearer …` to `GET /me`. Send
 `{"refresh_token":"..."}` to `POST /auth/refresh` to rotate the session token or
 `POST /auth/logout` to end that session. After expiry, users can sign in through Google again.
+
+For the mobile sign-in flow, create Google OAuth clients for the web audience and for the
+iOS bundle ID and Android package/signing certificate used by the app. Set these public
+variables in `apps/.env.local` or the development build environment:
+
+| Variable | Value |
+| --- | --- |
+| `EXPO_PUBLIC_API_URL` | Backend origin reachable by the device, such as your development machine's LAN address and API port |
+| `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | The same OAuth web client ID used by `GOOGLE_CLIENT_ID` |
+| `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | The platform OAuth client ID for iOS |
+| `IOS_BUNDLE_IDENTIFIER` | Bundle identifier registered for the iOS client |
+| `ANDROID_PACKAGE` | Package name registered for the Android client |
+
+Use an iOS or Android development build for Google sign-in. For a local build, run
+`npx expo run:ios` or `npx expo run:android` from `apps/`.
