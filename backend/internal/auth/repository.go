@@ -12,9 +12,10 @@ import (
 var ErrInvalidSession = errors.New("invalid or expired session")
 
 type User struct {
-	ID       string `json:"id"`
-	Email    string `json:"email"`
-	FullName string `json:"full_name"`
+	ID            string `json:"id"`
+	Email         string `json:"email"`
+	FullName      string `json:"full_name"`
+	DailyStepGoal *int32 `json:"daily_step_goal"`
 }
 
 type sessionRecord struct {
@@ -45,8 +46,8 @@ func (r *PostgresRepo) FindOrCreateByIdentity(ctx context.Context, provider, pro
 	err = tx.QueryRow(ctx, `
 		INSERT INTO users (id, email, full_name)
 		VALUES (gen_random_uuid(), NULLIF($1, ''), NULLIF($2, ''))
-		RETURNING id::text, COALESCE(email, ''), COALESCE(full_name, '')
-	`, email, fullName).Scan(&user.ID, &user.Email, &user.FullName)
+		RETURNING id::text, COALESCE(email, ''), COALESCE(full_name, ''), daily_step_goal
+	`, email, fullName).Scan(&user.ID, &user.Email, &user.FullName, &user.DailyStepGoal)
 	if err != nil {
 		return User{}, err
 	}
@@ -74,11 +75,11 @@ func (r *PostgresRepo) FindOrCreateByIdentity(ctx context.Context, provider, pro
 func (r *PostgresRepo) findIdentity(ctx context.Context, provider, providerUserID string) (User, error) {
 	var user User
 	err := r.db.QueryRow(ctx, `
-		SELECT u.id::text, COALESCE(u.email, ''), COALESCE(u.full_name, '')
+		SELECT u.id::text, COALESCE(u.email, ''), COALESCE(u.full_name, ''), u.daily_step_goal
 		FROM auth_identities ai
 		JOIN users u ON u.id = ai.user_id
 		WHERE ai.provider = $1 AND ai.provider_user_id = $2
-	`, provider, providerUserID).Scan(&user.ID, &user.Email, &user.FullName)
+	`, provider, providerUserID).Scan(&user.ID, &user.Email, &user.FullName, &user.DailyStepGoal)
 	return user, err
 }
 
@@ -97,8 +98,8 @@ func (r *PostgresRepo) RotateSession(ctx context.Context, previous, next []byte)
 		UPDATE auth_sessions s SET refresh_hash = $2
 		FROM users u
 		WHERE s.refresh_hash = $1 AND s.expires_at > NOW() AND u.id = s.user_id
-		RETURNING s.id::text, u.id::text, COALESCE(u.email, ''), COALESCE(u.full_name, '')
-	`, previous, next).Scan(&session.ID, &session.User.ID, &session.User.Email, &session.User.FullName)
+		RETURNING s.id::text, u.id::text, COALESCE(u.email, ''), COALESCE(u.full_name, ''), u.daily_step_goal
+	`, previous, next).Scan(&session.ID, &session.User.ID, &session.User.Email, &session.User.FullName, &session.User.DailyStepGoal)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return sessionRecord{}, ErrInvalidSession
 	}
@@ -108,10 +109,23 @@ func (r *PostgresRepo) RotateSession(ctx context.Context, previous, next []byte)
 func (r *PostgresRepo) SessionUser(ctx context.Context, sessionID, userID string) (User, error) {
 	var user User
 	err := r.db.QueryRow(ctx, `
-		SELECT u.id::text, COALESCE(u.email, ''), COALESCE(u.full_name, '')
+		SELECT u.id::text, COALESCE(u.email, ''), COALESCE(u.full_name, ''), u.daily_step_goal
 		FROM auth_sessions s JOIN users u ON u.id = s.user_id
 		WHERE s.id = $1 AND u.id = $2 AND s.expires_at > NOW()
-	`, sessionID, userID).Scan(&user.ID, &user.Email, &user.FullName)
+	`, sessionID, userID).Scan(&user.ID, &user.Email, &user.FullName, &user.DailyStepGoal)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return User{}, ErrInvalidSession
+	}
+	return user, err
+}
+
+func (r *PostgresRepo) UpdateProfile(ctx context.Context, userID, fullName string, dailyStepGoal *int32) (User, error) {
+	var user User
+	err := r.db.QueryRow(ctx, `
+		UPDATE users SET full_name = NULLIF($2, ''), daily_step_goal = $3
+		WHERE id = $1
+		RETURNING id::text, COALESCE(email, ''), COALESCE(full_name, ''), daily_step_goal
+	`, userID, fullName, dailyStepGoal).Scan(&user.ID, &user.Email, &user.FullName, &user.DailyStepGoal)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return User{}, ErrInvalidSession
 	}

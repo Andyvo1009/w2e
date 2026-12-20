@@ -5,7 +5,10 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"errors"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"google.golang.org/api/idtoken"
 )
@@ -15,7 +18,10 @@ const (
 	refreshTTL = 30 * 24 * time.Hour
 )
 
-var ErrInvalidIdentity = errors.New("invalid Google identity")
+var (
+	ErrInvalidIdentity = errors.New("invalid Google identity")
+	ErrInvalidProfile  = errors.New("invalid profile values")
+)
 
 type identity struct {
 	subject string
@@ -103,6 +109,15 @@ func (s *Service) Authenticate(ctx context.Context, access string) (User, error)
 		return User{}, ErrInvalidSession
 	}
 	return s.repo.SessionUser(ctx, claims.SessionID, claims.Subject)
+}
+
+func (s *Service) UpdateProfile(ctx context.Context, userID, fullName string, dailyStepGoal *int32) (User, error) {
+	fullName = strings.TrimSpace(fullName)
+	if utf8.RuneCountInString(fullName) > 100 || strings.ContainsFunc(fullName, unicode.IsControl) ||
+		(dailyStepGoal != nil && *dailyStepGoal <= 0) {
+		return User{}, ErrInvalidProfile
+	}
+	return s.repo.UpdateProfile(ctx, userID, fullName, dailyStepGoal)
 }
 
 func (s *Service) session(user User, id, refresh string) (Session, error) {

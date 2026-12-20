@@ -9,6 +9,9 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { WebBadge } from '@/components/web-badge';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { useAuth } from '@/features/auth/session-context';
+
+const stepsFormat = new Intl.NumberFormat('vi-VN');
 
 function getDevMenuHint() {
   if (Platform.OS === 'web') {
@@ -30,12 +33,18 @@ function getDevMenuHint() {
 }
 
 export default function HomeScreen() {
+  const { session } = useAuth();
+  const goal = session?.user.daily_step_goal;
+
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <Link href="/account">
           <ThemedText type="linkPrimary">Tài khoản</ThemedText>
         </Link>
+        <ThemedText type="small">
+          {goal == null ? 'Chưa đặt mục tiêu bước chân' : `Mục tiêu mỗi ngày: ${stepsFormat.format(goal)} bước`}
+        </ThemedText>
         <ThemedView style={styles.heroSection}>
           <AnimatedIcon />
           <ThemedText type="title" style={styles.title}>

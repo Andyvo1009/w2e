@@ -10,12 +10,24 @@ Run these commands from the repository root. Start the mobile app and backend in
 | Command | Starts |
 | --- | --- |
 | `make infra-up` | Local PostgreSQL. The command waits for the database to be ready. |
+| `make migrate` | Applies pending SQL migrations with Flyway. Compose waits for PostgreSQL. |
 | `make backend` | The Go API in `backend/cmd/api` on port 8080. Start PostgreSQL first. |
 | `make mobile` | The Expo dev server on port 8081. Install the app dependencies first with `npm --prefix apps ci`. |
 
 The default local database URL is `postgres://postgres:postgres@127.0.0.1:5432/walkearn?sslmode=disable`. Export `DATABASE_URL` to use another database or `PORT` to change the API port. The health endpoint is [localhost:8080/health](http://localhost:8080/health). Use `make infra-down` to stop PostgreSQL and keep its data.
 
 See the [mobile app README](apps/README.md) for platform and development instructions.
+
+### Database migrations
+
+Run `make migrate` on a fresh local database. If you already ran the SQL files
+with the old Makefile, run `make migrate-baseline` once, then `make migrate`.
+The baseline is version 0, so Flyway records the three existing, idempotent
+schema setup scripts and applies the profile migration. Existing rows are retained.
+
+Add new files under `backend/migrations` using Flyway's
+`V<number>__<description>.sql` naming. Keep applied migration contents unchanged.
+Inspect local history with `docker compose run --rm flyway info`.
 
 ## Pilot authentication
 
@@ -63,3 +75,12 @@ five guesses. Apply request rate limits at the API ingress when exposing it publ
 
 Google and email are separate sign-in identities. Keep using the same method for
 an existing account until account linking is supported.
+
+### Profile and daily step goal
+
+`GET /api/v1/me` returns the signed-in user's profile. Send a bearer access token
+with `PUT /api/v1/me` to update the display name and goal. The email remains
+read-only. For example, send `{"full_name":"An Nguyễn","daily_step_goal":6500}`.
+The API returns the saved profile, including its `id` and `email`. Use an empty
+name to clear it or `null` to clear the goal. A goal must be a positive integer
+when set. New and existing accounts start without a goal.
