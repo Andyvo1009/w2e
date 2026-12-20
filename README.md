@@ -20,14 +20,14 @@ See the [mobile app README](apps/README.md) for platform and development instruc
 
 ### Database migrations
 
-Run `make migrate` on a fresh local database. If you already ran the SQL files
-with the old Makefile, run `make migrate-baseline` once, then `make migrate`.
-The baseline is version 0, so Flyway records the three existing, idempotent
-schema setup scripts and applies the profile migration. Existing rows are retained.
+Run `make migrate` for a fresh database. If your local database was migrated
+by the previous Makefile, run `make migrate-baseline` once, then
+`make migrate`. Flyway starts at version 0 and records the three existing,
+idempotent setup scripts while preserving data.
 
-Add new files under `backend/migrations` using Flyway's
-`V<number>__<description>.sql` naming. Keep applied migration contents unchanged.
-Inspect local history with `docker compose run --rm flyway info`.
+Name new files in `backend/migrations` using `V<number>__<description>.sql`.
+Keep the contents of migrations that have already run. Inspect the migration
+history with `docker compose run --rm flyway info`.
 
 ## Pilot authentication
 
