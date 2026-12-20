@@ -1,7 +1,7 @@
 import { createContext, type PropsWithChildren, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { AuthAPIError, type AuthUser, exchangeEmailCode, exchangeGoogleToken, refreshSession, revokeSession, type Session } from './api';
+import { AuthAPIError, type AuthUser, exchangeEmailCode, exchangeGoogleToken, type ProfileUpdate, refreshSession, revokeSession, saveProfile, type Session } from './api';
 import { clearGoogleSignIn, getGoogleIDToken } from './google';
 import { deleteRefreshToken, readRefreshToken, writeRefreshToken } from './session-storage';
 
@@ -14,6 +14,7 @@ type AuthContextValue = {
   restore: () => Promise<void>;
   signIn: () => Promise<void>;
   signInWithEmail: (email: string, code: string) => Promise<void>;
+  updateProfile: (profile: ProfileUpdate) => Promise<AuthUser>;
   signOut: () => Promise<void>;
 };
 
@@ -99,6 +100,21 @@ export function AuthProvider({ children }: PropsWithChildren) {
   });
   const signInWithEmail = (email: string, code: string) => finishSignIn(() => exchangeEmailCode(email, code));
 
+  async function updateProfile(profile: ProfileUpdate) {
+    if (!session) throw new AuthAPIError(401);
+    if (changingAccount.current) throw new Error('An account operation is already running');
+    changingAccount.current = true;
+    try {
+      await refreshing.current;
+      const user = await saveProfile(session.accessToken, profile);
+      setSession((active) => active?.user.id === user.id ? { ...active, user } : active);
+      return user;
+    } finally {
+      changingAccount.current = false;
+      if (Date.now() + refreshEarly >= session.expiresAt) void restore();
+    }
+  }
+
   const signOut = useCallback(async () => {
     if (changingAccount.current) return;
     changingAccount.current = true;
@@ -116,7 +132,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ session, loading, recoveryMessage, restore, signIn, signInWithEmail, signOut }}>
+    <AuthContext.Provider value={{ session, loading, recoveryMessage, restore, signIn, signInWithEmail, updateProfile, signOut }}>
       {children}
     </AuthContext.Provider>
   );

@@ -36,6 +36,7 @@ func (h *Handler) Register(r chi.Router) {
 		r.Post("/logout", h.logout)
 	})
 	r.With(h.RequireAuth).Get("/me", h.me)
+	r.With(h.RequireAuth).Put("/me", h.updateProfile)
 }
 
 type emailCodeRequest struct {
@@ -145,6 +146,29 @@ func UserFromContext(ctx context.Context) (User, bool) {
 func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 	user, _ := UserFromContext(r.Context())
 	writeJSON(w, http.StatusOK, user)
+}
+
+func (h *Handler) updateProfile(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		FullName      *string `json:"full_name"`
+		DailyStepGoal *int32  `json:"daily_step_goal"`
+	}
+	if !readJSON(w, r, &request) || request.FullName == nil {
+		writeError(w, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	user, _ := UserFromContext(r.Context())
+	saved, err := h.service.UpdateProfile(r.Context(), user.ID, *request.FullName, request.DailyStepGoal)
+	switch {
+	case errors.Is(err, ErrInvalidProfile):
+		writeError(w, http.StatusBadRequest, "invalid_profile")
+	case errors.Is(err, ErrInvalidSession):
+		writeError(w, http.StatusUnauthorized, "invalid_session")
+	case err != nil:
+		writeError(w, http.StatusInternalServerError, "internal_error")
+	default:
+		writeJSON(w, http.StatusOK, saved)
+	}
 }
 
 func (h *Handler) writeSession(w http.ResponseWriter, session Session, err error) {

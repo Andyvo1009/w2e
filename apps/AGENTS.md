@@ -29,6 +29,11 @@ Keep generated `expo-env.d.ts` and `.expo/` files out of Git.
 - Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
 - Docs: https://docs.expo.dev/router/introduction.md
 
+## UI styles
+
+- Use Canva page 13 as the design reference. Keep palette values in `src/styles/palette.json` and typography, spacing, radii, and sizes in `src/styles/tokens.ts`.
+- Use the shared styles in `src/styles/` for controls, navigation, and screen layouts. Keep static style declarations out of screens and reuse a token when a design value repeats.
+
 ## Building with EAS
 
 Use `npx eas-cli@latest <command>` from `apps/` for authorized cloud builds, submissions, and over-the-air updates. Check the project's EAS configuration and the [EAS documentation](https://docs.expo.dev/eas/index.md) before running a release command.

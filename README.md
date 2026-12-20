@@ -75,3 +75,12 @@ five guesses. Apply request rate limits at the API ingress when exposing it publ
 
 Google and email are separate sign-in identities. Keep using the same method for
 an existing account until account linking is supported.
+
+### Profile and daily step goal
+
+`GET /api/v1/me` returns the signed-in user's profile. Send a bearer access token
+with `PUT /api/v1/me` to update the display name and goal. The email remains
+read-only. For example, send `{"full_name":"An Nguyễn","daily_step_goal":6500}`.
+The API returns the saved profile, including its `id` and `email`. Use an empty
+name to clear it or `null` to clear the goal. A goal must be a positive integer
+when set. New and existing accounts start without a goal.

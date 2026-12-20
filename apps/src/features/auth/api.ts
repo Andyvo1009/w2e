@@ -6,6 +6,12 @@ export type AuthUser = {
   id: string;
   email: string;
   full_name: string;
+  daily_step_goal?: number | null;
+};
+
+export type ProfileUpdate = {
+  full_name: string;
+  daily_step_goal: number | null;
 };
 
 export type Session = {
@@ -21,15 +27,22 @@ export class AuthAPIError extends Error {
   }
 }
 
-async function request<T>(path: string, body: Record<string, string>): Promise<T> {
+async function request<T>(
+  path: string,
+  body: Record<string, unknown>,
+  { method = 'POST', accessToken }: { method?: 'POST' | 'PUT'; accessToken?: string } = {},
+): Promise<T> {
   if (!apiURL) throw new Error('Missing authentication API URL');
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12000);
   try {
-    const response = await fetch(`${apiURL}/api/v1/auth/${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+    const response = await fetch(`${apiURL}/api/v1/${path}`, {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
+      },
       body: JSON.stringify(body),
       signal: controller.signal,
     });
@@ -42,21 +55,25 @@ async function request<T>(path: string, body: Record<string, string>): Promise<T
 }
 
 export function exchangeGoogleToken(idToken: string) {
-  return request<Session>('google', { id_token: idToken });
+  return request<Session>('auth/google', { id_token: idToken });
 }
 
 export function requestEmailCode(email: string) {
-  return request<void>('email/code', { email });
+  return request<void>('auth/email/code', { email });
 }
 
 export function exchangeEmailCode(email: string, code: string) {
-  return request<Session>('email/verify', { email, code });
+  return request<Session>('auth/email/verify', { email, code });
 }
 
 export function refreshSession(refreshToken: string) {
-  return request<Session>('refresh', { refresh_token: refreshToken });
+  return request<Session>('auth/refresh', { refresh_token: refreshToken });
 }
 
 export function revokeSession(refreshToken: string) {
-  return request<void>('logout', { refresh_token: refreshToken });
+  return request<void>('auth/logout', { refresh_token: refreshToken });
+}
+
+export function saveProfile(accessToken: string, profile: ProfileUpdate) {
+  return request<AuthUser>('me', profile, { method: 'PUT', accessToken });
 }

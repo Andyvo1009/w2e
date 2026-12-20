@@ -81,6 +81,7 @@ func TestSessionLifecycle(t *testing.T) {
 	}
 
 	call(http.MethodGet, "/me", "", "", http.StatusUnauthorized)
+	call(http.MethodPut, "/me", `{"full_name":"Test","daily_step_goal":6500}`, "", http.StatusUnauthorized)
 	call(http.MethodPost, "/auth/google", `{"id_token":"invalid"}`, "", http.StatusUnauthorized)
 	session := decodeSession(call(http.MethodPost, "/auth/google", `{"id_token":"test-identity"}`, "", http.StatusOK))
 	testUserID = session.User.ID
@@ -93,14 +94,45 @@ func TestSessionLifecycle(t *testing.T) {
 	if err := json.NewDecoder(response.Body).Decode(&user); err != nil || user.ID != testUserID {
 		t.Fatalf("/me did not return the authenticated user: %v", err)
 	}
+	if user.DailyStepGoal != nil {
+		t.Fatal("new users must start without a step goal")
+	}
+
+	for _, body := range []string{
+		`{"full_name":"Test","daily_step_goal":0}`,
+		`{"full_name":"Test","daily_step_goal":1.5}`,
+		`{"full_name":"Test","daily_step_goal":2147483648}`,
+		`{"id":"another-user","full_name":"Test","daily_step_goal":6500}`,
+		`{"email":"other@example.com","full_name":"Test","daily_step_goal":6500}`,
+		`{"daily_step_goal":6500}`,
+	} {
+		call(http.MethodPut, "/me", body, session.AccessToken, http.StatusBadRequest)
+	}
+	response = call(http.MethodPut, "/me", `{"full_name":"  An Nguyễn  ","daily_step_goal":6500}`, session.AccessToken, http.StatusOK)
+	if err := json.NewDecoder(response.Body).Decode(&user); err != nil ||
+		user.ID != testUserID || user.Email != "test@example.com" || user.FullName != "An Nguyễn" ||
+		user.DailyStepGoal == nil || *user.DailyStepGoal != 6500 {
+		t.Fatalf("profile update did not return the saved profile: %+v, %v", user, err)
+	}
+	response = call(http.MethodGet, "/me", "", again.AccessToken, http.StatusOK)
+	if err := json.NewDecoder(response.Body).Decode(&user); err != nil || user.DailyStepGoal == nil || *user.DailyStepGoal != 6500 {
+		t.Fatalf("other sessions should read the saved goal: %+v, %v", user, err)
+	}
 
 	next := decodeSession(call(http.MethodPost, "/auth/refresh", refreshBody(session.RefreshToken), "", http.StatusOK))
 	if next.RefreshToken == session.RefreshToken {
 		t.Fatal("refresh must rotate the token")
+	}
+	if next.User.DailyStepGoal == nil || *next.User.DailyStepGoal != 6500 {
+		t.Fatal("refreshed sessions should include the saved step goal")
 	}
 	call(http.MethodPost, "/auth/refresh", refreshBody(session.RefreshToken), "", http.StatusUnauthorized)
 	call(http.MethodPost, "/auth/logout", refreshBody(next.RefreshToken), "", http.StatusNoContent)
 	call(http.MethodGet, "/me", "", next.AccessToken, http.StatusUnauthorized)
 	call(http.MethodPost, "/auth/refresh", refreshBody(next.RefreshToken), "", http.StatusUnauthorized)
 	call(http.MethodGet, "/me", "", again.AccessToken, http.StatusOK)
+	response = call(http.MethodPut, "/me", `{"full_name":"","daily_step_goal":null}`, again.AccessToken, http.StatusOK)
+	if err := json.NewDecoder(response.Body).Decode(&user); err != nil || user.FullName != "" || user.DailyStepGoal != nil {
+		t.Fatalf("profile fields should be clearable: %+v, %v", user, err)
+	}
 }

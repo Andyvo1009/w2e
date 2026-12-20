@@ -2,6 +2,8 @@ import type { AnimationItem } from 'lottie-web';
 import { useEffect, useRef } from 'react';
 import { useReducedMotion } from 'react-native-reanimated';
 
+import { walkWebStyle } from '@/styles/components';
+
 const source = require('@/assets/walk.json');
 
 export function WalkAnimation() {
@@ -21,7 +23,7 @@ export function WalkAnimation() {
         renderer: 'svg',
         animationData: structuredClone(source),
         autoplay: !reduceMotion,
-        loop: false,
+        loop: !reduceMotion,
       });
     }).catch(() => undefined);
 
@@ -35,7 +37,7 @@ export function WalkAnimation() {
     <div
       aria-hidden
       ref={container}
-      style={{ width: 'min(220px, 28vh, 100%)', aspectRatio: 1, alignSelf: 'center', pointerEvents: 'none' }}
+      style={walkWebStyle}
     />
   );
 }
