@@ -45,6 +45,14 @@ export function exchangeGoogleToken(idToken: string) {
   return request<Session>('google', { id_token: idToken });
 }
 
+export function requestEmailCode(email: string) {
+  return request<void>('email/code', { email });
+}
+
+export function exchangeEmailCode(email: string, code: string) {
+  return request<Session>('email/verify', { email, code });
+}
+
 export function refreshSession(refreshToken: string) {
   return request<Session>('refresh', { refresh_token: refreshToken });
 }
