@@ -2,6 +2,8 @@ package config
 
 import (
 	"errors"
+	"net"
+	"net/mail"
 	"os"
 )
 
@@ -12,18 +14,33 @@ type SystemConfig struct {
 type AuthConfig struct {
 	GoogleClientID string
 	JWTSecret      string
+	SMTPAddress    string
+	SMTPFrom       string
+	SMTPUsername   string
+	SMTPPassword   string
 }
 
 func LoadAuthConfig() (AuthConfig, error) {
 	cfg := AuthConfig{
 		GoogleClientID: os.Getenv("GOOGLE_CLIENT_ID"),
 		JWTSecret:      os.Getenv("JWT_SECRET"),
+		SMTPAddress:    os.Getenv("SMTP_ADDR"),
+		SMTPFrom:       os.Getenv("SMTP_FROM"),
+		SMTPUsername:   os.Getenv("SMTP_USERNAME"),
+		SMTPPassword:   os.Getenv("SMTP_PASSWORD"),
 	}
-	if cfg.GoogleClientID == "" && cfg.JWTSecret == "" {
+	if cfg.GoogleClientID == "" && cfg.SMTPAddress == "" && cfg.SMTPFrom == "" && cfg.SMTPUsername == "" && cfg.SMTPPassword == "" && cfg.JWTSecret == "" {
 		return AuthConfig{}, nil
 	}
-	if cfg.GoogleClientID == "" || len(cfg.JWTSecret) < 32 {
-		return AuthConfig{}, errors.New("auth requires GOOGLE_CLIENT_ID and a JWT_SECRET of at least 32 bytes")
+	if len(cfg.JWTSecret) < 32 || (cfg.GoogleClientID == "" && cfg.SMTPAddress == "") {
+		return AuthConfig{}, errors.New("auth requires a provider and a JWT_SECRET of at least 32 bytes")
+	}
+	if cfg.SMTPAddress != "" || cfg.SMTPFrom != "" || cfg.SMTPUsername != "" || cfg.SMTPPassword != "" {
+		host, port, err := net.SplitHostPort(cfg.SMTPAddress)
+		from, fromErr := mail.ParseAddress(cfg.SMTPFrom)
+		if err != nil || host == "" || port == "" || fromErr != nil || from.Address != cfg.SMTPFrom || (cfg.SMTPUsername == "") != (cfg.SMTPPassword == "") {
+			return AuthConfig{}, errors.New("email auth requires SMTP_ADDR, SMTP_FROM and matching optional SMTP credentials")
+		}
 	}
 	return cfg, nil
 }

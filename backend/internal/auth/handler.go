@@ -13,21 +13,68 @@ import (
 
 type Handler struct {
 	service *Service
+	email   *EmailSignIn
+	google  bool
 }
 
 type userContextKey struct{}
 
-func NewHandler(service *Service) *Handler {
-	return &Handler{service: service}
+func NewHandler(service *Service, google bool, email *EmailSignIn) *Handler {
+	return &Handler{service: service, google: google, email: email}
 }
 
 func (h *Handler) Register(r chi.Router) {
 	r.Route("/auth", func(r chi.Router) {
-		r.Post("/google", h.signIn)
+		if h.google {
+			r.Post("/google", h.signIn)
+		}
+		if h.email != nil {
+			r.Post("/email/code", h.requestEmailCode)
+			r.Post("/email/verify", h.verifyEmailCode)
+		}
 		r.Post("/refresh", h.refresh)
 		r.Post("/logout", h.logout)
 	})
 	r.With(h.RequireAuth).Get("/me", h.me)
+}
+
+type emailCodeRequest struct {
+	Email string `json:"email"`
+	Code  string `json:"code,omitempty"`
+}
+
+func (h *Handler) requestEmailCode(w http.ResponseWriter, r *http.Request) {
+	var request emailCodeRequest
+	if !readJSON(w, r, &request) {
+		writeError(w, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	switch err := h.email.RequestCode(r.Context(), request.Email); {
+	case errors.Is(err, ErrInvalidEmail):
+		writeError(w, http.StatusBadRequest, "invalid_email")
+	case errors.Is(err, ErrEmailLimited):
+		w.Header().Set("Retry-After", "60")
+		writeError(w, http.StatusTooManyRequests, "retry_later")
+	case err != nil:
+		writeError(w, http.StatusServiceUnavailable, "email_unavailable")
+	default:
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func (h *Handler) verifyEmailCode(w http.ResponseWriter, r *http.Request) {
+	var request emailCodeRequest
+	if !readJSON(w, r, &request) {
+		writeError(w, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	session, err := h.email.Verify(r.Context(), request.Email, request.Code)
+	if errors.Is(err, ErrInvalidEmail) || errors.Is(err, ErrInvalidCode) {
+		writeError(w, http.StatusUnauthorized, "invalid_code")
+		return
+	}
+	h.writeSession(w, session, err)
 }
 
 func (h *Handler) signIn(w http.ResponseWriter, r *http.Request) {

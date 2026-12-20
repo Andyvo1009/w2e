@@ -72,6 +72,10 @@ func (s *Service) SignIn(ctx context.Context, token string) (Session, error) {
 	if err != nil {
 		return Session{}, err
 	}
+	return s.startSession(ctx, user)
+}
+
+func (s *Service) startSession(ctx context.Context, user User) (Session, error) {
 	refresh := rand.Text()
 	id, err := s.repo.CreateSession(ctx, user.ID, tokenHash(refresh), time.Now().Add(refreshTTL))
 	if err != nil {

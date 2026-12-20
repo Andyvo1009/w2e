@@ -49,7 +49,7 @@ func TestSessionLifecycle(t *testing.T) {
 		return identity{subject: subject, email: "test@example.com", name: "Test User"}, nil
 	}
 	router := chi.NewRouter()
-	NewHandler(service).Register(router)
+	NewHandler(service, true, nil).Register(router)
 
 	call := func(method, path, body, token string, status int) *httptest.ResponseRecorder {
 		t.Helper()

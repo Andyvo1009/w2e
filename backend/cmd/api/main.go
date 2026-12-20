@@ -43,8 +43,17 @@ func run(ctx context.Context) error {
 	defer db.Close()
 
 	var authHandler *auth.Handler
-	if authConfig.GoogleClientID != "" {
-		authHandler = auth.NewHandler(auth.NewService(auth.NewPostgresRepo(db), authConfig.JWTSecret, authConfig.GoogleClientID))
+	if authConfig.JWTSecret != "" {
+		service := auth.NewService(auth.NewPostgresRepo(db), authConfig.JWTSecret, authConfig.GoogleClientID)
+		var email *auth.EmailSignIn
+		if authConfig.SMTPAddress != "" {
+			sender := auth.SMTPSender{
+				Address: authConfig.SMTPAddress, From: authConfig.SMTPFrom,
+				Username: authConfig.SMTPUsername, Password: authConfig.SMTPPassword,
+			}
+			email = auth.NewEmailSignIn(service, sender, authConfig.JWTSecret)
+		}
+		authHandler = auth.NewHandler(service, authConfig.GoogleClientID != "", email)
 	}
 
 	srv := &http.Server{
