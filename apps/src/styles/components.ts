@@ -70,15 +70,3 @@ export const tabStyles = StyleSheet.create({
   item: { borderRadius: radius.pill, overflow: 'hidden' },
   label: typography.caption,
 });
-
-export const walkStyles = StyleSheet.create({
-  frame: { alignSelf: 'center', aspectRatio: 1 },
-  animation: { flex: 1 },
-});
-
-export const walkWebStyle = {
-  width: `min(${size.walkingArt}px, ${size.walkingViewportRatio * 100}vh, 100%)`,
-  aspectRatio: 1,
-  alignSelf: 'center',
-  pointerEvents: 'none',
-} as const;
