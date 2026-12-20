@@ -43,6 +43,15 @@ export const controlStyles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   textAction: { justifyContent: 'center', minHeight: size.minTouch, alignSelf: 'flex-start' },
+  back: {
+    width: size.minTouch,
+    height: size.minTouch,
+    borderRadius: radius.pill,
+    backgroundColor: palette.backControl,
+    alignSelf: 'flex-start',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });
 
 export const tabStyles = StyleSheet.create({

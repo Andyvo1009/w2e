@@ -30,6 +30,7 @@ function Routes() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={!signedIn || loading}>
         <Stack.Screen name="sign-in" />
+        <Stack.Screen name="email-sign-in" />
       </Stack.Protected>
       <Stack.Protected guard={signedIn && !loading}>
         <Stack.Screen name="(signed-in)" />
