@@ -22,7 +22,7 @@ This monorepo builds the Expo app and Go backend independently.
 ├── backend/
 │   ├── cmd/api/main.go
 │   └── go.mod
-├── docker-compose.yaml  # Local PostgreSQL
+├── docker-compose.yaml  # Local PostgreSQL and Flyway
 ├── Makefile
 ├── plan.md
 └── .github/workflows/     # Backend and mobile CI
@@ -44,13 +44,14 @@ Run these from the repository root:
 npm --prefix apps ci
 make mobile
 make infra-up
+make migrate
 make backend
 ```
 
 - Run the long-lived mobile and backend processes in separate terminals. `make mobile` starts Expo on the host. `make infra-up` starts only PostgreSQL and waits for readiness.
 - The local database uses `docker-compose.yaml` and a named volume. See `README.md` for the development connection URL.
-- `backend/cmd/api/main.go` is the backend entry point. Start it with `make backend` after PostgreSQL is ready.
-- Mobile CI installs npm dependencies, runs Expo lint, generates Expo types, and typechecks from `apps/`. Backend CI runs `go test`, `go vet`, and `go build` from `backend/`. Each workflow runs for changes to its own area or when started manually.
+- `backend/cmd/api/main.go` is the backend entry point. Start it with `make backend` after PostgreSQL is ready and Flyway migrations are applied.
+- Mobile CI installs npm dependencies, runs Expo lint, generates Expo types, and typechecks from `apps/`. Backend CI applies Flyway migrations to a local PostgreSQL container, then runs `go test` with PostgreSQL integration tests, `go vet`, and `go build` from `backend/`. Each workflow runs for changes to its own area or when started manually.
 
 ## 3. Backend (Go)
 
@@ -92,7 +93,7 @@ internal/activity/
 
 - Parameterize every query. Avoid constructing SQL with untrusted input.
 - Use explicit migrations, constraints, appropriate indexes and foreign keys.
-- Preserve existing migration tooling. Never modify a migration already applied to a shared environment; create a new migration.
+- Use Flyway for schema migrations. Add a new `backend/migrations/V<number>__<description>.sql` file for each schema change. Keep already applied migrations unchanged.
 - Use transactions for atomic multi-step business operations; all statements in a transaction must use the same transaction handle.
 - Keep transactions short, avoid calling external services inside them, and use row locks or atomic conditional updates where concurrent writes require protection.
 - Avoid N+1 queries; paginate unbounded collections. Add indexes based on query patterns and inspect plans for expensive queries.

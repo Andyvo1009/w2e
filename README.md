@@ -10,12 +10,24 @@ Run these commands from the repository root. Start the mobile app and backend in
 | Command | Starts |
 | --- | --- |
 | `make infra-up` | Local PostgreSQL. The command waits for the database to be ready. |
+| `make migrate` | Applies pending SQL migrations with Flyway. Compose waits for PostgreSQL. |
 | `make backend` | The Go API in `backend/cmd/api` on port 8080. Start PostgreSQL first. |
 | `make mobile` | The Expo dev server on port 8081. Install the app dependencies first with `npm --prefix apps ci`. |
 
 The default local database URL is `postgres://postgres:postgres@127.0.0.1:5432/walkearn?sslmode=disable`. Export `DATABASE_URL` to use another database or `PORT` to change the API port. The health endpoint is [localhost:8080/health](http://localhost:8080/health). Use `make infra-down` to stop PostgreSQL and keep its data.
 
 See the [mobile app README](apps/README.md) for platform and development instructions.
+
+### Database migrations
+
+Run `make migrate` for a fresh database. If your local database was migrated
+by the previous Makefile, run `make migrate-baseline` once, then
+`make migrate`. Flyway starts at version 0 and records the three existing,
+idempotent setup scripts while preserving data.
+
+Name new files in `backend/migrations` using `V<number>__<description>.sql`.
+Keep the contents of migrations that have already run. Inspect the migration
+history with `docker compose run --rm flyway info`.
 
 ## Pilot authentication
 
