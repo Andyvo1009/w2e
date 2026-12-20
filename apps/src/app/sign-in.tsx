@@ -8,9 +8,11 @@ import { ThemedText } from '@/components/themed-text';
 import { AuthAPIError, hasAuthAPI } from '@/features/auth/api';
 import { EmailSignInForm } from '@/features/auth/email-sign-in-form';
 import { googleUnavailableReason } from '@/features/auth/google';
-import { authColors, authStyles } from '@/features/auth/screen-styles';
 import { useAuth } from '@/features/auth/session-context';
 import { WalkAnimation } from '@/features/auth/walk-animation';
+import { controlStyles, textStyles } from '@/styles/components';
+import { screenStyles } from '@/styles/screens';
+import { palette } from '@/styles/tokens';
 
 export default function SignInScreen() {
   const { loading, recoveryMessage, restore, signIn } = useAuth();
@@ -38,15 +40,15 @@ export default function SignInScreen() {
   }
 
   return (
-    <SafeAreaView style={authStyles.screen}>
+    <SafeAreaView style={screenStyles.screen}>
       <StatusBar style="dark" />
-      <ScrollView contentContainerStyle={authStyles.content} keyboardShouldPersistTaps="handled">
-        <ThemedText style={authStyles.brand}>walk &amp; earn.</ThemedText>
+      <ScrollView contentContainerStyle={[screenStyles.content, screenStyles.welcome]} keyboardShouldPersistTaps="handled">
+        <ThemedText type="smallBold">walk &amp; earn.</ThemedText>
         {!emailMode && <WalkAnimation />}
-        <ThemedText accessibilityRole="header" style={authStyles.heading}>
-          {'Đi bộ nhiều hơn.\nNhận điều hay.'}
+        <ThemedText accessibilityRole="header" type="title">
+          {'Đi bộ hôm nay.\nCà phê ngày mai.'}
         </ThemedText>
-        <ThemedText style={authStyles.description}>
+        <ThemedText style={textStyles.secondary}>
           Mỗi bước chân hợp lệ giúp bạn tích điểm và đổi ưu đãi.
         </ThemedText>
 
@@ -65,15 +67,15 @@ export default function SignInScreen() {
                 }
                 void attempt(signIn);
               }}
-              style={({ pressed }) => [authStyles.button, authStyles.googleButton, (pressed || busy) && authStyles.disabled]}>
+              style={({ pressed }) => [controlStyles.button, controlStyles.google, (pressed || busy) && controlStyles.pressed]}>
               <Image
                 accessible={false}
                 source={require('@/assets/images/google-sign-in.png')}
-                style={authStyles.googleIcon}
+                style={controlStyles.googleIcon}
                 contentFit="contain"
               />
-              <ThemedText type="small" style={authStyles.googleText}>Tiếp tục với Google</ThemedText>
-              {busy && <ActivityIndicator accessibilityLabel="Đang đăng nhập" color={authColors.primary} />}
+              <ThemedText type="small" style={controlStyles.googleText}>Tiếp tục với Google</ThemedText>
+              {busy && <ActivityIndicator accessibilityLabel="Đang đăng nhập" color={palette.forest} />}
             </Pressable>
 
             <Pressable
@@ -85,24 +87,24 @@ export default function SignInScreen() {
                 if (!emailUnavailable) setEmailMode(true);
               }}
               style={({ pressed }) => [
-                authStyles.button,
-                authStyles.emailButton,
-                pressed && authStyles.emailPressed,
-                pending && authStyles.emailDisabled,
+                controlStyles.button,
+                controlStyles.secondary,
+                pressed && controlStyles.pressed,
+                pending && controlStyles.disabled,
               ]}>
-              <ThemedText type="smallBold" style={[authStyles.emailButtonText, pending && authStyles.emailDisabledText]}>
+              <ThemedText type="smallBold" style={[controlStyles.buttonText, pending && textStyles.secondary]}>
                 Tiếp tục với email
               </ThemedText>
             </Pressable>
 
             {(error || recoveryMessage) && (
-              <ThemedText accessibilityRole="alert" type="small" style={authStyles.error}>
+              <ThemedText accessibilityRole="alert" type="small" style={textStyles.error}>
                 {error ?? recoveryMessage}
               </ThemedText>
             )}
             {recoveryMessage && !emailUnavailable && (
-              <Pressable accessibilityRole="button" disabled={pending} onPress={() => void attempt(restore)}>
-                <ThemedText type="smallBold" style={authStyles.link}>Thử lại phiên đăng nhập</ThemedText>
+              <Pressable accessibilityRole="button" disabled={pending} onPress={() => void attempt(restore)} style={controlStyles.textAction}>
+                <ThemedText type="smallBold">Thử lại phiên đăng nhập</ThemedText>
               </Pressable>
             )}
           </>

@@ -2,27 +2,28 @@ import LottieView from 'lottie-react-native';
 import { Platform, View, useWindowDimensions } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
-import { Spacing } from '@/constants/theme';
+import { walkStyles } from '@/styles/components';
+import { size, spacing } from '@/styles/tokens';
 
 const source = require('@/assets/walk.json');
 
 export function WalkAnimation() {
   const reduceMotion = useReducedMotion();
   const { height, width } = useWindowDimensions();
-  const size = Math.min(220, height * 0.28, Math.max(0, width - 2 * Spacing.four));
+  const artWidth = Math.min(size.walkingArt, height * size.walkingViewportRatio, Math.max(0, width - 2 * spacing.xl));
 
   return (
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       pointerEvents="none"
-      style={{ width: size, height: size, alignSelf: 'center' }}>
+      style={[walkStyles.frame, { width: artWidth }]}>
       <LottieView
         source={source}
         autoPlay={!reduceMotion}
-        loop={false}
+        loop={!reduceMotion}
         renderMode={Platform.OS === 'android' ? 'SOFTWARE' : 'AUTOMATIC'}
-        style={{ flex: 1 }}
+        style={walkStyles.animation}
       />
     </View>
   );

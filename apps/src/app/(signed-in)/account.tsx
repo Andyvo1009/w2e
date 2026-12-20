@@ -1,13 +1,14 @@
-import { Link } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
-import { Pressable, ScrollView, TextInput } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { AuthAPIError, type AuthUser } from '@/features/auth/api';
-import { authColors, authStyles } from '@/features/auth/screen-styles';
 import { useAuth } from '@/features/auth/session-context';
+import { controlStyles, textStyles } from '@/styles/components';
+import { screenStyles } from '@/styles/screens';
+import { palette } from '@/styles/tokens';
 
 export default function AccountScreen() {
   const { session } = useAuth();
@@ -21,6 +22,8 @@ function AccountProfile({ user }: { user: AuthUser }) {
   const [pending, setPending] = useState<'save' | 'signOut' | null>(null);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
+  const dirty = fullName !== user.full_name || stepGoal !== String(user.daily_step_goal ?? '');
+  const saveDisabled = !dirty || !!pending;
 
   async function handleSave() {
     const goalText = stepGoal.trim();
@@ -65,49 +68,56 @@ function AccountProfile({ user }: { user: AuthUser }) {
   }
 
   return (
-    <SafeAreaView style={authStyles.screen}>
+    <SafeAreaView style={screenStyles.screen} edges={['top', 'left', 'right']}>
       <StatusBar style="dark" />
-      <ScrollView contentContainerStyle={authStyles.content} keyboardShouldPersistTaps="handled">
-        <Link href="/" replace asChild>
-          <Pressable accessibilityRole="link">
-            <ThemedText type="smallBold" style={authStyles.link}>Quay lại</ThemedText>
-          </Pressable>
-        </Link>
-        <ThemedText accessibilityRole="header" style={authStyles.heading}>Tài khoản</ThemedText>
-        {!!user.email && <ThemedText style={authStyles.description}>{user.email}</ThemedText>}
-        <ThemedText type="smallBold" style={authStyles.description}>Tên hiển thị</ThemedText>
-        <TextInput
-          accessibilityLabel="Tên hiển thị"
-          autoComplete="name"
-          editable={!pending}
-          onChangeText={(name) => { setFullName(name); setSaved(false); }}
-          style={authStyles.input}
-          value={fullName}
-        />
-        <ThemedText type="smallBold" style={authStyles.description}>Mục tiêu bước chân mỗi ngày</ThemedText>
-        <TextInput
-          accessibilityLabel="Mục tiêu bước chân mỗi ngày"
-          editable={!pending}
-          inputMode="numeric"
-          onChangeText={(goal) => { setStepGoal(goal); setSaved(false); }}
-          placeholder="Chưa đặt mục tiêu"
-          placeholderTextColor={authColors.muted}
-          style={authStyles.input}
-          value={stepGoal}
-        />
+      <ScrollView
+        contentContainerStyle={screenStyles.content}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets>
+        <ThemedText accessibilityRole="header" type="title">Cá nhân</ThemedText>
+        {!!user.email && (
+          <View style={screenStyles.separator}>
+            <ThemedText type="smallBold" style={textStyles.secondary}>Email đăng nhập</ThemedText>
+            <ThemedText>{user.email}</ThemedText>
+          </View>
+        )}
+        <View style={screenStyles.field}>
+          <ThemedText type="smallBold" style={textStyles.secondary}>Tên hiển thị</ThemedText>
+          <TextInput
+            accessibilityLabel="Tên hiển thị"
+            autoComplete="name"
+            editable={!pending}
+            onChangeText={(name) => { setFullName(name); setSaved(false); setError(''); }}
+            style={controlStyles.input}
+            value={fullName}
+          />
+        </View>
+        <View style={screenStyles.field}>
+          <ThemedText type="smallBold" style={textStyles.secondary}>Mục tiêu bước chân mỗi ngày</ThemedText>
+          <TextInput
+            accessibilityLabel="Mục tiêu bước chân mỗi ngày"
+            editable={!pending}
+            inputMode="numeric"
+            onChangeText={(goal) => { setStepGoal(goal); setSaved(false); setError(''); }}
+            placeholder="Chưa đặt mục tiêu"
+            placeholderTextColor={palette.secondaryText}
+            style={controlStyles.input}
+            value={stepGoal}
+          />
+        </View>
         {error !== '' && (
-          <ThemedText accessibilityRole="alert" type="small" style={authStyles.error}>{error}</ThemedText>
+          <ThemedText accessibilityRole="alert" type="small" style={textStyles.error}>{error}</ThemedText>
         )}
         {saved && (
-          <ThemedText accessibilityLiveRegion="polite" type="small" style={authStyles.description}>Đã lưu hồ sơ.</ThemedText>
+          <ThemedText accessibilityLiveRegion="polite" type="small" style={textStyles.secondary}>Đã lưu hồ sơ.</ThemedText>
         )}
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ busy: pending === 'save', disabled: !!pending }}
-          disabled={!!pending}
+          accessibilityState={{ busy: pending === 'save', disabled: saveDisabled }}
+          disabled={saveDisabled}
           onPress={() => void handleSave()}
-          style={({ pressed }) => [authStyles.button, (pressed || pending) && authStyles.disabled]}>
-          <ThemedText type="smallBold" style={authStyles.buttonText}>
+          style={({ pressed }) => [controlStyles.button, controlStyles.primary, saveDisabled && controlStyles.disabled, pressed && controlStyles.pressed]}>
+          <ThemedText type="smallBold" style={[controlStyles.buttonText, saveDisabled && textStyles.secondary]}>
             {pending === 'save' ? 'Đang lưu…' : 'Lưu hồ sơ'}
           </ThemedText>
         </Pressable>
@@ -116,8 +126,8 @@ function AccountProfile({ user }: { user: AuthUser }) {
           accessibilityState={{ busy: pending === 'signOut', disabled: !!pending }}
           disabled={!!pending}
           onPress={() => void handleSignOut()}
-          style={({ pressed }) => [authStyles.button, authStyles.emailButton, (pressed || pending) && authStyles.disabled]}>
-          <ThemedText type="smallBold" style={authStyles.emailButtonText}>
+          style={({ pressed }) => [controlStyles.textAction, (pressed || pending) && controlStyles.pressed]}>
+          <ThemedText type="smallBold">
             {pending === 'signOut' ? 'Đang đăng xuất…' : 'Đăng xuất'}
           </ThemedText>
         </Pressable>

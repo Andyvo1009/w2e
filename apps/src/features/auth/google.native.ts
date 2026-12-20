@@ -23,6 +23,7 @@ export async function getGoogleIDToken(): Promise<string | null> {
 }
 
 export async function clearGoogleSignIn() {
+  if (googleUnavailableReason) return;
   const { GoogleSignin } = await import('@react-native-google-signin/google-signin');
   await GoogleSignin.signOut();
 }

@@ -1,0 +1,46 @@
+import palette from './palette.json';
+
+export { palette };
+
+// Canva: Walk & Earn Vietnam — Mobile UI, page 13.
+export const spacing = {
+  xs: 4,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 24,
+} as const;
+
+export const radius = {
+  input: spacing.md,
+  card: 24,
+  pill: 26,
+} as const;
+
+export const size = {
+  control: 52,
+  minTouch: 44,
+  tabIcon: 22,
+  tabBar: 66,
+  tabBarWidth: 366,
+  contentWidth: 480,
+  walkingArt: 220,
+  walkingViewportRatio: 0.28,
+} as const;
+
+const font = {
+  regular: 'BeVietnamPro_400Regular',
+  medium: 'BeVietnamPro_500Medium',
+  bold: 'BeVietnamPro_700Bold',
+} as const;
+
+export { font };
+
+export const typography = {
+  display: { fontFamily: font.bold, fontSize: 64, lineHeight: 76 },
+  title: { fontFamily: font.bold, fontSize: 30, lineHeight: 38 },
+  default: { fontFamily: font.regular, fontSize: 16, lineHeight: 24 },
+  small: { fontFamily: font.regular, fontSize: 14, lineHeight: 20 },
+  smallBold: { fontFamily: font.medium, fontSize: 14, lineHeight: 20 },
+  caption: { fontFamily: font.medium, fontSize: 12, lineHeight: 16 },
+} as const;

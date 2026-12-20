@@ -1,0 +1,13 @@
+{
+  "forest": "#153B2C",
+  "lime": "#C8EE58",
+  "canvas": "#F7F7F1",
+  "surface": "#FFFFFF",
+  "secondaryText": "#6D756C",
+  "divider": "#DCDED3",
+  "secondaryButton": "#ECEEE4",
+  "backControl": "#E7EBE3",
+  "error": "#912D26",
+  "googleText": "#1F1F1F",
+  "googleBorder": "#747775"
+}
