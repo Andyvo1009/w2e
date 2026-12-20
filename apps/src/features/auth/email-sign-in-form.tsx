@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { Pressable, TextInput } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { controlStyles, textStyles } from '@/styles/components';
+import { palette } from '@/styles/tokens';
 import { AuthAPIError, requestEmailCode } from './api';
-import { authColors, authStyles } from './screen-styles';
 import { useAuth } from './session-context';
 
 export function EmailSignInForm({ onBack }: { onBack: () => void }) {
@@ -41,10 +42,10 @@ export function EmailSignInForm({ onBack }: { onBack: () => void }) {
   const disabled = pending || (sent ? code.length !== 8 : !email.trim());
   return (
     <>
-      <ThemedText type="smallBold" style={authStyles.description}>Đăng nhập qua email</ThemedText>
+      <ThemedText type="smallBold" style={textStyles.secondary}>Đăng nhập qua email</ThemedText>
       {sent ? (
         <>
-          <ThemedText style={authStyles.description}>Nhập mã 8 chữ số đã gửi đến {email.trim()}.</ThemedText>
+          <ThemedText style={textStyles.secondary}>Nhập mã 8 chữ số đã gửi đến {email.trim()}.</ThemedText>
           <TextInput
             accessibilityLabel="Mã đăng nhập"
             autoComplete="one-time-code"
@@ -53,7 +54,7 @@ export function EmailSignInForm({ onBack }: { onBack: () => void }) {
             maxLength={8}
             onChangeText={(value) => setCode(value.replace(/\D/g, ''))}
             onSubmitEditing={() => { if (!disabled) void submit(false); }}
-            style={authStyles.input}
+            style={controlStyles.input}
             value={code}
           />
         </>
@@ -69,8 +70,8 @@ export function EmailSignInForm({ onBack }: { onBack: () => void }) {
           onChangeText={setEmail}
           onSubmitEditing={() => { if (!disabled) void submit(true); }}
           placeholder="Địa chỉ email"
-          placeholderTextColor={authColors.muted}
-          style={authStyles.input}
+          placeholderTextColor={palette.secondaryText}
+          style={controlStyles.input}
           value={email}
         />
       )}
@@ -80,27 +81,29 @@ export function EmailSignInForm({ onBack }: { onBack: () => void }) {
         disabled={disabled}
         onPress={() => void submit(!sent)}
         style={({ pressed }) => [
-          authStyles.button,
-          pressed && authStyles.disabled,
-          disabled && authStyles.emailDisabled,
+          controlStyles.button,
+          controlStyles.primary,
+          pressed && controlStyles.pressed,
+          disabled && controlStyles.disabled,
         ]}>
         <ThemedText
           type="smallBold"
-          style={[authStyles.buttonText, disabled && authStyles.emailDisabledText]}>
+          style={[controlStyles.buttonText, disabled && textStyles.secondary]}>
           {pending ? 'Đang xử lý…' : sent ? 'Xác nhận mã' : 'Gửi mã đăng nhập'}
         </ThemedText>
       </Pressable>
-      {error && <ThemedText accessibilityRole="alert" style={authStyles.error}>{error}</ThemedText>}
+      {error && <ThemedText accessibilityRole="alert" style={textStyles.error}>{error}</ThemedText>}
       {sent && (
-        <Pressable accessibilityRole="button" disabled={pending} onPress={() => void submit(true)}>
-          <ThemedText type="smallBold" style={authStyles.link}>Gửi lại mã</ThemedText>
+        <Pressable accessibilityRole="button" disabled={pending} onPress={() => void submit(true)} style={controlStyles.textAction}>
+          <ThemedText type="smallBold">Gửi lại mã</ThemedText>
         </Pressable>
       )}
       <Pressable
         accessibilityRole="button"
         disabled={pending}
-        onPress={sent ? () => { setSent(false); setError(''); } : onBack}>
-        <ThemedText type="smallBold" style={authStyles.link}>
+        onPress={sent ? () => { setSent(false); setError(''); } : onBack}
+        style={controlStyles.textAction}>
+        <ThemedText type="smallBold">
           {sent ? 'Đổi địa chỉ email' : 'Quay lại'}
         </ThemedText>
       </Pressable>

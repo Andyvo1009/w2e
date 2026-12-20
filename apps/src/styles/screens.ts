@@ -1,0 +1,25 @@
+import { StyleSheet } from 'react-native';
+
+import { palette, radius, size, spacing } from './tokens';
+
+export const screenStyles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: palette.canvas },
+  content: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: size.contentWidth,
+    padding: spacing.xl,
+    gap: spacing.lg,
+  },
+  welcome: { flexGrow: 1, justifyContent: 'center' },
+  card: { backgroundColor: palette.surface, borderRadius: radius.card, padding: spacing.xl, gap: spacing.xs },
+  field: { gap: spacing.sm },
+  separator: { borderBottomColor: palette.divider, borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: spacing.lg },
+  splash: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: palette.canvas,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 1,
+  },
+});

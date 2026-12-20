@@ -1,3 +1,5 @@
+const palette = require('./src/styles/palette.json');
+
 // The native OAuth client must match the identifiers registered in Google Cloud.
 module.exports = ({ config }) => {
   const iosClientID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
@@ -7,9 +9,17 @@ module.exports = ({ config }) => {
   return {
     ...config,
     ios: { ...config.ios, ...(iosBundleIdentifier && { bundleIdentifier: iosBundleIdentifier }) },
-    android: { ...config.android, ...(androidPackage && { package: androidPackage }) },
+    android: {
+      ...config.android,
+      adaptiveIcon: { ...config.android?.adaptiveIcon, backgroundColor: palette.canvas },
+      ...(androidPackage && { package: androidPackage }),
+    },
     plugins: [
-      ...(config.plugins ?? []),
+      ...(config.plugins ?? []).map((plugin) => (
+        Array.isArray(plugin) && plugin[0] === 'expo-splash-screen'
+          ? [plugin[0], { ...plugin[1], backgroundColor: palette.canvas }]
+          : plugin
+      )),
       ...(iosClientID
         ? [
             [

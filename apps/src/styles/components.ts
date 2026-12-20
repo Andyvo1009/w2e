@@ -1,0 +1,75 @@
+import { StyleSheet } from 'react-native';
+
+import { palette, radius, size, spacing, typography } from './tokens';
+
+export const textStyles = StyleSheet.create({
+  ...typography,
+  forest: { color: palette.forest },
+  secondary: { color: palette.secondaryText },
+  error: { color: palette.error },
+});
+
+export const controlStyles = StyleSheet.create({
+  button: {
+    minHeight: size.control,
+    borderRadius: radius.pill,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+  },
+  primary: { backgroundColor: palette.lime },
+  secondary: { backgroundColor: palette.secondaryButton },
+  disabled: { backgroundColor: palette.backControl },
+  pressed: { opacity: 0.65 },
+  buttonText: { textAlign: 'center' },
+  google: {
+    backgroundColor: palette.surface,
+    borderWidth: 1,
+    borderColor: palette.googleBorder,
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  googleText: { color: palette.googleText, flexShrink: 1 },
+  googleIcon: { width: typography.small.lineHeight, height: typography.small.lineHeight },
+  input: {
+    ...typography.default,
+    minHeight: size.control,
+    borderRadius: radius.input,
+    borderWidth: 1,
+    borderColor: palette.divider,
+    backgroundColor: palette.surface,
+    color: palette.forest,
+    paddingHorizontal: spacing.lg,
+  },
+  textAction: { justifyContent: 'center', minHeight: size.minTouch, alignSelf: 'flex-start' },
+});
+
+export const tabStyles = StyleSheet.create({
+  bar: {
+    backgroundColor: palette.surface,
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: size.tabBarWidth,
+    borderTopWidth: 0,
+    borderTopLeftRadius: radius.card,
+    borderTopRightRadius: radius.card,
+    elevation: 0,
+    paddingHorizontal: spacing.xs,
+    paddingTop: spacing.xs,
+  },
+  item: { borderRadius: radius.pill, overflow: 'hidden' },
+  label: typography.caption,
+});
+
+export const walkStyles = StyleSheet.create({
+  frame: { alignSelf: 'center', aspectRatio: 1 },
+  animation: { flex: 1 },
+});
+
+export const walkWebStyle = {
+  width: `min(${size.walkingArt}px, ${size.walkingViewportRatio * 100}vh, 100%)`,
+  aspectRatio: 1,
+  alignSelf: 'center',
+  pointerEvents: 'none',
+} as const;
