@@ -7,6 +7,7 @@ import { screenStyles } from '@/styles/screens';
 import { palette } from '@/styles/tokens';
 
 import { GoalRing } from './goal-ring';
+import { NextRewardCard } from './next-reward-card';
 import { dashboardStyles } from './styles';
 import type { DailyActivity, DailyActivityFeed } from './use-daily-activity';
 
@@ -72,6 +73,9 @@ export function DailyDashboard({ feed, goal }: Props) {
           </View>
           <StartWalkButton />
           <SyncStatus activity={state.activity} stale={state.stale} refreshing={refreshing} onRefresh={refresh} />
+          {state.activity.nextReward && (
+            <NextRewardCard reward={state.activity.nextReward} balance={state.activity.balance} />
+          )}
         </>
       );
   }
@@ -155,7 +159,7 @@ function SyncStatus({ activity, stale, refreshing, onRefresh }: SyncStatusProps)
         accessibilityLiveRegion="polite"
         type="small"
         style={[controlStyles.buttonText, stale ? textStyles.error : textStyles.secondary]}>
-        {stale ? `Chưa thể cập nhật. Đang hiển thị dữ liệu lúc ${time}.` : `Đồng bộ lúc ${time}`}
+        {stale ? `Chưa thể cập nhật. Đang hiển thị dữ liệu lúc ${time}.` : `Đồng bộ lúc ${time} từ ${activity.source}`}
       </ThemedText>
       {stale && (
         <Pressable

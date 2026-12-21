@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 
-import { palette, radius, size, spacing } from '@/styles/tokens';
+import { font, palette, radius, size, spacing } from '@/styles/tokens';
 
 // Canva: Walk & Earn Vietnam — Mobile UI, page 3.
 const ringSize = 112;
@@ -36,6 +36,21 @@ export const dashboardStyles = StyleSheet.create({
   points: { flex: 1 },
   sync: { alignItems: 'center' },
   refresh: { alignSelf: 'center' },
+  reward: { gap: spacing.sm },
+  rewardHeader: { flexDirection: 'row', gap: spacing.lg },
+  rewardTitle: { flex: 1, gap: spacing.xs },
+  eyebrow: { letterSpacing: 1 },
+  rewardName: { fontFamily: font.bold, fontSize: 18 },
+  rewardImage: { width: 72, height: 64 },
+  rewardTrack: {
+    height: spacing.sm,
+    borderRadius: radius.pill,
+    backgroundColor: palette.divider,
+    overflow: 'hidden',
+    marginTop: spacing.sm,
+  },
+  rewardFill: { height: '100%', borderRadius: radius.pill, backgroundColor: palette.forest },
+  rewardPoints: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: spacing.md },
   message: { gap: spacing.md },
   loading: { alignItems: 'center', paddingVertical: spacing.xl * 2 },
   sample: { gap: spacing.sm, marginTop: spacing.lg },

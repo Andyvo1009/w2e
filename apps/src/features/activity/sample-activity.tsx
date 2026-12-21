@@ -21,6 +21,16 @@ type Scenario = keyof typeof scenarios;
 
 const refreshDelay = 1000;
 
+const sampleDetails = {
+  source: 'Apple Health',
+  nextReward: {
+    title: 'Giảm 30.000đ cà phê',
+    partner: 'Quán cà phê đối tác · Mẫu minh họa',
+    cost: 1000,
+    image: require('@/assets/images/sample-coffee.jpg'),
+  },
+} as const;
+
 function sampleState(scenario: Scenario): DailyActivityState {
   switch (scenario) {
     case 'loading':
@@ -28,12 +38,16 @@ function sampleState(scenario: Scenario): DailyActivityState {
     case 'error':
       return { status: scenario };
     case 'empty':
-      return { status: 'ready', stale: false, activity: { steps: 0, pointsEarned: 0, balance: 1250, syncedAt: new Date() } };
+      return {
+        status: 'ready',
+        stale: false,
+        activity: { ...sampleDetails, steps: 0, pointsEarned: 0, balance: 276, syncedAt: new Date() },
+      };
     default:
       return {
         status: 'ready',
         stale: scenario === 'stale',
-        activity: { steps: 4286, pointsEarned: 40, balance: 1290, syncedAt: new Date() },
+        activity: { ...sampleDetails, steps: 6420, pointsEarned: 64, balance: 340, syncedAt: new Date() },
       };
   }
 }

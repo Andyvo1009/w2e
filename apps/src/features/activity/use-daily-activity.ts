@@ -1,10 +1,21 @@
+import type { ImageProps } from 'expo-image';
+
 import { useSampleActivity } from './sample-activity';
+
+export type NextReward = {
+  title: string;
+  partner: string;
+  cost: number;
+  image: ImageProps['source'];
+};
 
 export type DailyActivity = {
   steps: number;
   pointsEarned: number;
   balance: number;
   syncedAt: Date;
+  source: 'Apple Health' | 'Health Connect';
+  nextReward: NextReward | null;
 };
 
 export type DailyActivityState =
