@@ -3,12 +3,13 @@ package server
 import (
 	"net/http"
 
+	"github.com/Andyvo1009/w2e/backend/internal/activity"
 	"github.com/Andyvo1009/w2e/backend/internal/auth"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 )
 
-func NewRouter(authHandler *auth.Handler) http.Handler {
+func NewRouter(authHandler *auth.Handler, activityHandler *activity.Handler) http.Handler {
 	r := chi.NewRouter()
 
 	r.Use(middleware.RequestID)
@@ -20,7 +21,10 @@ func NewRouter(authHandler *auth.Handler) http.Handler {
 		w.Write([]byte(`{"status":"ok"}`))
 	})
 	if authHandler != nil {
-		r.Route("/api/v1", authHandler.Register)
+		r.Route("/api/v1", func(r chi.Router) {
+			authHandler.Register(r)
+			activityHandler.Register(r.With(authHandler.RequireAuth))
+		})
 	}
 
 	return r
