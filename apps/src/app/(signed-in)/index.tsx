@@ -1,42 +1,35 @@
-import { Link } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Pressable, ScrollView, View } from 'react-native';
+import { RefreshControl, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ThemedText } from '@/components/themed-text';
+import { DailyDashboard } from '@/features/activity/daily-dashboard';
+import { SampleActivityPicker, SampleActivityProvider } from '@/features/activity/sample-activity';
+import { TodayHeader } from '@/features/activity/today-header';
+import { useDailyActivity } from '@/features/activity/use-daily-activity';
 import { useAuth } from '@/features/auth/session-context';
-import { controlStyles, textStyles } from '@/styles/components';
 import { screenStyles } from '@/styles/screens';
-
-const stepsFormat = new Intl.NumberFormat('vi-VN');
+import { palette } from '@/styles/tokens';
 
 export default function HomeScreen() {
+  return __DEV__ ? <SampleActivityProvider><Today /></SampleActivityProvider> : <Today />;
+}
+
+function Today() {
   const { session } = useAuth();
-  const goal = session?.user.daily_step_goal;
+  const feed = useDailyActivity();
+  const canRefresh = feed.state.status === 'ready' || feed.state.status === 'error';
 
   return (
     <SafeAreaView style={screenStyles.screen} edges={['top', 'left', 'right']}>
       <StatusBar style="dark" />
-      <ScrollView contentContainerStyle={screenStyles.content}>
-        <ThemedText accessibilityRole="header" type="title">Hôm nay</ThemedText>
-        <View style={screenStyles.card}>
-          <ThemedText type="smallBold" style={textStyles.secondary}>Mục tiêu bước chân</ThemedText>
-          {goal == null ? (
-            <ThemedText>Chưa đặt mục tiêu</ThemedText>
-          ) : (
-            <>
-              <ThemedText type="display" numberOfLines={1} adjustsFontSizeToFit>
-                {stepsFormat.format(goal)}
-              </ThemedText>
-              <ThemedText type="small" style={textStyles.secondary}>bước/ngày</ThemedText>
-            </>
-          )}
-          <Link href="/account" asChild>
-            <Pressable accessibilityRole="link" style={({ pressed }) => [controlStyles.textAction, pressed && controlStyles.pressed]}>
-              <ThemedText type="smallBold">{goal == null ? 'Đặt mục tiêu' : 'Chỉnh sửa mục tiêu'}</ThemedText>
-            </Pressable>
-          </Link>
-        </View>
+      <ScrollView
+        contentContainerStyle={screenStyles.content}
+        refreshControl={canRefresh
+          ? <RefreshControl refreshing={feed.refreshing} onRefresh={feed.refresh} tintColor={palette.forest} />
+          : undefined}>
+        <TodayHeader fullName={session?.user.full_name ?? ''} />
+        <DailyDashboard feed={feed} goal={session?.user.daily_step_goal ?? null} />
+        {__DEV__ && <SampleActivityPicker />}
       </ScrollView>
     </SafeAreaView>
   );
