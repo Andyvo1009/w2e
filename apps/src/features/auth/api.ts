@@ -1,6 +1,7 @@
-const apiURL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '');
+import { ApiError, apiRequest, hasAPI } from '@/api/client';
 
-export const hasAuthAPI = Boolean(apiURL && (__DEV__ || apiURL.startsWith('https://')));
+// Kept under the old names for the sign-in screens.
+export { ApiError as AuthAPIError, hasAPI as hasAuthAPI };
 
 export type AuthUser = {
   id: string;
@@ -27,13 +28,7 @@ export type Session = {
   user: AuthUser;
 };
 
-export class AuthAPIError extends Error {
-  constructor(readonly status: number) {
-    super(`Authentication request failed (${status})`);
-  }
-}
-
-async function request<T>(
+function request<T>(
   path: string,
   body: Record<string, unknown> | undefined,
   { method = 'POST', accessToken, signal }: {
@@ -41,31 +36,8 @@ async function request<T>(
     accessToken?: string;
     signal?: AbortSignal;
   } = {},
-): Promise<T> {
-  if (!hasAuthAPI) throw new Error('Missing or insecure authentication API URL');
-
-  const controller = new AbortController();
-  const abort = () => controller.abort();
-  if (signal?.aborted) abort();
-  else signal?.addEventListener('abort', abort);
-  const timer = setTimeout(abort, 12000);
-  try {
-    const response = await fetch(`${apiURL}/api/v1/${path}`, {
-      method,
-      headers: {
-        ...(body && { 'Content-Type': 'application/json' }),
-        ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
-      },
-      body: JSON.stringify(body),
-      signal: controller.signal,
-    });
-    if (!response.ok) throw new AuthAPIError(response.status);
-    if (response.status === 204) return undefined as T;
-    return (await response.json()) as T;
-  } finally {
-    clearTimeout(timer);
-    signal?.removeEventListener('abort', abort);
-  }
+) {
+  return apiRequest<T>(path, { method, body, accessToken, signal });
 }
 
 export function exchangeGoogleToken(idToken: string) {

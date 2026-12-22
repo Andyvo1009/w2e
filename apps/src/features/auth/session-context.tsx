@@ -16,6 +16,7 @@ type AuthContextValue = {
   signIn: () => Promise<void>;
   signInWithPassword: (email: string, password: string) => Promise<void>;
   updateProfile: (profile: ProfileUpdate) => Promise<AuthUser>;
+  withAccessToken: <T>(call: (accessToken: string) => Promise<T>) => Promise<T>;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;
 };
@@ -30,14 +31,19 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [accountDeleted, setAccountDeleted] = useState(false);
   const refreshing = useRef<Promise<void> | null>(null);
   const changingAccount = useRef(false);
+  const sessionRef = useRef<ActiveSession | null>(null);
+
+  useEffect(() => { sessionRef.current = session; }, [session]);
 
   const saveSession = useCallback(async (payload: Session) => {
     await writeRefreshToken(payload.refresh_token);
-    setSession({
+    const next = {
       user: payload.user,
       accessToken: payload.access_token,
       expiresAt: Date.now() + payload.expires_in * 1000,
-    });
+    };
+    sessionRef.current = next;
+    setSession(next);
     setRecoveryMessage(null);
     setAccountDeleted(false);
   }, []);
@@ -53,6 +59,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         } catch (error) {
           if (error instanceof AuthAPIError && error.status === 401) {
             await deleteRefreshToken().catch(() => undefined);
+            sessionRef.current = null;
             setSession(null);
             setRecoveryMessage('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
           } else {
@@ -119,6 +126,23 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
   }
 
+  // Runs an API call with a current access token. A 401 response refreshes the session
+  // once and retries, so callers only see the error if the session cannot be restored.
+  const withAccessToken = useCallback(async <T,>(call: (accessToken: string) => Promise<T>) => {
+    if (sessionRef.current && Date.now() + refreshEarly >= sessionRef.current.expiresAt) await restore();
+    const active = sessionRef.current;
+    if (!active) throw new AuthAPIError(401);
+    try {
+      return await call(active.accessToken);
+    } catch (error) {
+      if (!(error instanceof AuthAPIError && error.status === 401)) throw error;
+      await restore();
+      const restored = sessionRef.current;
+      if (!restored || restored.accessToken === active.accessToken) throw error;
+      return call(restored.accessToken);
+    }
+  }, [restore]);
+
   const signOut = useCallback(async () => {
     if (changingAccount.current) return;
     changingAccount.current = true;
@@ -127,6 +151,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       const token = await readRefreshToken();
       if (token) await revokeSession(token);
       await deleteRefreshToken();
+      sessionRef.current = null;
       setSession(null);
       setRecoveryMessage(null);
       await clearGoogleSignIn().catch(() => undefined);
@@ -146,6 +171,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       await deleteRefreshToken().catch(() => undefined);
       setRecoveryMessage(null);
       setAccountDeleted(true);
+      sessionRef.current = null;
       setSession(null);
       await clearGoogleSignIn().catch(() => undefined);
     } catch (err) {
@@ -159,7 +185,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }
 
   return (
-    <AuthContext.Provider value={{ session, loading, recoveryMessage, accountDeleted, restore, signIn, signInWithPassword, updateProfile, signOut, deleteAccount }}>
+    <AuthContext.Provider value={{ session, loading, recoveryMessage, accountDeleted, restore, signIn, signInWithPassword, updateProfile, withAccessToken, signOut, deleteAccount }}>
       {children}
     </AuthContext.Provider>
   );

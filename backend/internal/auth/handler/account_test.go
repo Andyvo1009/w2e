@@ -105,6 +105,12 @@ func TestHealthConsentAndAccountDeletion(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, storedCode, "a failed deletion should preserve the email code")
 
+	_, err = pool.Exec(ctx, `
+		INSERT INTO step_reports (user_id, day, source, device_id, steps, observed_at)
+		VALUES ($1, CURRENT_DATE, 'healthkit', gen_random_uuid(), 4200, NOW())
+	`, first.User.ID)
+	require.NoError(t, err)
+
 	deletionCodes := make(chan int, 2)
 	for _, session := range []service.Session{first, second} {
 		go func() { deletionCodes <- sendRequest(router, http.MethodDelete, "/me", "", session.AccessToken).Code }()
@@ -129,6 +135,7 @@ func TestHealthConsentAndAccountDeletion(t *testing.T) {
 		{"auth_identities", "SELECT EXISTS (SELECT 1 FROM auth_identities WHERE user_id = $1)", first.User.ID},
 		{"auth_sessions", "SELECT EXISTS (SELECT 1 FROM auth_sessions WHERE user_id = $1)", first.User.ID},
 		{"health_consents", "SELECT EXISTS (SELECT 1 FROM health_consents WHERE user_id = $1)", first.User.ID},
+		{"step_reports", "SELECT EXISTS (SELECT 1 FROM step_reports WHERE user_id = $1)", first.User.ID},
 		{"auth_email_codes", "SELECT EXISTS (SELECT 1 FROM auth_email_codes WHERE email = $1)", address},
 		{"auth_password_attempts", "SELECT EXISTS (SELECT 1 FROM auth_password_attempts WHERE email_hash = $1)", service.PasswordAttemptKey(address)},
 	} {

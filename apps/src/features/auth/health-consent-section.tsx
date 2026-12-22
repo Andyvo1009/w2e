@@ -24,8 +24,9 @@ function isUnauthorized(err: unknown) {
   return err instanceof AuthAPIError && err.status === 401;
 }
 
-export function HealthConsentSection({ accessToken, disabled }: { accessToken: string; disabled: boolean }) {
-  const { restore } = useAuth();
+export function HealthConsentSection({ disabled }: { disabled: boolean }) {
+  // Refreshes the session once on a 401 and retries; a revoked session signs out.
+  const { withAccessToken } = useAuth();
   const [consent, setConsent] = useState<HealthConsent | null>(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -39,20 +40,14 @@ export function HealthConsentSection({ accessToken, disabled }: { accessToken: s
     read.current = controller;
     setError('');
     try {
-      const current = await fetchHealthConsent(accessToken, controller.signal);
+      const current = await withAccessToken((token) => fetchHealthConsent(token, controller.signal));
       if (!controller.signal.aborted) setConsent(current);
     } catch (err) {
       if (controller.signal.aborted) return;
       setConsent(null);
-      if (isUnauthorized(err)) {
-        setError(sessionError);
-        // A refreshed access token reloads this section; a revoked session signs out.
-        void restore();
-        return;
-      }
-      setError('Chưa thể tải lựa chọn chia sẻ. Hãy kiểm tra kết nối rồi thử lại.');
+      setError(isUnauthorized(err) ? sessionError : 'Chưa thể tải lựa chọn chia sẻ. Hãy kiểm tra kết nối rồi thử lại.');
     }
-  }, [accessToken, restore]);
+  }, [withAccessToken]);
 
   useFocusEffect(useCallback(() => {
     void load();
@@ -72,15 +67,10 @@ export function HealthConsentSection({ accessToken, disabled }: { accessToken: s
     setSaving(true);
     setError('');
     try {
-      setConsent(await saveHealthConsent(accessToken, granted));
+      setConsent(await withAccessToken((token) => saveHealthConsent(token, granted)));
     } catch (err) {
       setConsent(null);
-      if (isUnauthorized(err)) {
-        setError(sessionError);
-        void restore();
-      } else {
-        setError('Chưa xác nhận được lựa chọn. Hãy tải lại để kiểm tra.');
-      }
+      setError(isUnauthorized(err) ? sessionError : 'Chưa xác nhận được lựa chọn. Hãy tải lại để kiểm tra.');
     } finally {
       writing.current = false;
       setSaving(false);

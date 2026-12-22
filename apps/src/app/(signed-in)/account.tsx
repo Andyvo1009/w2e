@@ -13,10 +13,10 @@ import { palette } from '@/styles/tokens';
 
 export default function AccountScreen() {
   const { session } = useAuth();
-  return session ? <AccountProfile key={session.user.id} user={session.user} accessToken={session.accessToken} /> : null;
+  return session ? <AccountProfile key={session.user.id} user={session.user} /> : null;
 }
 
-function AccountProfile({ user, accessToken }: { user: AuthUser; accessToken: string }) {
+function AccountProfile({ user }: { user: AuthUser }) {
   const { deleteAccount, signOut, updateProfile } = useAuth();
   const [fullName, setFullName] = useState(user.full_name);
   const [stepGoal, setStepGoal] = useState(String(user.daily_step_goal ?? ''));
@@ -138,7 +138,7 @@ function AccountProfile({ user, accessToken }: { user: AuthUser; accessToken: st
             {pending === 'save' ? 'Đang lưu…' : 'Lưu hồ sơ'}
           </ThemedText>
         </Pressable>
-        <HealthConsentSection accessToken={accessToken} disabled={!!pending} />
+        <HealthConsentSection disabled={!!pending} />
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ busy: pending === 'signOut', disabled: !!pending }}

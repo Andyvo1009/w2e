@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/Andyvo1009/w2e/backend/internal/auth/service"
+	"github.com/Andyvo1009/w2e/backend/internal/httpjson"
 )
 
 type emailCodeRequest struct {
@@ -23,18 +24,18 @@ func (h *Handler) requestPasswordCode(w http.ResponseWriter, r *http.Request) {
 
 func sendEmailCode(w http.ResponseWriter, r *http.Request, send func(context.Context, string) error) {
 	var request emailCodeRequest
-	if !readJSON(w, r, &request) {
-		writeError(w, http.StatusBadRequest, "invalid_request")
+	if !httpjson.Read(w, r, &request) {
+		httpjson.WriteError(w, http.StatusBadRequest, "invalid_request")
 		return
 	}
 	switch err := send(r.Context(), request.Email); {
 	case errors.Is(err, service.ErrInvalidEmail):
-		writeError(w, http.StatusBadRequest, "invalid_email")
+		httpjson.WriteError(w, http.StatusBadRequest, "invalid_email")
 	case errors.Is(err, service.ErrEmailLimited):
 		w.Header().Set("Retry-After", "60")
-		writeError(w, http.StatusTooManyRequests, "retry_later")
+		httpjson.WriteError(w, http.StatusTooManyRequests, "retry_later")
 	case err != nil:
-		writeError(w, http.StatusServiceUnavailable, "email_unavailable")
+		httpjson.WriteError(w, http.StatusServiceUnavailable, "email_unavailable")
 	default:
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusNoContent)
@@ -46,19 +47,19 @@ func (h *Handler) signInWithPassword(w http.ResponseWriter, r *http.Request) {
 		Email    string `json:"email"`
 		Password string `json:"password"`
 	}
-	if !readJSON(w, r, &request) {
-		writeError(w, http.StatusBadRequest, "invalid_request")
+	if !httpjson.Read(w, r, &request) {
+		httpjson.WriteError(w, http.StatusBadRequest, "invalid_request")
 		return
 	}
 	session, err := h.auth.SignInWithPassword(r.Context(), request.Email, request.Password)
 	switch {
 	case errors.Is(err, service.ErrInvalidCredentials):
-		writeError(w, http.StatusUnauthorized, "invalid_credentials")
+		httpjson.WriteError(w, http.StatusUnauthorized, "invalid_credentials")
 	case errors.Is(err, service.ErrPasswordLimited):
 		w.Header().Set("Retry-After", "900")
-		writeError(w, http.StatusTooManyRequests, "retry_later")
+		httpjson.WriteError(w, http.StatusTooManyRequests, "retry_later")
 	case errors.Is(err, service.ErrPasswordBusy):
-		writeError(w, http.StatusServiceUnavailable, "password_unavailable")
+		httpjson.WriteError(w, http.StatusServiceUnavailable, "password_unavailable")
 	default:
 		h.writeSession(w, session, err)
 	}
@@ -70,19 +71,19 @@ func (h *Handler) setPassword(w http.ResponseWriter, r *http.Request) {
 		Code     string `json:"code"`
 		Password string `json:"password"`
 	}
-	if !readJSON(w, r, &request) {
-		writeError(w, http.StatusBadRequest, "invalid_request")
+	if !httpjson.Read(w, r, &request) {
+		httpjson.WriteError(w, http.StatusBadRequest, "invalid_request")
 		return
 	}
 	switch err := h.email.SetPassword(r.Context(), request.Email, request.Code, request.Password); {
 	case errors.Is(err, service.ErrInvalidCode):
-		writeError(w, http.StatusUnauthorized, "invalid_code")
+		httpjson.WriteError(w, http.StatusUnauthorized, "invalid_code")
 	case errors.Is(err, service.ErrInvalidPassword):
-		writeError(w, http.StatusBadRequest, "invalid_password")
+		httpjson.WriteError(w, http.StatusBadRequest, "invalid_password")
 	case errors.Is(err, service.ErrPasswordBusy):
-		writeError(w, http.StatusServiceUnavailable, "password_unavailable")
+		httpjson.WriteError(w, http.StatusServiceUnavailable, "password_unavailable")
 	case err != nil:
-		writeError(w, http.StatusInternalServerError, "internal_error")
+		httpjson.WriteError(w, http.StatusInternalServerError, "internal_error")
 	default:
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusNoContent)
@@ -91,13 +92,13 @@ func (h *Handler) setPassword(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) verifyEmailCode(w http.ResponseWriter, r *http.Request) {
 	var request emailCodeRequest
-	if !readJSON(w, r, &request) {
-		writeError(w, http.StatusBadRequest, "invalid_request")
+	if !httpjson.Read(w, r, &request) {
+		httpjson.WriteError(w, http.StatusBadRequest, "invalid_request")
 		return
 	}
 	session, err := h.email.Verify(r.Context(), request.Email, request.Code)
 	if errors.Is(err, service.ErrInvalidEmail) || errors.Is(err, service.ErrInvalidCode) {
-		writeError(w, http.StatusUnauthorized, "invalid_code")
+		httpjson.WriteError(w, http.StatusUnauthorized, "invalid_code")
 		return
 	}
 	h.writeSession(w, session, err)

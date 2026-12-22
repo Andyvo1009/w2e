@@ -125,6 +125,6 @@ RFC 3339 timestamp. Repeating the same choice preserves its timestamp.
 Missing or unsupported policy versions on grants return
 `400 invalid_consent_version`. Withdrawing consent is independent of the
 policy version, so older clients can withdraw it. Account deletion removes
-the profile, linked credentials, active sessions, consent, and pending email
+the profile, linked credentials, active sessions, consent, step reports, and pending email
 codes and attempt records for linked email identities. Old access and refresh
 tokens return `401 invalid_session` after deletion.
