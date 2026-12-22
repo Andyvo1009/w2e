@@ -34,6 +34,7 @@ This monorepo builds the Expo app and Go backend independently.
 - Do not introduce dependencies, architectural layers, code generation, or infrastructure without a concrete need and an explanation of the trade-off.
 - Prefer existing libraries, design tokens, abstractions, and conventions.
 - Preserve user changes. Never use destructive Git commands, rewrite history, commit, push, or deploy unless requested.
+- Title every pull request `type(scope): description`. Use a conventional type (`feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `ci`), the feature or area as scope (for example `auth`, `activity`, `earning`, `wallet`, `mobile`), and a lowercase, imperative description without a trailing period, for example `feat(wallet): add points ledger and wallet balance`.
 - Do not edit generated files manually. Commit relevant lockfiles, go.mod, go.sum and SQL migrations; ignore local credentials and build artifacts.
 
 ### Local commands
