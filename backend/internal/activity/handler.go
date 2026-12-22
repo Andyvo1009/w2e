@@ -39,6 +39,7 @@ type syncRequest struct {
 type dayResponse struct {
 	Date     string     `json:"date"`
 	Steps    *int32     `json:"steps"`
+	Points   *int32     `json:"points"`
 	SyncedAt *time.Time `json:"synced_at"`
 }
 
@@ -88,11 +89,11 @@ func (h *Handler) dashboard(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusOK, toResponse(day, total))
 }
 
-func toResponse(day time.Time, total *DailySteps) dayResponse {
+func toResponse(day time.Time, summary *DaySummary) dayResponse {
 	response := dayResponse{Date: day.Format(time.DateOnly)}
-	if total != nil {
-		synced := total.SyncedAt.UTC()
-		response.Steps, response.SyncedAt = &total.Steps, &synced
+	if summary != nil {
+		synced := summary.SyncedAt.UTC()
+		response.Steps, response.Points, response.SyncedAt = &summary.Steps, summary.Points, &synced
 	}
 	return response
 }

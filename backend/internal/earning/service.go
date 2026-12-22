@@ -1,0 +1,61 @@
+package earning
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+)
+
+var ErrNoPolicy = errors.New("no earning policy for the day")
+
+type Service struct {
+	repo *PostgresRepo
+}
+
+func NewService(repo *PostgresRepo) *Service {
+	return &Service{repo: repo}
+}
+
+// AwardDays applies each day's earning policy to its eligible steps and returns
+// the stored awards by day. Calling it again with the same or lower totals
+// returns the existing awards unchanged.
+func (s *Service) AwardDays(ctx context.Context, userID string, totals []DayTotal) ([]Award, error) {
+	if len(totals) == 0 {
+		return nil, nil
+	}
+	policies, err := s.repo.Policies(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("load earning policies: %w", err)
+	}
+	awards := make([]Award, len(totals))
+	for i, total := range totals {
+		policy, ok := policyFor(policies, total.Day)
+		if !ok {
+			return nil, fmt.Errorf("%w: %s", ErrNoPolicy, total.Day.Format(time.DateOnly))
+		}
+		awards[i] = Award{
+			Day:           total.Day,
+			EligibleSteps: max(total.Steps, 0),
+			Points:        policy.Points(total.Steps),
+			PolicyVersion: policy.Version,
+		}
+	}
+	return s.repo.SaveAwards(ctx, userID, awards)
+}
+
+// DayAward returns the day's award, or nil when it has none.
+func (s *Service) DayAward(ctx context.Context, userID string, day time.Time) (*Award, error) {
+	return s.repo.DayAward(ctx, userID, day)
+}
+
+// policyFor picks the latest policy effective on or before the day.
+// policies must be ordered newest effective day first.
+func policyFor(policies []Policy, day time.Time) (Policy, bool) {
+	for _, policy := range policies {
+		if !policy.EffectiveFrom.After(day) {
+			return policy, true
+		}
+	}
+	return Policy{}, false
+}

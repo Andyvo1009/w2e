@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"time"
 	_ "time/tzdata" // minimal server images may lack time zone data
+
+	"github.com/Andyvo1009/w2e/backend/internal/earning"
 )
 
 const (
@@ -23,22 +25,29 @@ type ConsentChecker interface {
 	StepSharingAllowed(ctx context.Context, userID string) (bool, error)
 }
 
+// PointsAwarder records points for reconciled daily totals.
+type PointsAwarder interface {
+	AwardDays(ctx context.Context, userID string, totals []earning.DayTotal) ([]earning.Award, error)
+	DayAward(ctx context.Context, userID string, day time.Time) (*earning.Award, error)
+}
+
 type Service struct {
 	repo     *PostgresRepo
 	consent  ConsentChecker
+	awarder  PointsAwarder
 	location *time.Location
 	now      func() time.Time
 }
 
-func NewService(repo *PostgresRepo, consent ConsentChecker) (*Service, error) {
+func NewService(repo *PostgresRepo, consent ConsentChecker, awarder PointsAwarder) (*Service, error) {
 	location, err := time.LoadLocation("Asia/Ho_Chi_Minh")
 	if err != nil {
 		return nil, err
 	}
-	return &Service{repo: repo, consent: consent, location: location, now: time.Now}, nil
+	return &Service{repo: repo, consent: consent, awarder: awarder, location: location, now: time.Now}, nil
 }
 
-func (s *Service) Sync(ctx context.Context, userID, source, deviceID string, reports []Report) ([]DailySteps, error) {
+func (s *Service) Sync(ctx context.Context, userID, source, deviceID string, reports []Report) ([]DaySummary, error) {
 	if err := s.validate(source, reports); err != nil {
 		return nil, err
 	}
@@ -51,13 +60,51 @@ func (s *Service) Sync(ctx context.Context, userID, source, deviceID string, rep
 	if !allowed {
 		return nil, ErrConsentRequired
 	}
-	return s.repo.SaveReports(ctx, userID, source, deviceID, reports)
+	totals, err := s.repo.SaveReports(ctx, userID, source, deviceID, reports)
+	if err != nil {
+		return nil, err
+	}
+
+	// Points are awarded after the steps commit. If this fails, the client's retry
+	// replays the same totals and the award is recomputed without double credit.
+	dayTotals := make([]earning.DayTotal, len(totals))
+	for i, total := range totals {
+		dayTotals[i] = earning.DayTotal{Day: total.Day, Steps: total.Steps}
+	}
+	awards, err := s.awarder.AwardDays(ctx, userID, dayTotals)
+	if err != nil {
+		return nil, fmt.Errorf("award points: %w", err)
+	}
+	points := make(map[string]int32, len(awards))
+	for _, award := range awards {
+		points[award.Day.Format(time.DateOnly)] = award.Points
+	}
+	summaries := make([]DaySummary, len(totals))
+	for i, total := range totals {
+		summaries[i].DailySteps = total
+		if value, ok := points[total.Day.Format(time.DateOnly)]; ok {
+			summaries[i].Points = &value
+		}
+	}
+	return summaries, nil
 }
 
-func (s *Service) Today(ctx context.Context, userID string) (time.Time, *DailySteps, error) {
+// Today returns the current earning day and its summary, or nil before the day's first sync.
+func (s *Service) Today(ctx context.Context, userID string) (time.Time, *DaySummary, error) {
 	day := s.today()
 	steps, err := s.repo.DailySteps(ctx, userID, day)
-	return day, steps, err
+	if err != nil || steps == nil {
+		return day, nil, err
+	}
+	summary := &DaySummary{DailySteps: *steps}
+	award, err := s.awarder.DayAward(ctx, userID, day)
+	if err != nil {
+		return day, nil, fmt.Errorf("read points: %w", err)
+	}
+	if award != nil {
+		summary.Points = &award.Points
+	}
+	return day, summary, nil
 }
 
 func (s *Service) validate(source string, reports []Report) error {

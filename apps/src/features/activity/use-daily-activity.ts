@@ -22,7 +22,7 @@ export type DailyActivity = {
   steps: number;
   syncedAt: Date;
   source: string | null;
-  // Points, wallet and rewards arrive with #11, #12 and #14.
+  // Points come from #11; wallet and rewards arrive with #12, #13 and #14.
   pointsEarned: number | null;
   balance: number | null;
   nextReward: NextReward | null;
@@ -106,7 +106,7 @@ export function useDailyActivity(): DailyActivityFeed {
           steps: today.steps,
           syncedAt: new Date(today.synced_at),
           source: result.label,
-          pointsEarned: null,
+          pointsEarned: today.points,
           balance: null,
           nextReward: null,
         };

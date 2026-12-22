@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Andyvo1009/w2e/backend/internal/earning"
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
@@ -37,9 +38,34 @@ func (c consentStub) StepSharingAllowed(context.Context, string) (bool, error) {
 	return c.allowed, c.err
 }
 
+// pointsStub awards 1 point per 100 steps without a database.
+type pointsStub struct {
+	err error
+}
+
+func (p pointsStub) AwardDays(_ context.Context, _ string, totals []earning.DayTotal) ([]earning.Award, error) {
+	if p.err != nil {
+		return nil, p.err
+	}
+	awards := make([]earning.Award, len(totals))
+	for i, total := range totals {
+		awards[i] = earning.Award{Day: total.Day, EligibleSteps: total.Steps, Points: total.Steps / 100, PolicyVersion: 1}
+	}
+	return awards, nil
+}
+
+func (p pointsStub) DayAward(context.Context, string, time.Time) (*earning.Award, error) {
+	return nil, p.err
+}
+
 func testService(t *testing.T, repo *PostgresRepo, consent ConsentChecker) *Service {
 	t.Helper()
-	service, err := NewService(repo, consent)
+	return testServiceWithPoints(t, repo, consent, pointsStub{})
+}
+
+func testServiceWithPoints(t *testing.T, repo *PostgresRepo, consent ConsentChecker, points PointsAwarder) *Service {
+	t.Helper()
+	service, err := NewService(repo, consent, points)
 	require.NoError(t, err)
 	service.now = func() time.Time { return fixedNow }
 	return service

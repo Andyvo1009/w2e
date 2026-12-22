@@ -15,3 +15,10 @@ type DailySteps struct {
 	Steps    int32
 	SyncedAt time.Time
 }
+
+// DaySummary is a day's reconciled steps and the points awarded for them.
+// Points is nil when the day has no award yet.
+type DaySummary struct {
+	DailySteps
+	Points *int32
+}
