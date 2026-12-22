@@ -19,6 +19,15 @@ func (s *Service) HealthConsent(ctx context.Context, userID string) (HealthConse
 	return s.store.HealthConsent(ctx, userID)
 }
 
+// StepSharingAllowed reports whether the user has granted the current consent version.
+func (s *Service) StepSharingAllowed(ctx context.Context, userID string) (bool, error) {
+	consent, err := s.store.HealthConsent(ctx, userID)
+	if err != nil {
+		return false, err
+	}
+	return consent.Status == "granted" && consent.PolicyVersion != nil && *consent.PolicyVersion == healthConsentVersion, nil
+}
+
 func (s *Service) UpdateHealthConsent(ctx context.Context, userID string, granted bool, version *int) (HealthConsent, error) {
 	if granted && (version == nil || *version != healthConsentVersion) {
 		return HealthConsent{}, ErrInvalidConsentVersion

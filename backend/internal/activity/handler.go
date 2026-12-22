@@ -63,6 +63,8 @@ func (h *Handler) sync(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, ErrInvalidReport):
 		httpjson.WriteError(w, http.StatusBadRequest, "invalid_step_report")
+	case errors.Is(err, ErrConsentRequired):
+		httpjson.WriteError(w, http.StatusForbidden, "consent_required")
 	case err != nil:
 		httpjson.WriteError(w, http.StatusInternalServerError, "internal_error")
 	default:

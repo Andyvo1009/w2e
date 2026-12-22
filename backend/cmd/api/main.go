@@ -45,12 +45,8 @@ func run(ctx context.Context) error {
 	}
 	defer db.Close()
 
-	activityService, err := activity.NewService(activity.NewPostgresRepo(db))
-	if err != nil {
-		return fmt.Errorf("set up activity: %w", err)
-	}
-
 	var authHandler *authhandler.Handler
+	var activityHandler *activity.Handler
 	if authConfig.JWTSecret != "" {
 		verifier := authservice.NewGoogleVerifier(authConfig.GoogleClientID)
 		auth := authservice.New(authrepo.New(db), authConfig.JWTSecret, verifier)
@@ -63,11 +59,17 @@ func run(ctx context.Context) error {
 			email = authservice.NewEmailSignIn(auth, sender, authConfig.JWTSecret)
 		}
 		authHandler = authhandler.New(auth, authConfig.GoogleClientID != "", email)
+
+		activityService, err := activity.NewService(activity.NewPostgresRepo(db), auth)
+		if err != nil {
+			return fmt.Errorf("set up activity: %w", err)
+		}
+		activityHandler = activity.NewHandler(activityService)
 	}
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           server.NewRouter(authHandler, activity.NewHandler(activityService)),
+		Handler:           server.NewRouter(authHandler, activityHandler),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

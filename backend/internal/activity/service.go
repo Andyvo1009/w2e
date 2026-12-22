@@ -3,6 +3,7 @@ package activity
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 	_ "time/tzdata" // minimal server images may lack time zone data
 )
@@ -12,25 +13,43 @@ const (
 	maxClockSkew    = 5 * time.Minute
 )
 
-var ErrInvalidReport = errors.New("invalid step report")
+var (
+	ErrInvalidReport   = errors.New("invalid step report")
+	ErrConsentRequired = errors.New("step sharing consent required")
+)
+
+// ConsentChecker reports whether a user currently allows the app to collect their steps.
+type ConsentChecker interface {
+	StepSharingAllowed(ctx context.Context, userID string) (bool, error)
+}
 
 type Service struct {
 	repo     *PostgresRepo
+	consent  ConsentChecker
 	location *time.Location
 	now      func() time.Time
 }
 
-func NewService(repo *PostgresRepo) (*Service, error) {
+func NewService(repo *PostgresRepo, consent ConsentChecker) (*Service, error) {
 	location, err := time.LoadLocation("Asia/Ho_Chi_Minh")
 	if err != nil {
 		return nil, err
 	}
-	return &Service{repo: repo, location: location, now: time.Now}, nil
+	return &Service{repo: repo, consent: consent, location: location, now: time.Now}, nil
 }
 
 func (s *Service) Sync(ctx context.Context, userID, source, deviceID string, reports []Report) ([]DailySteps, error) {
 	if err := s.validate(source, reports); err != nil {
 		return nil, err
+	}
+	// Steps are stored only while consent is granted. A withdrawal that commits
+	// during this request applies from the next sync; stored totals are kept.
+	allowed, err := s.consent.StepSharingAllowed(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("check step consent: %w", err)
+	}
+	if !allowed {
+		return nil, ErrConsentRequired
 	}
 	return s.repo.SaveReports(ctx, userID, source, deviceID, reports)
 }

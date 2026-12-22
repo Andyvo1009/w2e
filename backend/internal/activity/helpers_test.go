@@ -27,9 +27,19 @@ func date(day int) time.Time {
 	return time.Date(2026, 12, day, 0, 0, 0, 0, time.UTC)
 }
 
-func testService(t *testing.T, repo *PostgresRepo) *Service {
+// consentStub answers consent checks without the auth package.
+type consentStub struct {
+	allowed bool
+	err     error
+}
+
+func (c consentStub) StepSharingAllowed(context.Context, string) (bool, error) {
+	return c.allowed, c.err
+}
+
+func testService(t *testing.T, repo *PostgresRepo, consent ConsentChecker) *Service {
 	t.Helper()
-	service, err := NewService(repo)
+	service, err := NewService(repo, consent)
 	require.NoError(t, err)
 	service.now = func() time.Time { return fixedNow }
 	return service
