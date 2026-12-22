@@ -137,6 +137,29 @@ awards, and pending email
 codes and attempt records for linked email identities. Old access and refresh
 tokens return `401 invalid_session` after deletion.
 
+### Operator access
+
+Every account starts as a `customer`. Operators can use the admin endpoints
+under `/api/v1/admin`; customers receive `403 forbidden` and requests without
+a session receive `401 invalid_session`. The role is read from PostgreSQL on
+every request, so revoking it applies from the next request, even with an
+unexpired access token. The customer `GET /api/v1/me` response does not include
+the role.
+
+With PostgreSQL running (`make infra-up`) and migrations applied, grant or
+revoke access for the local accounts that use an email address:
+
+```sh
+make grant-operator EMAIL=ops@example.com
+make revoke-operator EMAIL=ops@example.com
+```
+
+The address matches regardless of case. If you signed in with both Google and
+email using that address, both accounts change. The command prints the changed
+accounts, or `UPDATE 0` when none match. `GET /api/v1/admin/me` returns
+`{"id":"...","email":"...","role":"operator"}` for an operator. Admin pages
+(#18) will add a browser sign-in that uses the same role check.
+
 ### Earning points
 
 The server turns each day's reconciled step total into points under a
