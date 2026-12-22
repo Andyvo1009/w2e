@@ -70,6 +70,26 @@ func (h *Handler) RequireAuth(next http.Handler) http.Handler {
 	})
 }
 
+// RequireRole allows only sessions with the role and must run after RequireAuth,
+// which reads the role from the database on every request. A revoked role
+// therefore applies from the next request, even with an unexpired token.
+func (h *Handler) RequireRole(role service.Role) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			session, ok := r.Context().Value(sessionContextKey{}).(service.SessionRecord)
+			if !ok {
+				httpjson.WriteError(w, http.StatusUnauthorized, "invalid_session")
+				return
+			}
+			if session.Role != role {
+				httpjson.WriteError(w, http.StatusForbidden, "forbidden")
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
 func UserFromContext(ctx context.Context) (service.User, bool) {
 	session, ok := ctx.Value(sessionContextKey{}).(service.SessionRecord)
 	return session.User, ok

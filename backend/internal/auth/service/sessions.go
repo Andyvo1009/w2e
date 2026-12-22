@@ -58,8 +58,8 @@ func (s *Service) Authenticate(ctx context.Context, access string) (SessionRecor
 	if err != nil {
 		return SessionRecord{}, ErrInvalidSession
 	}
-	user, err := s.store.SessionUser(ctx, claims.SessionID, claims.Subject)
-	return SessionRecord{ID: claims.SessionID, User: user}, err
+	user, role, err := s.store.SessionUser(ctx, claims.SessionID, claims.Subject)
+	return SessionRecord{ID: claims.SessionID, User: user, Role: role}, err
 }
 
 func (s *Service) session(user User, id, refresh string) (Session, error) {
