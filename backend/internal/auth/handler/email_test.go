@@ -1,4 +1,4 @@
-package auth
+package handler
 
 import (
 	"net/http"
@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Andyvo1009/w2e/backend/internal/auth/repository"
+	"github.com/Andyvo1009/w2e/backend/internal/auth/service"
 	"github.com/stretchr/testify/require"
 )
 
@@ -16,8 +18,8 @@ func TestEmailSignIn(t *testing.T) {
 
 	sender := &recordedEmail{}
 	secret := strings.Repeat("e", 32)
-	auth := NewService(NewPostgresRepo(pool), secret, "")
-	router := testRouter(auth, false, NewEmailSignIn(auth, sender, secret))
+	auth := service.New(repository.New(pool), secret, nil)
+	router := testRouter(auth, false, service.NewEmailSignIn(auth, sender, secret))
 
 	post := func(path, code string, status int) *httptest.ResponseRecorder {
 		t.Helper()
@@ -29,7 +31,7 @@ func TestEmailSignIn(t *testing.T) {
 	require.Len(t, sender.code, 8)
 	post("/auth/email/code", "", http.StatusTooManyRequests)
 
-	session := decodeResponse[Session](t, post("/auth/email/verify", sender.code, http.StatusOK))
+	session := decodeResponse[service.Session](t, post("/auth/email/verify", sender.code, http.StatusOK))
 	require.Equal(t, address, session.User.Email)
 	require.NotEmpty(t, session.RefreshToken)
 	post("/auth/email/verify", sender.code, http.StatusUnauthorized)

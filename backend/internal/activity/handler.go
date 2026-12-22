@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/Andyvo1009/w2e/backend/internal/auth"
+	authhandler "github.com/Andyvo1009/w2e/backend/internal/auth/handler"
 	"github.com/Andyvo1009/w2e/backend/internal/httpjson"
 	"github.com/go-chi/chi/v5"
 )
@@ -58,7 +58,7 @@ func (h *Handler) sync(w http.ResponseWriter, r *http.Request) {
 		reports[i] = Report{Day: date, Steps: *day.Steps, ObservedAt: day.ObservedAt}
 	}
 
-	user, _ := auth.UserFromContext(r.Context())
+	user, _ := authhandler.UserFromContext(r.Context())
 	totals, err := h.service.Sync(r.Context(), user.ID, request.Source, request.DeviceID, reports)
 	switch {
 	case errors.Is(err, ErrInvalidReport):
@@ -77,7 +77,7 @@ func (h *Handler) sync(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) dashboard(w http.ResponseWriter, r *http.Request) {
-	user, _ := auth.UserFromContext(r.Context())
+	user, _ := authhandler.UserFromContext(r.Context())
 	day, total, err := h.service.Today(r.Context(), user.ID)
 	if err != nil {
 		httpjson.WriteError(w, http.StatusInternalServerError, "internal_error")

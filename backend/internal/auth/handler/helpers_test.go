@@ -1,4 +1,4 @@
-package auth
+package handler
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Andyvo1009/w2e/backend/internal/auth/service"
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
@@ -28,9 +29,9 @@ func testPool(t *testing.T) *pgxpool.Pool {
 	return pool
 }
 
-func testRouter(auth *Service, google bool, email *EmailSignIn) http.Handler {
+func testRouter(auth *service.Service, google bool, email *service.EmailSignIn) http.Handler {
 	router := chi.NewRouter()
-	NewHandler(auth, google, email).Register(router)
+	New(auth, google, email).Register(router)
 	return router
 }
 
@@ -81,6 +82,8 @@ func cleanEmailAccount(t *testing.T, pool *pgxpool.Pool, address string) {
 		_, err := pool.Exec(ctx, "DELETE FROM users WHERE id IN (SELECT user_id FROM auth_identities WHERE provider = 'email' AND provider_user_id = $1)", address)
 		assert.NoError(t, err)
 		_, err = pool.Exec(ctx, "DELETE FROM auth_email_codes WHERE email = $1", address)
+		assert.NoError(t, err)
+		_, err = pool.Exec(ctx, "DELETE FROM auth_password_attempts WHERE email_hash = $1", service.PasswordAttemptKey(address))
 		assert.NoError(t, err)
 	})
 }

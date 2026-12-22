@@ -1,4 +1,4 @@
-package auth
+package handler
 
 import (
 	"context"
@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Andyvo1009/w2e/backend/internal/auth/repository"
+	"github.com/Andyvo1009/w2e/backend/internal/auth/service"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -19,14 +21,13 @@ func TestSessionLifecycle(t *testing.T) {
 		assert.NoError(t, err)
 	})
 
-	verify := func(_ context.Context, token string) (identity, error) {
+	verify := func(_ context.Context, token string) (service.GoogleIdentity, error) {
 		if token != "test-identity" {
-			return identity{}, ErrInvalidIdentity
+			return service.GoogleIdentity{}, service.ErrInvalidIdentity
 		}
-		return identity{subject: subject, email: "test@example.com", name: "Test User"}, nil
+		return service.GoogleIdentity{Subject: subject, Email: "test@example.com", Name: "Test User"}, nil
 	}
-	auth := NewService(NewPostgresRepo(pool), strings.Repeat("t", 32), "test-client")
-	auth.verify = verify
+	auth := service.New(repository.New(pool), strings.Repeat("t", 32), verify)
 	router := testRouter(auth, true, nil)
 	call := func(method, path, body, token string, status int) *httptest.ResponseRecorder {
 		t.Helper()
@@ -41,13 +42,13 @@ func TestSessionLifecycle(t *testing.T) {
 	call(http.MethodPut, "/me", `{"full_name":"Test","daily_step_goal":6500}`, "", http.StatusUnauthorized)
 	call(http.MethodPost, "/auth/google", `{"id_token":"invalid"}`, "", http.StatusUnauthorized)
 	const validIdentity = `{"id_token":"test-identity"}`
-	session := decodeResponse[Session](t, call(http.MethodPost, "/auth/google", validIdentity, "", http.StatusOK))
-	again := decodeResponse[Session](t, call(http.MethodPost, "/auth/google", validIdentity, "", http.StatusOK))
+	session := decodeResponse[service.Session](t, call(http.MethodPost, "/auth/google", validIdentity, "", http.StatusOK))
+	again := decodeResponse[service.Session](t, call(http.MethodPost, "/auth/google", validIdentity, "", http.StatusOK))
 	require.NotEmpty(t, session.User.ID)
 	assert.Equal(t, session.User.ID, again.User.ID, "repeat sign-in should reuse the identity")
 	assert.True(t, session.RefreshToken != again.RefreshToken, "repeat sign-in should issue a separate session")
 
-	user := decodeResponse[User](t, call(http.MethodGet, "/me", "", session.AccessToken, http.StatusOK))
+	user := decodeResponse[service.User](t, call(http.MethodGet, "/me", "", session.AccessToken, http.StatusOK))
 	assert.Equal(t, session.User.ID, user.ID)
 	assert.Nil(t, user.DailyStepGoal, "new users should start without a step goal")
 
@@ -62,17 +63,17 @@ func TestSessionLifecycle(t *testing.T) {
 		call(http.MethodPut, "/me", body, session.AccessToken, http.StatusBadRequest)
 	}
 
-	updated := decodeResponse[User](t, call(http.MethodPut, "/me", `{"full_name":"  An Nguyễn  ","daily_step_goal":6500}`, session.AccessToken, http.StatusOK))
+	updated := decodeResponse[service.User](t, call(http.MethodPut, "/me", `{"full_name":"  An Nguyễn  ","daily_step_goal":6500}`, session.AccessToken, http.StatusOK))
 	assert.Equal(t, session.User.ID, updated.ID)
 	assert.Equal(t, "test@example.com", updated.Email)
 	assert.Equal(t, "An Nguyễn", updated.FullName)
 	goal := int32(6500)
 	assert.Equal(t, &goal, updated.DailyStepGoal)
 
-	otherProfile := decodeResponse[User](t, call(http.MethodGet, "/me", "", again.AccessToken, http.StatusOK))
+	otherProfile := decodeResponse[service.User](t, call(http.MethodGet, "/me", "", again.AccessToken, http.StatusOK))
 	assert.Equal(t, &goal, otherProfile.DailyStepGoal, "other sessions should read the saved goal")
 
-	next := decodeResponse[Session](t, call(http.MethodPost, "/auth/refresh", refreshBody(session.RefreshToken), "", http.StatusOK))
+	next := decodeResponse[service.Session](t, call(http.MethodPost, "/auth/refresh", refreshBody(session.RefreshToken), "", http.StatusOK))
 	assert.True(t, next.RefreshToken != session.RefreshToken, "refresh should rotate the token")
 	assert.Equal(t, &goal, next.User.DailyStepGoal, "refreshed sessions should include the saved goal")
 	call(http.MethodPost, "/auth/refresh", refreshBody(session.RefreshToken), "", http.StatusUnauthorized)
@@ -81,7 +82,7 @@ func TestSessionLifecycle(t *testing.T) {
 	call(http.MethodPost, "/auth/refresh", refreshBody(next.RefreshToken), "", http.StatusUnauthorized)
 	call(http.MethodGet, "/me", "", again.AccessToken, http.StatusOK)
 
-	cleared := decodeResponse[User](t, call(http.MethodPut, "/me", `{"full_name":"","daily_step_goal":null}`, again.AccessToken, http.StatusOK))
+	cleared := decodeResponse[service.User](t, call(http.MethodPut, "/me", `{"full_name":"","daily_step_goal":null}`, again.AccessToken, http.StatusOK))
 	assert.Empty(t, cleared.FullName)
 	assert.Nil(t, cleared.DailyStepGoal)
 }

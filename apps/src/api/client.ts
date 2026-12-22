@@ -1,7 +1,8 @@
 const apiURL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '');
 const timeout = 12_000;
 
-export const hasAPI = Boolean(apiURL);
+// Release builds only talk to an HTTPS API; development builds may use a local HTTP server.
+export const hasAPI = Boolean(apiURL && (__DEV__ || apiURL.startsWith('https://')));
 
 export class ApiError extends Error {
   constructor(readonly status: number, readonly code?: string) {
@@ -10,7 +11,7 @@ export class ApiError extends Error {
 }
 
 type RequestOptions = {
-  method?: 'GET' | 'POST' | 'PUT';
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   body?: unknown;
   accessToken?: string;
   signal?: AbortSignal;
@@ -19,12 +20,13 @@ type RequestOptions = {
 // Sends one request to `/api/v1/<path>` and returns the decoded JSON response.
 // Failed responses throw ApiError with the API's machine-readable `code` when it has one.
 export async function apiRequest<T>(path: string, { method = 'GET', body, accessToken, signal }: RequestOptions = {}): Promise<T> {
-  if (!apiURL) throw new Error('Missing EXPO_PUBLIC_API_URL');
+  if (!hasAPI) throw new Error('Missing or insecure EXPO_PUBLIC_API_URL');
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeout);
   const abort = () => controller.abort();
-  signal?.addEventListener('abort', abort);
+  if (signal?.aborted) abort();
+  else signal?.addEventListener('abort', abort);
+  const timer = setTimeout(abort, timeout);
   try {
     const response = await fetch(`${apiURL}/api/v1/${path}`, {
       method,

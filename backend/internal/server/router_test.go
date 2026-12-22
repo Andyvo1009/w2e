@@ -12,7 +12,9 @@ import (
 	"time"
 
 	"github.com/Andyvo1009/w2e/backend/internal/activity"
-	"github.com/Andyvo1009/w2e/backend/internal/auth"
+	authhandler "github.com/Andyvo1009/w2e/backend/internal/auth/handler"
+	authrepo "github.com/Andyvo1009/w2e/backend/internal/auth/repository"
+	authservice "github.com/Andyvo1009/w2e/backend/internal/auth/service"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -28,7 +30,7 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	t.Cleanup(pool.Close)
 
 	secret := strings.Repeat("t", 32)
-	tokens := auth.NewTokenManager(secret, time.Minute)
+	tokens := authservice.NewTokenManager(secret, time.Minute)
 	signIn := func() string {
 		t.Helper()
 		var userID, sessionID string
@@ -48,8 +50,8 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 
 	activityService, err := activity.NewService(activity.NewPostgresRepo(pool))
 	require.NoError(t, err)
-	authService := auth.NewService(auth.NewPostgresRepo(pool), secret, "test-client")
-	router := NewRouter(auth.NewHandler(authService, true, nil), activity.NewHandler(activityService))
+	authService := authservice.New(authrepo.New(pool), secret, nil)
+	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService))
 	call := func(method, path, body, token string, status int) string {
 		t.Helper()
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
