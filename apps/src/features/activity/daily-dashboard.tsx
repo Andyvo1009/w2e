@@ -49,6 +49,19 @@ export function DailyDashboard({ feed, goal }: Props) {
           <GoalCard goal={goal} />
         </>
       );
+    case 'empty':
+      return (
+        <>
+          <Message
+            title="Chưa có số bước hôm nay"
+            body="Kéo xuống để đồng bộ lại sau khi bạn đi bộ."
+            action={refreshing ? 'Đang đồng bộ…' : 'Đồng bộ ngay'}
+            busy={refreshing}
+            onPress={refresh}
+          />
+          <GoalCard goal={goal} />
+        </>
+      );
     case 'error':
       return (
         <>
@@ -67,13 +80,15 @@ export function DailyDashboard({ feed, goal }: Props) {
       return (
         <>
           <StepsCard steps={state.activity.steps} goal={goal} />
-          <View style={dashboardStyles.pointsRow}>
-            <Points label="điểm hôm nay" points={state.activity.pointsEarned} />
-            <Points label="điểm trong ví" points={state.activity.balance} />
-          </View>
+          {(state.activity.pointsEarned !== null || state.activity.balance !== null) && (
+            <View style={dashboardStyles.pointsRow}>
+              {state.activity.pointsEarned !== null && <Points label="điểm hôm nay" points={state.activity.pointsEarned} />}
+              {state.activity.balance !== null && <Points label="điểm trong ví" points={state.activity.balance} />}
+            </View>
+          )}
           <StartWalkButton />
           <SyncStatus activity={state.activity} stale={state.stale} refreshing={refreshing} onRefresh={refresh} />
-          {state.activity.nextReward && (
+          {state.activity.nextReward && state.activity.balance !== null && (
             <NextRewardCard reward={state.activity.nextReward} balance={state.activity.balance} />
           )}
         </>
@@ -159,7 +174,7 @@ function SyncStatus({ activity, stale, refreshing, onRefresh }: SyncStatusProps)
         accessibilityLiveRegion="polite"
         type="small"
         style={[controlStyles.buttonText, stale ? textStyles.error : textStyles.secondary]}>
-        {stale ? `Chưa thể cập nhật. Đang hiển thị dữ liệu lúc ${time}.` : `Đồng bộ lúc ${time} từ ${activity.source}`}
+        {stale ? `Chưa thể cập nhật. Đang hiển thị dữ liệu lúc ${time}.` : activity.source ? `Đồng bộ lúc ${time} từ ${activity.source}` : `Đồng bộ lúc ${time}`}
       </ThemedText>
       {stale && (
         <Pressable
