@@ -3,12 +3,12 @@ package server
 import (
 	"net/http"
 
-	"github.com/Andyvo1009/w2e/backend/internal/auth"
+	authhandler "github.com/Andyvo1009/w2e/backend/internal/auth/handler"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 )
 
-func NewRouter(authHandler *auth.Handler) http.Handler {
+func NewRouter(authHandler *authhandler.Handler) http.Handler {
 	r := chi.NewRouter()
 
 	r.Use(middleware.RequestID)

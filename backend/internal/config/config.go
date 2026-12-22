@@ -32,8 +32,8 @@ func LoadAuthConfig() (AuthConfig, error) {
 	if cfg.GoogleClientID == "" && cfg.SMTPAddress == "" && cfg.SMTPFrom == "" && cfg.SMTPUsername == "" && cfg.SMTPPassword == "" && cfg.JWTSecret == "" {
 		return AuthConfig{}, nil
 	}
-	if len(cfg.JWTSecret) < 32 || (cfg.GoogleClientID == "" && cfg.SMTPAddress == "") {
-		return AuthConfig{}, errors.New("auth requires a provider and a JWT_SECRET of at least 32 bytes")
+	if len(cfg.JWTSecret) < 32 {
+		return AuthConfig{}, errors.New("auth requires a JWT_SECRET of at least 32 bytes")
 	}
 	if cfg.SMTPAddress != "" || cfg.SMTPFrom != "" || cfg.SMTPUsername != "" || cfg.SMTPPassword != "" {
 		host, port, err := net.SplitHostPort(cfg.SMTPAddress)

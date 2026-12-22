@@ -57,21 +57,37 @@ variables in `apps/.env.local` or the development build environment:
 Use an iOS or Android development build for Google sign-in. For a local build, run
 `npx expo run:ios` or `npx expo run:android` from `apps/`.
 
-### Email sign-in
+### Email and password sign-in
 
-Run `make migrate` to add the email-code table. To enable email sign-in, set
+Run `make migrate` to add the nullable `users.password_hash` column. Existing
+accounts keep their profile. Email users can set a password after verifying a
+code, and Google users retain their existing sign-in method. PostgreSQL only
+stores a salted Argon2id hash for a password. New passwords must have 15–128
+characters.
+
+For password setup and recovery, set
 `SMTP_ADDR` to your SMTP relay's host and submission port (for example, port 587),
 `SMTP_FROM` to a verified sender address, and `SMTP_USERNAME` and `SMTP_PASSWORD`
 if the relay requires SMTP authentication. The API requires STARTTLS for delivery.
-Use the same server-side `JWT_SECRET` for both sign-in methods. The SMTP settings
-stay on the API, and the app uses its existing `EXPO_PUBLIC_API_URL`.
+The password sign-in endpoint works with `JWT_SECRET` even when SMTP is offline.
+Set `EXPO_PUBLIC_API_URL` to an HTTPS origin for release builds.
 
-On the Welcome screen, choose **Tiếp tục với email**. The app requests a one-time
-code with `POST /api/v1/auth/email/code` (`{"email":"..."}`) and submits it with
-`POST /api/v1/auth/email/verify` (`{"email":"...","code":"..."}`). The verify endpoint
-returns the same session shape as Google sign-in. Codes expire after 10 minutes.
-Requests for the same address have a one-minute cooldown and each code allows
-five guesses. Apply request rate limits at the API ingress when exposing it publicly.
+All paths below use the `/api/v1` prefix.
+
+| Endpoint | Request body | Result |
+| --- | --- | --- |
+| `POST /auth/email/password` | `{"email":"...","password":"..."}` | Returns a session. An incorrect credential returns `401 invalid_credentials`. |
+| `POST /auth/email/password/code` | `{"email":"..."}` | Sends an 8-digit setup or recovery code. Returns `204` on delivery. |
+| `POST /auth/email/password/reset` | `{"email":"...","code":"...","password":"..."}` | Consumes the code, saves the password hash, revokes existing sessions, and returns `204`. Sign in with the saved password afterward. |
+
+Password-code requests share the one-minute cooldown with legacy email codes.
+Codes expire after 10 minutes and allow five guesses. Password sign-in allows
+ten attempts per normalized address in a 15-minute window. A successful
+sign-in or password reset clears the count. Apply request rate
+limits at the API ingress when exposing these endpoints publicly.
+
+The legacy `POST /auth/email/code` and `POST /auth/email/verify` endpoints still
+support older clients for accounts that have yet to set a password.
 
 Google and email are separate sign-in identities. Keep using the same method for
 an existing account until account linking is supported.
@@ -84,3 +100,31 @@ read-only. For example, send `{"full_name":"An Nguyễn","daily_step_goal":6500}
 The API returns the saved profile, including its `id` and `email`. Use an empty
 name to clear it or `null` to clear the goal. A goal must be a positive integer
 when set. New and existing accounts start without a goal.
+
+### Health consent and account deletion
+
+The **Cá nhân** tab lets a signed-in user choose whether to share step counts
+for goal progress and point calculation. The app records the choice on the
+account and explains that the device connection is still pending. HealthKit
+and Health Connect permissions and step sync are handled by their separate
+integrations. Those integrations must check both current app consent and
+device access before collecting or syncing steps.
+
+All endpoints below require a bearer access token and operate on its account.
+
+| Endpoint | Request body | Result |
+| --- | --- | --- |
+| `GET /api/v1/me/health-consent` | — | Returns the account's current decision. |
+| `PUT /api/v1/me/health-consent` | `{"granted":true,"policy_version":1}` or `{"granted":false}` | Grants, declines, or withdraws consent and returns the saved decision. |
+| `DELETE /api/v1/me` | — | Deletes the account and returns `204` after commit. The app asks for confirmation first and returns to Welcome afterward. |
+
+A new or existing account without a decision receives
+`{"status":"not_set","policy_version":null,"updated_at":null}`. The other
+statuses are `granted`, `denied`, and `revoked`. A saved decision includes an
+RFC 3339 timestamp. Repeating the same choice preserves its timestamp.
+Missing or unsupported policy versions on grants return
+`400 invalid_consent_version`. Withdrawing consent is independent of the
+policy version, so older clients can withdraw it. Account deletion removes
+the profile, linked credentials, active sessions, consent, and pending email
+codes and attempt records for linked email identities. Old access and refresh
+tokens return `401 invalid_session` after deletion.

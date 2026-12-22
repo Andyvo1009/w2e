@@ -10,7 +10,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Andyvo1009/w2e/backend/internal/auth"
+	authhandler "github.com/Andyvo1009/w2e/backend/internal/auth/handler"
+	authrepo "github.com/Andyvo1009/w2e/backend/internal/auth/repository"
+	authservice "github.com/Andyvo1009/w2e/backend/internal/auth/service"
 	"github.com/Andyvo1009/w2e/backend/internal/config"
 	"github.com/Andyvo1009/w2e/backend/internal/database"
 	"github.com/Andyvo1009/w2e/backend/internal/server"
@@ -42,18 +44,19 @@ func run(ctx context.Context) error {
 	}
 	defer db.Close()
 
-	var authHandler *auth.Handler
+	var authHandler *authhandler.Handler
 	if authConfig.JWTSecret != "" {
-		service := auth.NewService(auth.NewPostgresRepo(db), authConfig.JWTSecret, authConfig.GoogleClientID)
-		var email *auth.EmailSignIn
+		verifier := authservice.NewGoogleVerifier(authConfig.GoogleClientID)
+		auth := authservice.New(authrepo.New(db), authConfig.JWTSecret, verifier)
+		var email *authservice.EmailSignIn
 		if authConfig.SMTPAddress != "" {
-			sender := auth.SMTPSender{
+			sender := authservice.SMTPSender{
 				Address: authConfig.SMTPAddress, From: authConfig.SMTPFrom,
 				Username: authConfig.SMTPUsername, Password: authConfig.SMTPPassword,
 			}
-			email = auth.NewEmailSignIn(service, sender, authConfig.JWTSecret)
+			email = authservice.NewEmailSignIn(auth, sender, authConfig.JWTSecret)
 		}
-		authHandler = auth.NewHandler(service, authConfig.GoogleClientID != "", email)
+		authHandler = authhandler.New(auth, authConfig.GoogleClientID != "", email)
 	}
 
 	srv := &http.Server{
