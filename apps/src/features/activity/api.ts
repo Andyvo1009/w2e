@@ -5,6 +5,8 @@ import type { StepReading, StepSource } from './step-source';
 export type DayTotal = {
   date: string;
   steps: number | null;
+  // Points awarded for the day; null before its first award.
+  points: number | null;
   synced_at: string | null;
 };
 
