@@ -110,6 +110,11 @@ func TestHealthConsentAndAccountDeletion(t *testing.T) {
 		VALUES ($1, CURRENT_DATE, 'healthkit', gen_random_uuid(), 4200, NOW())
 	`, first.User.ID)
 	require.NoError(t, err)
+	_, err = pool.Exec(ctx, `
+		INSERT INTO daily_point_awards (user_id, day, policy_version, eligible_steps, points)
+		VALUES ($1, CURRENT_DATE, 1, 4200, 42)
+	`, first.User.ID)
+	require.NoError(t, err)
 
 	deletionCodes := make(chan int, 2)
 	for _, session := range []service.Session{first, second} {
@@ -136,6 +141,7 @@ func TestHealthConsentAndAccountDeletion(t *testing.T) {
 		{"auth_sessions", "SELECT EXISTS (SELECT 1 FROM auth_sessions WHERE user_id = $1)", first.User.ID},
 		{"health_consents", "SELECT EXISTS (SELECT 1 FROM health_consents WHERE user_id = $1)", first.User.ID},
 		{"step_reports", "SELECT EXISTS (SELECT 1 FROM step_reports WHERE user_id = $1)", first.User.ID},
+		{"daily_point_awards", "SELECT EXISTS (SELECT 1 FROM daily_point_awards WHERE user_id = $1)", first.User.ID},
 		{"auth_email_codes", "SELECT EXISTS (SELECT 1 FROM auth_email_codes WHERE email = $1)", address},
 		{"auth_password_attempts", "SELECT EXISTS (SELECT 1 FROM auth_password_attempts WHERE email_hash = $1)", service.PasswordAttemptKey(address)},
 	} {

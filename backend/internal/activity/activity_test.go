@@ -135,3 +135,26 @@ func TestSyncRequiresConsent(t *testing.T) {
 		})
 	}
 }
+
+func TestSyncKeepsStepsWhenAwardingFails(t *testing.T) {
+	ctx := t.Context()
+	pool := testPool(t)
+	userID := createUser(t, pool)
+	repo := NewPostgresRepo(pool)
+	reports := []Report{{date(21), 4_200, fixedNow}}
+
+	awardErr := errors.New("points unavailable")
+	_, err := testServiceWithPoints(t, repo, consentStub{allowed: true}, pointsStub{err: awardErr}).
+		Sync(ctx, userID, "healthkit", phone, reports)
+	require.ErrorIs(t, err, awardErr)
+	total, err := repo.DailySteps(ctx, userID, date(21))
+	require.NoError(t, err)
+	require.NotNil(t, total, "steps should commit before points are awarded")
+	assert.EqualValues(t, 4_200, total.Steps)
+
+	summaries, err := testService(t, repo, consentStub{allowed: true}).Sync(ctx, userID, "healthkit", phone, reports)
+	require.NoError(t, err, "a retry should award the points")
+	require.Len(t, summaries, 1)
+	require.NotNil(t, summaries[0].Points)
+	assert.EqualValues(t, 42, *summaries[0].Points)
+}

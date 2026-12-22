@@ -132,6 +132,30 @@ RFC 3339 timestamp. Repeating the same choice preserves its timestamp.
 Missing or unsupported policy versions on grants return
 `400 invalid_consent_version`. Withdrawing consent is independent of the
 policy version, so older clients can withdraw it. Account deletion removes
-the profile, linked credentials, active sessions, consent, step reports, and pending email
+the profile, linked credentials, active sessions, consent, step reports, point
+awards, and pending email
 codes and attempt records for linked email identities. Old access and refresh
 tokens return `401 invalid_session` after deletion.
+
+### Earning points
+
+The server turns each day's reconciled step total into points under a
+versioned earning policy stored in `earning_policies`. Policy v1 earns 1 point
+per full 100 steps (1,000 steps = 10 points) and at most 100 points per day.
+An earning day is a calendar day in `Asia/Ho_Chi_Minh`. Today and the 7 days
+before it can earn, the same window step sync accepts. A day earns under the
+latest policy effective on or before it.
+
+Each `days[]` item from `POST /api/v1/health/sync` and the
+`GET /api/v1/dashboard` response include the day's points:
+
+```json
+{"date":"2026-12-21","steps":6420,"points":64,"synced_at":"2026-12-21T02:15:00Z"}
+```
+
+`points` is `null` when the day has no award, for example before its first sync
+or for steps synced before points were introduced. The next sync of that day
+awards it. A day keeps its highest award: a replay, a concurrent sync, or a
+lower revised total cannot reduce it or award it twice. Points are recorded per
+day in `daily_point_awards`; the points ledger and wallet balance come with
+#12 and #13.

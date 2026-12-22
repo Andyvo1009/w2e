@@ -16,6 +16,7 @@ import (
 	authservice "github.com/Andyvo1009/w2e/backend/internal/auth/service"
 	"github.com/Andyvo1009/w2e/backend/internal/config"
 	"github.com/Andyvo1009/w2e/backend/internal/database"
+	"github.com/Andyvo1009/w2e/backend/internal/earning"
 	"github.com/Andyvo1009/w2e/backend/internal/server"
 )
 
@@ -60,7 +61,8 @@ func run(ctx context.Context) error {
 		}
 		authHandler = authhandler.New(auth, authConfig.GoogleClientID != "", email)
 
-		activityService, err := activity.NewService(activity.NewPostgresRepo(db), auth)
+		earningService := earning.NewService(earning.NewPostgresRepo(db))
+		activityService, err := activity.NewService(activity.NewPostgresRepo(db), auth, earningService)
 		if err != nil {
 			return fmt.Errorf("set up activity: %w", err)
 		}

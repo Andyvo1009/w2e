@@ -15,6 +15,7 @@ import (
 	authhandler "github.com/Andyvo1009/w2e/backend/internal/auth/handler"
 	authrepo "github.com/Andyvo1009/w2e/backend/internal/auth/repository"
 	authservice "github.com/Andyvo1009/w2e/backend/internal/auth/service"
+	"github.com/Andyvo1009/w2e/backend/internal/earning"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -49,7 +50,7 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	}
 
 	authService := authservice.New(authrepo.New(pool), secret, nil)
-	activityService, err := activity.NewService(activity.NewPostgresRepo(pool), authService)
+	activityService, err := activity.NewService(activity.NewPostgresRepo(pool), authService, earning.NewService(earning.NewPostgresRepo(pool)))
 	require.NoError(t, err)
 	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService))
 	call := func(method, path, body, token string, status int) string {
@@ -63,13 +64,22 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 		require.Equalf(t, status, res.Code, "%s %s: %s", method, path, res.Body)
 		return res.Body.String()
 	}
-	dashboardSteps := func(token string) *int32 {
+	type day struct {
+		Steps  *int32 `json:"steps"`
+		Points *int32 `json:"points"`
+	}
+	dashboard := func(token string) day {
 		t.Helper()
-		var dashboard struct {
-			Steps *int32 `json:"steps"`
-		}
-		require.NoError(t, json.Unmarshal([]byte(call(http.MethodGet, "/api/v1/dashboard", "", token, http.StatusOK)), &dashboard))
-		return dashboard.Steps
+		var today day
+		require.NoError(t, json.Unmarshal([]byte(call(http.MethodGet, "/api/v1/dashboard", "", token, http.StatusOK)), &today))
+		return today
+	}
+	requireDay := func(got day, steps, points int32) {
+		t.Helper()
+		require.NotNil(t, got.Steps)
+		require.NotNil(t, got.Points)
+		assert.Equal(t, steps, *got.Steps)
+		assert.Equal(t, points, *got.Points)
 	}
 
 	vietnam, err := time.LoadLocation("Asia/Ho_Chi_Minh")
@@ -84,26 +94,28 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	call(http.MethodGet, "/api/v1/dashboard", "", "", http.StatusUnauthorized)
 
 	walker, other := signIn(), signIn()
-	assert.Nil(t, dashboardSteps(walker), "the dashboard should have no steps before the first sync")
+	assert.Equal(t, day{}, dashboard(walker), "the dashboard should have no steps or points before the first sync")
 	const consentPath = "/api/v1/me/health-consent"
 	call(http.MethodPost, "/api/v1/health/sync", body, walker, http.StatusForbidden)
 	call(http.MethodPut, consentPath, `{"granted":false}`, walker, http.StatusOK)
 	call(http.MethodPost, "/api/v1/health/sync", body, walker, http.StatusForbidden)
-	assert.Nil(t, dashboardSteps(walker), "steps sent without consent should not be stored")
+	assert.Equal(t, day{}, dashboard(walker), "steps sent without consent should not be stored or earn points")
 
 	call(http.MethodPut, consentPath, `{"granted":true,"policy_version":1}`, walker, http.StatusOK)
 	first := call(http.MethodPost, "/api/v1/health/sync", body, walker, http.StatusOK)
 	again := call(http.MethodPost, "/api/v1/health/sync", body, walker, http.StatusOK)
 	assert.JSONEq(t, first, again, "a replay should return the original result")
+	var synced struct {
+		Days []day `json:"days"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(first), &synced))
+	require.Len(t, synced.Days, 1)
+	requireDay(synced.Days[0], 6420, 64)
 
-	steps := dashboardSteps(walker)
-	require.NotNil(t, steps)
-	assert.EqualValues(t, 6420, *steps)
-	assert.Nil(t, dashboardSteps(other), "users should not see each other's steps")
+	requireDay(dashboard(walker), 6420, 64)
+	assert.Equal(t, day{}, dashboard(other), "users should not see each other's steps or points")
 
 	call(http.MethodPut, consentPath, `{"granted":false}`, walker, http.StatusOK)
 	call(http.MethodPost, "/api/v1/health/sync", body, walker, http.StatusForbidden)
-	steps = dashboardSteps(walker)
-	require.NotNil(t, steps, "withdrawing consent should keep the stored total")
-	assert.EqualValues(t, 6420, *steps)
+	requireDay(dashboard(walker), 6420, 64) // withdrawing consent keeps stored steps and points
 }
