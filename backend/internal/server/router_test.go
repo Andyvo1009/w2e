@@ -83,6 +83,16 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 		assert.Equal(t, points, *got.Points)
 	}
 
+	balance := func(token string) int32 {
+		t.Helper()
+		var wallet struct {
+			Balance *int32 `json:"balance"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(call(http.MethodGet, "/api/v1/wallet", "", token, http.StatusOK)), &wallet))
+		require.NotNil(t, wallet.Balance)
+		return *wallet.Balance
+	}
+
 	vietnam, err := time.LoadLocation("Asia/Ho_Chi_Minh")
 	require.NoError(t, err)
 	now := time.Now().In(vietnam)
@@ -93,9 +103,11 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 
 	call(http.MethodPost, "/api/v1/health/sync", body, "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/dashboard", "", "", http.StatusUnauthorized)
+	call(http.MethodGet, "/api/v1/wallet", "", "", http.StatusUnauthorized)
 
 	walker, other := signIn(), signIn()
 	assert.Equal(t, day{}, dashboard(walker), "the dashboard should have no steps or points before the first sync")
+	assert.Zero(t, balance(walker), "a new user should have an empty wallet")
 	const consentPath = "/api/v1/me/health-consent"
 	call(http.MethodPost, "/api/v1/health/sync", body, walker, http.StatusForbidden)
 	call(http.MethodPut, consentPath, `{"granted":false}`, walker, http.StatusOK)
