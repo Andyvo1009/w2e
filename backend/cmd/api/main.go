@@ -63,13 +63,14 @@ func run(ctx context.Context) error {
 		}
 		authHandler = authhandler.New(auth, authConfig.GoogleClientID != "", email)
 
-		earningService := earning.NewService(earning.NewPostgresRepo(db))
+		walletService := wallet.NewService(wallet.NewPostgresRepo(db))
+		earningService := earning.NewService(earning.NewPostgresRepo(db), walletService)
 		activityService, err := activity.NewService(activity.NewPostgresRepo(db), auth, earningService)
 		if err != nil {
 			return fmt.Errorf("set up activity: %w", err)
 		}
 		activityHandler = activity.NewHandler(activityService)
-		walletHandler = wallet.NewHandler(wallet.NewService(wallet.NewPostgresRepo(db)))
+		walletHandler = wallet.NewHandler(walletService)
 	}
 
 	srv := &http.Server{

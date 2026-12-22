@@ -51,9 +51,10 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	}
 
 	authService := authservice.New(authrepo.New(pool), secret, nil)
-	activityService, err := activity.NewService(activity.NewPostgresRepo(pool), authService, earning.NewService(earning.NewPostgresRepo(pool)))
+	walletService := wallet.NewService(wallet.NewPostgresRepo(pool))
+	activityService, err := activity.NewService(activity.NewPostgresRepo(pool), authService, earning.NewService(earning.NewPostgresRepo(pool), walletService))
 	require.NoError(t, err)
-	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(wallet.NewService(wallet.NewPostgresRepo(pool))))
+	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService))
 	call := func(method, path, body, token string, status int) string {
 		t.Helper()
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -126,9 +127,12 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	requireDay(synced.Days[0], 6420, 64)
 
 	requireDay(dashboard(walker), 6420, 64)
+	assert.EqualValues(t, 64, balance(walker), "a sync and its replay should credit the day's points once")
 	assert.Equal(t, day{}, dashboard(other), "users should not see each other's steps or points")
+	assert.Zero(t, balance(other), "users should not see each other's balance")
 
 	call(http.MethodPut, consentPath, `{"granted":false}`, walker, http.StatusOK)
 	call(http.MethodPost, "/api/v1/health/sync", body, walker, http.StatusForbidden)
 	requireDay(dashboard(walker), 6420, 64) // withdrawing consent keeps stored steps and points
+	assert.EqualValues(t, 64, balance(walker))
 }

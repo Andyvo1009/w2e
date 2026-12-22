@@ -5,21 +5,30 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/Andyvo1009/w2e/backend/internal/wallet"
+	"github.com/jackc/pgx/v5"
 )
 
 var ErrNoPolicy = errors.New("no earning policy for the day")
 
+// Ledger credits award points inside the transaction that saves the award.
+type Ledger interface {
+	CreditUpToTx(ctx context.Context, tx pgx.Tx, userID string, reason wallet.Reason, reference string, total int32) (wallet.Posted, bool, error)
+}
+
 type Service struct {
-	repo *PostgresRepo
+	repo   *PostgresRepo
+	ledger Ledger
 }
 
-func NewService(repo *PostgresRepo) *Service {
-	return &Service{repo: repo}
+func NewService(repo *PostgresRepo, ledger Ledger) *Service {
+	return &Service{repo: repo, ledger: ledger}
 }
 
-// AwardDays applies each day's earning policy to its eligible steps and returns
-// the stored awards by day. Calling it again with the same or lower totals
-// returns the existing awards unchanged.
+// AwardDays applies each day's earning policy to its eligible steps, credits any
+// increase to the wallet and returns the stored awards by day. Calling it again
+// with the same or lower totals returns the existing awards and credits nothing.
 func (s *Service) AwardDays(ctx context.Context, userID string, totals []DayTotal) ([]Award, error) {
 	if len(totals) == 0 {
 		return nil, nil
@@ -41,7 +50,18 @@ func (s *Service) AwardDays(ctx context.Context, userID string, totals []DayTota
 			PolicyVersion: policy.Version,
 		}
 	}
-	return s.repo.SaveAwards(ctx, userID, awards)
+	return s.repo.SaveAwards(ctx, userID, awards, func(ctx context.Context, tx pgx.Tx, saved []Award) error {
+		for _, award := range saved {
+			if award.Points == 0 {
+				continue
+			}
+			day := award.Day.Format(time.DateOnly)
+			if _, _, err := s.ledger.CreditUpToTx(ctx, tx, userID, wallet.ReasonDailyAward, day, award.Points); err != nil {
+				return fmt.Errorf("credit points for %s: %w", day, err)
+			}
+		}
+		return nil
+	})
 }
 
 // DayAward returns the day's award, or nil when it has none.

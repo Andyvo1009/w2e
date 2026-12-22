@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Andyvo1009/w2e/backend/internal/wallet"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -37,4 +38,32 @@ func createUser(t *testing.T, pool *pgxpool.Pool) string {
 		assert.NoError(t, err)
 	})
 	return id
+}
+
+func testService(pool *pgxpool.Pool) *Service {
+	return NewService(NewPostgresRepo(pool), wallet.NewService(wallet.NewPostgresRepo(pool)))
+}
+
+// credits returns how many daily award credits a day has and their total.
+func credits(t *testing.T, pool *pgxpool.Pool, userID string, day time.Time) (entries int, total int32) {
+	t.Helper()
+	require.NoError(t, pool.QueryRow(t.Context(), `
+		SELECT COUNT(*), COALESCE(SUM(amount), 0) FROM points_ledger_entries
+		WHERE user_id = $1 AND reason = 'daily_award' AND reference = $2
+	`, userID, day.Format(time.DateOnly)).Scan(&entries, &total))
+	return entries, total
+}
+
+// requireBalanceMatchesAwards checks that the wallet holds exactly the user's awarded points.
+func requireBalanceMatchesAwards(t *testing.T, pool *pgxpool.Pool, userID string) int32 {
+	t.Helper()
+	var balance, ledger, awarded int64
+	require.NoError(t, pool.QueryRow(t.Context(), `
+		SELECT COALESCE((SELECT balance FROM wallets WHERE user_id = $1), 0),
+			COALESCE((SELECT SUM(amount) FROM points_ledger_entries WHERE user_id = $1), 0),
+			COALESCE((SELECT SUM(points) FROM daily_point_awards WHERE user_id = $1), 0)
+	`, userID).Scan(&balance, &ledger, &awarded))
+	require.Equal(t, ledger, balance, "the wallet balance should equal the ledger sum")
+	require.Equal(t, awarded, ledger, "the ledger should credit exactly the awarded points")
+	return int32(balance)
 }
