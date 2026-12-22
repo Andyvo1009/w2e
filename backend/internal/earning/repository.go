@@ -30,10 +30,16 @@ func (r *PostgresRepo) Policies(ctx context.Context) ([]Policy, error) {
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[Policy])
 }
 
-// SaveAwards records each day's award and returns the stored awards by day.
-// A day keeps its highest award: a replay, a concurrent sync or a lower revised
-// total cannot reduce it or credit it twice.
-func (r *PostgresRepo) SaveAwards(ctx context.Context, userID string, awards []Award) ([]Award, error) {
+// SaveAwards records each day's award, passes the stored awards to credit inside
+// the same transaction and returns them by day. A day keeps its highest award: a
+// replay, a concurrent sync or a lower revised total cannot reduce it.
+// Award rows are locked before credit runs, so callers lock awards then wallet.
+func (r *PostgresRepo) SaveAwards(
+	ctx context.Context,
+	userID string,
+	awards []Award,
+	credit func(ctx context.Context, tx pgx.Tx, saved []Award) error,
+) ([]Award, error) {
 	days := make([]time.Time, len(awards))
 	versions := make([]int32, len(awards))
 	steps := make([]int32, len(awards))
@@ -71,12 +77,16 @@ func (r *PostgresRepo) SaveAwards(ctx context.Context, userID string, awards []A
 		FROM daily_point_awards
 		WHERE user_id = $1 AND day = ANY($2::date[])
 		ORDER BY day
+		FOR UPDATE
 	`, userID, days)
 	if err != nil {
 		return nil, err
 	}
 	saved, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Award])
 	if err != nil {
+		return nil, err
+	}
+	if err := credit(ctx, tx, saved); err != nil {
 		return nil, err
 	}
 	return saved, tx.Commit(ctx)

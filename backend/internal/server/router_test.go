@@ -16,6 +16,7 @@ import (
 	authrepo "github.com/Andyvo1009/w2e/backend/internal/auth/repository"
 	authservice "github.com/Andyvo1009/w2e/backend/internal/auth/service"
 	"github.com/Andyvo1009/w2e/backend/internal/earning"
+	"github.com/Andyvo1009/w2e/backend/internal/wallet"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -50,9 +51,10 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	}
 
 	authService := authservice.New(authrepo.New(pool), secret, nil)
-	activityService, err := activity.NewService(activity.NewPostgresRepo(pool), authService, earning.NewService(earning.NewPostgresRepo(pool)))
+	walletService := wallet.NewService(wallet.NewPostgresRepo(pool))
+	activityService, err := activity.NewService(activity.NewPostgresRepo(pool), authService, earning.NewService(earning.NewPostgresRepo(pool), walletService))
 	require.NoError(t, err)
-	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService))
+	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService))
 	call := func(method, path, body, token string, status int) string {
 		t.Helper()
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -82,6 +84,16 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 		assert.Equal(t, points, *got.Points)
 	}
 
+	balance := func(token string) int32 {
+		t.Helper()
+		var wallet struct {
+			Balance *int32 `json:"balance"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(call(http.MethodGet, "/api/v1/wallet", "", token, http.StatusOK)), &wallet))
+		require.NotNil(t, wallet.Balance)
+		return *wallet.Balance
+	}
+
 	vietnam, err := time.LoadLocation("Asia/Ho_Chi_Minh")
 	require.NoError(t, err)
 	now := time.Now().In(vietnam)
@@ -92,9 +104,11 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 
 	call(http.MethodPost, "/api/v1/health/sync", body, "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/dashboard", "", "", http.StatusUnauthorized)
+	call(http.MethodGet, "/api/v1/wallet", "", "", http.StatusUnauthorized)
 
 	walker, other := signIn(), signIn()
 	assert.Equal(t, day{}, dashboard(walker), "the dashboard should have no steps or points before the first sync")
+	assert.Zero(t, balance(walker), "a new user should have an empty wallet")
 	const consentPath = "/api/v1/me/health-consent"
 	call(http.MethodPost, "/api/v1/health/sync", body, walker, http.StatusForbidden)
 	call(http.MethodPut, consentPath, `{"granted":false}`, walker, http.StatusOK)
@@ -113,9 +127,12 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	requireDay(synced.Days[0], 6420, 64)
 
 	requireDay(dashboard(walker), 6420, 64)
+	assert.EqualValues(t, 64, balance(walker), "a sync and its replay should credit the day's points once")
 	assert.Equal(t, day{}, dashboard(other), "users should not see each other's steps or points")
+	assert.Zero(t, balance(other), "users should not see each other's balance")
 
 	call(http.MethodPut, consentPath, `{"granted":false}`, walker, http.StatusOK)
 	call(http.MethodPost, "/api/v1/health/sync", body, walker, http.StatusForbidden)
 	requireDay(dashboard(walker), 6420, 64) // withdrawing consent keeps stored steps and points
+	assert.EqualValues(t, 64, balance(walker))
 }
