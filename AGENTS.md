@@ -159,6 +159,7 @@ See [apps/AGENTS.md](apps/AGENTS.md) for SDK documentation, commands, routing, a
 
 ### Backend
 
+- Use Testify's `require` and `assert` packages for Go test assertions. Use `require` when a failed check prevents the test from continuing.
 - Add table-driven unit tests for business rules and failure paths; integration tests with PostgreSQL for queries, transactions, constraints and concurrent writes.
 - Test HTTP handlers with httptest and verify validation, auth, error mapping and response contracts.
 - For points and redemption, test retries, duplicates, insufficient balance, inventory races, rollback and concurrent redemption.
