@@ -1,6 +1,7 @@
 package activity
 
 import (
+	"errors"
 	"net/http"
 	"sync"
 	"testing"
@@ -11,7 +12,7 @@ import (
 )
 
 func TestValidate(t *testing.T) {
-	service := testService(t, nil)
+	service := testService(t, nil, consentStub{allowed: true})
 	today := Report{Day: date(21), Steps: 10, ObservedAt: fixedNow}
 	tests := []struct {
 		name    string
@@ -90,7 +91,7 @@ func TestSaveReports(t *testing.T) {
 }
 
 func TestHandlerRejectsBadRequests(t *testing.T) {
-	router := testRouter(testService(t, nil))
+	router := testRouter(testService(t, nil, consentStub{allowed: true}))
 	const day = `{"date":"2026-12-21","steps":1,"observed_at":"2026-12-21T00:20:00+07:00"}`
 	tests := []struct {
 		name string
@@ -108,6 +109,28 @@ func TestHandlerRejectsBadRequests(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			res := sendRequest(router, http.MethodPost, "/health/sync", test.body)
 			assert.Equal(t, http.StatusBadRequest, res.Code)
+			assert.JSONEq(t, `{"code":"`+test.code+`"}`, res.Body.String())
+		})
+	}
+}
+
+func TestSyncRequiresConsent(t *testing.T) {
+	const body = `{"source":"healthkit","device_id":"` + phone + `","days":[{"date":"2026-12-21","steps":1,"observed_at":"2026-12-21T00:20:00+07:00"}]}`
+	tests := []struct {
+		name    string
+		consent consentStub
+		status  int
+		code    string
+	}{
+		{"not granted", consentStub{}, http.StatusForbidden, "consent_required"},
+		{"check failed", consentStub{err: errors.New("database unavailable")}, http.StatusInternalServerError, "internal_error"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			// The nil repository makes the test fail if Sync tries to save the steps.
+			router := testRouter(testService(t, nil, test.consent))
+			res := sendRequest(router, http.MethodPost, "/health/sync", body)
+			assert.Equal(t, test.status, res.Code)
 			assert.JSONEq(t, `{"code":"`+test.code+`"}`, res.Body.String())
 		})
 	}

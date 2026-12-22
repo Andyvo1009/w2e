@@ -48,9 +48,9 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 		return token
 	}
 
-	activityService, err := activity.NewService(activity.NewPostgresRepo(pool))
-	require.NoError(t, err)
 	authService := authservice.New(authrepo.New(pool), secret, nil)
+	activityService, err := activity.NewService(activity.NewPostgresRepo(pool), authService)
+	require.NoError(t, err)
 	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService))
 	call := func(method, path, body, token string, status int) string {
 		t.Helper()
@@ -85,6 +85,13 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 
 	walker, other := signIn(), signIn()
 	assert.Nil(t, dashboardSteps(walker), "the dashboard should have no steps before the first sync")
+	const consentPath = "/api/v1/me/health-consent"
+	call(http.MethodPost, "/api/v1/health/sync", body, walker, http.StatusForbidden)
+	call(http.MethodPut, consentPath, `{"granted":false}`, walker, http.StatusOK)
+	call(http.MethodPost, "/api/v1/health/sync", body, walker, http.StatusForbidden)
+	assert.Nil(t, dashboardSteps(walker), "steps sent without consent should not be stored")
+
+	call(http.MethodPut, consentPath, `{"granted":true,"policy_version":1}`, walker, http.StatusOK)
 	first := call(http.MethodPost, "/api/v1/health/sync", body, walker, http.StatusOK)
 	again := call(http.MethodPost, "/api/v1/health/sync", body, walker, http.StatusOK)
 	assert.JSONEq(t, first, again, "a replay should return the original result")
@@ -93,4 +100,10 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	require.NotNil(t, steps)
 	assert.EqualValues(t, 6420, *steps)
 	assert.Nil(t, dashboardSteps(other), "users should not see each other's steps")
+
+	call(http.MethodPut, consentPath, `{"granted":false}`, walker, http.StatusOK)
+	call(http.MethodPost, "/api/v1/health/sync", body, walker, http.StatusForbidden)
+	steps = dashboardSteps(walker)
+	require.NotNil(t, steps, "withdrawing consent should keep the stored total")
+	assert.EqualValues(t, 6420, *steps)
 }

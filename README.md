@@ -106,9 +106,16 @@ when set. New and existing accounts start without a goal.
 The **Cá nhân** tab lets a signed-in user choose whether to share step counts
 for goal progress and point calculation. The app records the choice on the
 account and explains that the device connection is still pending. HealthKit
-and Health Connect permissions and step sync are handled by their separate
-integrations. Those integrations must check both current app consent and
-device access before collecting or syncing steps.
+and Health Connect permissions are handled by their separate integrations,
+which must also check device access before reading steps.
+
+Step sync requires a grant of the current consent version. The app checks
+consent before it reads any step data and shows a prompt on **Hôm nay** that
+links to **Cá nhân** until consent is granted. The server also rejects
+`POST /api/v1/health/sync` with `403 consent_required` when consent is not
+set, declined, withdrawn, or granted for an older version. Withdrawing consent
+stops new syncs but keeps stored daily totals, and `GET /api/v1/dashboard`
+still returns them. Account deletion removes them.
 
 All endpoints below require a bearer access token and operate on its account.
 
