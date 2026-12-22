@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Andyvo1009/w2e/backend/internal/activity"
 	"github.com/Andyvo1009/w2e/backend/internal/auth"
 	"github.com/Andyvo1009/w2e/backend/internal/config"
 	"github.com/Andyvo1009/w2e/backend/internal/database"
@@ -42,6 +43,11 @@ func run(ctx context.Context) error {
 	}
 	defer db.Close()
 
+	activityService, err := activity.NewService(activity.NewPostgresRepo(db))
+	if err != nil {
+		return fmt.Errorf("set up activity: %w", err)
+	}
+
 	var authHandler *auth.Handler
 	if authConfig.JWTSecret != "" {
 		service := auth.NewService(auth.NewPostgresRepo(db), authConfig.JWTSecret, authConfig.GoogleClientID)
@@ -58,7 +64,7 @@ func run(ctx context.Context) error {
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           server.NewRouter(authHandler),
+		Handler:           server.NewRouter(authHandler, activity.NewHandler(activityService)),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

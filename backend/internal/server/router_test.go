@@ -1,0 +1,94 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Andyvo1009/w2e/backend/internal/activity"
+	"github.com/Andyvo1009/w2e/backend/internal/auth"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
+	databaseURL := os.Getenv("AUTH_TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("set AUTH_TEST_DATABASE_URL to a migrated test database")
+	}
+	pool, err := pgxpool.New(t.Context(), databaseURL)
+	require.NoError(t, err)
+	t.Cleanup(pool.Close)
+
+	secret := strings.Repeat("t", 32)
+	tokens := auth.NewTokenManager(secret, time.Minute)
+	signIn := func() string {
+		t.Helper()
+		var userID, sessionID string
+		require.NoError(t, pool.QueryRow(t.Context(), "INSERT INTO users (id) VALUES (gen_random_uuid()) RETURNING id::text").Scan(&userID))
+		t.Cleanup(func() {
+			_, err := pool.Exec(context.Background(), "DELETE FROM users WHERE id = $1", userID)
+			assert.NoError(t, err)
+		})
+		require.NoError(t, pool.QueryRow(t.Context(), `
+			INSERT INTO auth_sessions (id, user_id, refresh_hash, expires_at)
+			VALUES (gen_random_uuid(), $1, $2, NOW() + INTERVAL '1 hour') RETURNING id::text
+		`, userID, []byte(userID)).Scan(&sessionID))
+		token, err := tokens.Issue(userID, sessionID)
+		require.NoError(t, err)
+		return token
+	}
+
+	activityService, err := activity.NewService(activity.NewPostgresRepo(pool))
+	require.NoError(t, err)
+	authService := auth.NewService(auth.NewPostgresRepo(pool), secret, "test-client")
+	router := NewRouter(auth.NewHandler(authService, true, nil), activity.NewHandler(activityService))
+	call := func(method, path, body, token string, status int) string {
+		t.Helper()
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		res := httptest.NewRecorder()
+		router.ServeHTTP(res, req)
+		require.Equalf(t, status, res.Code, "%s %s: %s", method, path, res.Body)
+		return res.Body.String()
+	}
+	dashboardSteps := func(token string) *int32 {
+		t.Helper()
+		var dashboard struct {
+			Steps *int32 `json:"steps"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(call(http.MethodGet, "/api/v1/dashboard", "", token, http.StatusOK)), &dashboard))
+		return dashboard.Steps
+	}
+
+	vietnam, err := time.LoadLocation("Asia/Ho_Chi_Minh")
+	require.NoError(t, err)
+	now := time.Now().In(vietnam)
+	body := fmt.Sprintf(
+		`{"source":"healthkit","device_id":"11111111-1111-4111-8111-111111111111","days":[{"date":%q,"steps":6420,"observed_at":%q}]}`,
+		now.Format(time.DateOnly), now.Format(time.RFC3339Nano),
+	)
+
+	call(http.MethodPost, "/api/v1/health/sync", body, "", http.StatusUnauthorized)
+	call(http.MethodGet, "/api/v1/dashboard", "", "", http.StatusUnauthorized)
+
+	walker, other := signIn(), signIn()
+	assert.Nil(t, dashboardSteps(walker), "the dashboard should have no steps before the first sync")
+	first := call(http.MethodPost, "/api/v1/health/sync", body, walker, http.StatusOK)
+	again := call(http.MethodPost, "/api/v1/health/sync", body, walker, http.StatusOK)
+	assert.JSONEq(t, first, again, "a replay should return the original result")
+
+	steps := dashboardSteps(walker)
+	require.NotNil(t, steps)
+	assert.EqualValues(t, 6420, *steps)
+	assert.Nil(t, dashboardSteps(other), "users should not see each other's steps")
+}
