@@ -1,0 +1,76 @@
+package activity
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+const (
+	phone  = "11111111-1111-4111-8111-111111111111"
+	tablet = "22222222-2222-4222-8222-222222222222"
+)
+
+// 00:30 on 21 December in Vietnam is still 20 December in UTC.
+var fixedNow = time.Date(2026, 12, 20, 17, 30, 0, 0, time.UTC)
+
+func date(day int) time.Time {
+	return time.Date(2026, 12, day, 0, 0, 0, 0, time.UTC)
+}
+
+func testService(t *testing.T, repo *PostgresRepo) *Service {
+	t.Helper()
+	service, err := NewService(repo)
+	require.NoError(t, err)
+	service.now = func() time.Time { return fixedNow }
+	return service
+}
+
+func testPool(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+	databaseURL := os.Getenv("AUTH_TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("set AUTH_TEST_DATABASE_URL to a migrated test database")
+	}
+
+	pool, err := pgxpool.New(t.Context(), databaseURL)
+	require.NoError(t, err)
+	t.Cleanup(pool.Close)
+	return pool
+}
+
+func createUser(t *testing.T, pool *pgxpool.Pool) string {
+	t.Helper()
+	var id string
+	require.NoError(t, pool.QueryRow(t.Context(), "INSERT INTO users (id) VALUES (gen_random_uuid()) RETURNING id::text").Scan(&id))
+	t.Cleanup(func() {
+		_, err := pool.Exec(context.Background(), "DELETE FROM users WHERE id = $1", id)
+		assert.NoError(t, err)
+	})
+	return id
+}
+
+func testRouter(service *Service) http.Handler {
+	router := chi.NewRouter()
+	NewHandler(service).Register(router)
+	return router
+}
+
+func sendRequest(router http.Handler, method, path, body string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	res := httptest.NewRecorder()
+	router.ServeHTTP(res, req)
+	return res
+}
