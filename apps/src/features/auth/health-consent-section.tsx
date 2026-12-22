@@ -6,7 +6,7 @@ import { ThemedText } from '@/components/themed-text';
 import { controlStyles, textStyles } from '@/styles/components';
 import { screenStyles } from '@/styles/screens';
 
-import { AuthAPIError, fetchHealthConsent, type HealthConsent, saveHealthConsent } from './api';
+import { allowsStepSharing, AuthAPIError, fetchHealthConsent, type HealthConsent, saveHealthConsent } from './api';
 import { useAuth } from './session-context';
 
 const source = Platform.OS === 'ios' ? 'Apple Sức khỏe' : Platform.OS === 'android' ? 'Health Connect' : 'thiết bị của bạn';
@@ -79,6 +79,10 @@ export function HealthConsentSection({ disabled }: { disabled: boolean }) {
 
   const blocked = disabled || saving;
   const granted = consent?.status === 'granted';
+  const current = consent !== null && allowsStepSharing(consent);
+  const label = consent && granted && !current
+    ? 'Nội dung đồng ý đã được cập nhật. Hãy đồng ý lại để tiếp tục đồng bộ số bước.'
+    : consent && statusLabel[consent.status];
 
   return (
     <View style={[screenStyles.card, screenStyles.field]}>
@@ -92,7 +96,7 @@ export function HealthConsentSection({ disabled }: { disabled: boolean }) {
       </ThemedText>
       {!error && (
         <ThemedText type="smallBold" accessibilityLiveRegion="polite">
-          {saving ? 'Đang lưu lựa chọn…' : consent ? statusLabel[consent.status] : 'Đang tải lựa chọn…'}
+          {saving ? 'Đang lưu lựa chọn…' : label || 'Đang tải lựa chọn…'}
         </ThemedText>
       )}
       {error !== '' && (
@@ -103,7 +107,7 @@ export function HealthConsentSection({ disabled }: { disabled: boolean }) {
           </Pressable>
         </>
       )}
-      {consent && !granted && (
+      {consent && !current && (
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ disabled: blocked, busy: saving }}

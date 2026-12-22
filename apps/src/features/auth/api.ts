@@ -72,9 +72,16 @@ export function fetchHealthConsent(accessToken: string, signal: AbortSignal) {
   return request<HealthConsent>('me/health-consent', undefined, { method: 'GET', accessToken, signal });
 }
 
+// Version 1 describes sharing step counts for goal progress and earning points.
+export const healthConsentVersion = 1;
+
+// Steps are read and synced only while the current consent version is granted.
+export function allowsStepSharing(consent: HealthConsent) {
+  return consent.status === 'granted' && consent.policy_version === healthConsentVersion;
+}
+
 export function saveHealthConsent(accessToken: string, granted: boolean) {
-  // Version 1 describes sharing step counts for goal progress and earning points.
-  const body = granted ? { granted, policy_version: 1 } : { granted };
+  const body = granted ? { granted, policy_version: healthConsentVersion } : { granted };
   return request<HealthConsent>('me/health-consent', body, { method: 'PUT', accessToken });
 }
 

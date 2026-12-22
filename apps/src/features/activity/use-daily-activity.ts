@@ -1,8 +1,10 @@
 import type { ImageProps } from 'expo-image';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { hasAPI } from '@/api/client';
+import { ApiError, hasAPI } from '@/api/client';
+import { allowsStepSharing, fetchHealthConsent } from '@/features/auth/api';
 import { useAuth } from '@/features/auth/session-context';
 
 import { fetchDashboard, syncSteps } from './api';
@@ -30,6 +32,8 @@ export type DailyActivityState =
   | { status: 'loading' }
   | { status: 'unavailable' }
   | { status: 'permission' }
+  // The user has not granted, or has withdrawn, consent to share steps.
+  | { status: 'consent' }
   | { status: 'error' }
   | { status: 'empty' }
   // `stale` means the last sync failed and `activity` holds the previous result.
@@ -59,6 +63,8 @@ export function useDailyActivity(): DailyActivityFeed {
   const running = useRef<Promise<void> | null>(null);
   const controller = useRef<AbortController | null>(null);
   const lastActivity = useRef<DailyActivity | null>(null);
+  const status = useRef(state.status);
+  useEffect(() => { status.current = state.status; }, [state.status]);
 
   // Returns false when a sync is already running.
   const sync = useCallback(() => {
@@ -68,6 +74,13 @@ export function useDailyActivity(): DailyActivityFeed {
 
     running.current = (async () => {
       try {
+        // Check consent before reading anything from the device.
+        const consent = await withAccessToken((token) => fetchHealthConsent(token, abort.signal));
+        if (!allowsStepSharing(consent)) {
+          lastActivity.current = null;
+          setState({ status: 'consent' });
+          return;
+        }
         const now = new Date();
         const days = recentDays(now);
         const result = await readDailySteps(days, now);
@@ -99,8 +112,14 @@ export function useDailyActivity(): DailyActivityFeed {
         };
         lastActivity.current = activity;
         setState({ status: 'ready', activity, stale: false });
-      } catch {
+      } catch (error) {
         if (abort.signal.aborted) return;
+        // Consent was withdrawn on another device after the check above.
+        if (error instanceof ApiError && error.status === 403 && error.code === 'consent_required') {
+          lastActivity.current = null;
+          setState({ status: 'consent' });
+          return;
+        }
         const previous = lastActivity.current;
         setState(previous ? { status: 'ready', activity: previous, stale: true } : { status: 'error' });
       } finally {
@@ -121,6 +140,11 @@ export function useDailyActivity(): DailyActivityFeed {
       controller.current?.abort();
     };
   }, [sync]);
+
+  // Granting consent happens on the Cá nhân tab, so sync again when the user comes back.
+  useFocusEffect(useCallback(() => {
+    if (status.current === 'consent') sync();
+  }, [sync]));
 
   const refresh = useCallback(() => {
     if (sync()) setRefreshing(true);

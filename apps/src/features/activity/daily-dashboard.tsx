@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import { ActivityIndicator, Alert, Pressable, type StyleProp, type TextStyle, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -22,6 +22,7 @@ type Props = { feed: DailyActivityFeed; goal: number | null };
 
 export function DailyDashboard({ feed, goal }: Props) {
   const { state, refreshing, refresh, connect } = feed;
+  const router = useRouter();
 
   switch (state.status) {
     case 'loading':
@@ -45,6 +46,18 @@ export function DailyDashboard({ feed, goal }: Props) {
             body="Kết nối dữ liệu bước chân để Walk & Earn ghi nhận các buổi đi bộ của bạn mỗi ngày."
             action="Kết nối dữ liệu sức khỏe"
             onPress={connect}
+          />
+          <GoalCard goal={goal} />
+        </>
+      );
+    case 'consent':
+      return (
+        <>
+          <Message
+            title="Bạn chưa cho phép chia sẻ số bước"
+            body="Walk & Earn chỉ đọc và đồng bộ số bước sau khi bạn đồng ý trong mục Cá nhân. Bạn có thể rút lại đồng ý bất cứ lúc nào."
+            action="Xem lựa chọn chia sẻ"
+            onPress={() => router.navigate('/account')}
           />
           <GoalCard goal={goal} />
         </>
