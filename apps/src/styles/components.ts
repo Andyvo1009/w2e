@@ -42,6 +42,28 @@ export const controlStyles = StyleSheet.create({
     color: palette.forest,
     paddingHorizontal: spacing.lg,
   },
+  passwordRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: size.control,
+    borderRadius: radius.input,
+    borderWidth: 1,
+    borderColor: palette.divider,
+    backgroundColor: palette.surface,
+  },
+  passwordInput: {
+    ...typography.default,
+    flex: 1,
+    minHeight: size.control,
+    paddingHorizontal: spacing.lg,
+    color: palette.forest,
+  },
+  passwordVisibility: {
+    width: size.minTouch,
+    minHeight: size.minTouch,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   textAction: { justifyContent: 'center', minHeight: size.minTouch, alignSelf: 'flex-start' },
   back: {
     width: size.minTouch,

@@ -24,7 +24,7 @@ export const size = {
   tabBar: 66,
   tabBarWidth: 366,
   contentWidth: 480,
-  welcomeImageAspectRatio: 1200 / 627,
+  welcomeImageHeight: 280,
 } as const;
 
 const font = {
@@ -38,6 +38,8 @@ export { font };
 export const typography = {
   display: { fontFamily: font.bold, fontSize: 64, lineHeight: 76 },
   title: { fontFamily: font.bold, fontSize: 30, lineHeight: 38 },
+  welcomeTitle: { fontFamily: font.bold, fontSize: 36, lineHeight: 40, letterSpacing: -0.6 },
+  emphasis: { fontFamily: font.bold, fontSize: 18, lineHeight: 22 },
   default: { fontFamily: font.regular, fontSize: 16, lineHeight: 24 },
   small: { fontFamily: font.regular, fontSize: 14, lineHeight: 20 },
   smallBold: { fontFamily: font.medium, fontSize: 14, lineHeight: 20 },

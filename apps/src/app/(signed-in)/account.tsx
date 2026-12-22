@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { AuthAPIError, type AuthUser } from '@/features/auth/api';
+import { HealthConsentSection } from '@/features/auth/health-consent-section';
 import { useAuth } from '@/features/auth/session-context';
 import { controlStyles, textStyles } from '@/styles/components';
 import { screenStyles } from '@/styles/screens';
@@ -12,16 +13,18 @@ import { palette } from '@/styles/tokens';
 
 export default function AccountScreen() {
   const { session } = useAuth();
-  return session ? <AccountProfile key={session.user.id} user={session.user} /> : null;
+  return session ? <AccountProfile key={session.user.id} user={session.user} accessToken={session.accessToken} /> : null;
 }
 
-function AccountProfile({ user }: { user: AuthUser }) {
-  const { signOut, updateProfile } = useAuth();
+function AccountProfile({ user, accessToken }: { user: AuthUser; accessToken: string }) {
+  const { deleteAccount, signOut, updateProfile } = useAuth();
   const [fullName, setFullName] = useState(user.full_name);
   const [stepGoal, setStepGoal] = useState(String(user.daily_step_goal ?? ''));
-  const [pending, setPending] = useState<'save' | 'signOut' | null>(null);
+  const [pending, setPending] = useState<'save' | 'signOut' | 'delete' | null>(null);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const dirty = fullName !== user.full_name || stepGoal !== String(user.daily_step_goal ?? '');
   const saveDisabled = !dirty || !!pending;
 
@@ -62,6 +65,20 @@ function AccountProfile({ user }: { user: AuthUser }) {
       await signOut();
     } catch {
       setError('Chưa thể đăng xuất. Hãy kiểm tra kết nối rồi thử lại.');
+    } finally {
+      setPending(null);
+    }
+  }
+
+  async function handleDelete() {
+    setPending('delete');
+    setDeleteError('');
+    try {
+      await deleteAccount();
+    } catch (err) {
+      setDeleteError(err instanceof AuthAPIError && err.status === 401
+        ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
+        : 'Chưa xác nhận được việc xóa tài khoản. Hãy kiểm tra kết nối rồi thử lại.');
     } finally {
       setPending(null);
     }
@@ -121,6 +138,7 @@ function AccountProfile({ user }: { user: AuthUser }) {
             {pending === 'save' ? 'Đang lưu…' : 'Lưu hồ sơ'}
           </ThemedText>
         </Pressable>
+        <HealthConsentSection accessToken={accessToken} disabled={!!pending} />
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ busy: pending === 'signOut', disabled: !!pending }}
@@ -131,6 +149,44 @@ function AccountProfile({ user }: { user: AuthUser }) {
             {pending === 'signOut' ? 'Đang đăng xuất…' : 'Đăng xuất'}
           </ThemedText>
         </Pressable>
+        {confirmDelete ? (
+          <View style={[screenStyles.card, screenStyles.field]}>
+            <ThemedText type="emphasis" accessibilityRole="header">Xóa tài khoản?</ThemedText>
+            <ThemedText type="small">
+              Hồ sơ và lựa chọn chia sẻ dữ liệu của bạn sẽ bị xóa vĩnh viễn. Bạn sẽ đăng xuất trên mọi thiết bị.
+            </ThemedText>
+            {deleteError !== '' && (
+              <ThemedText accessibilityRole="alert" type="small" style={textStyles.error}>{deleteError}</ThemedText>
+            )}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !!pending }}
+              disabled={!!pending}
+              onPress={() => { setConfirmDelete(false); setDeleteError(''); }}
+              style={({ pressed }) => [controlStyles.button, controlStyles.secondary, (pressed || pending) && controlStyles.pressed]}>
+              <ThemedText type="smallBold">Giữ tài khoản</ThemedText>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ busy: pending === 'delete', disabled: !!pending }}
+              disabled={!!pending}
+              onPress={() => void handleDelete()}
+              style={({ pressed }) => [controlStyles.textAction, (pressed || pending) && controlStyles.pressed]}>
+              <ThemedText type="smallBold" style={textStyles.error}>
+                {pending === 'delete' ? 'Đang xóa tài khoản…' : 'Xóa tài khoản vĩnh viễn'}
+              </ThemedText>
+            </Pressable>
+          </View>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !!pending }}
+            disabled={!!pending}
+            onPress={() => setConfirmDelete(true)}
+            style={({ pressed }) => [controlStyles.textAction, (pressed || pending) && controlStyles.pressed]}>
+            <ThemedText type="smallBold" style={textStyles.error}>Xóa tài khoản</ThemedText>
+          </Pressable>
+        )}
       </ScrollView>
     </SafeAreaView>
   );

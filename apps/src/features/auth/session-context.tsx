@@ -1,7 +1,7 @@
 import { createContext, type PropsWithChildren, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { AuthAPIError, type AuthUser, exchangeEmailCode, exchangeGoogleToken, type ProfileUpdate, refreshSession, revokeSession, saveProfile, type Session } from './api';
+import { AuthAPIError, type AuthUser, deleteCurrentAccount, exchangeEmailPassword, exchangeGoogleToken, type ProfileUpdate, refreshSession, revokeSession, saveProfile, type Session } from './api';
 import { clearGoogleSignIn, getGoogleIDToken } from './google';
 import { deleteRefreshToken, readRefreshToken, writeRefreshToken } from './session-storage';
 
@@ -11,11 +11,13 @@ type AuthContextValue = {
   session: ActiveSession | null;
   loading: boolean;
   recoveryMessage: string | null;
+  accountDeleted: boolean;
   restore: () => Promise<void>;
   signIn: () => Promise<void>;
-  signInWithEmail: (email: string, code: string) => Promise<void>;
+  signInWithPassword: (email: string, password: string) => Promise<void>;
   updateProfile: (profile: ProfileUpdate) => Promise<AuthUser>;
   signOut: () => Promise<void>;
+  deleteAccount: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -25,6 +27,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<ActiveSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [recoveryMessage, setRecoveryMessage] = useState<string | null>(null);
+  const [accountDeleted, setAccountDeleted] = useState(false);
   const refreshing = useRef<Promise<void> | null>(null);
   const changingAccount = useRef(false);
 
@@ -36,6 +39,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       expiresAt: Date.now() + payload.expires_in * 1000,
     });
     setRecoveryMessage(null);
+    setAccountDeleted(false);
   }, []);
 
   const restore = useCallback(() => {
@@ -98,7 +102,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const token = await getGoogleIDToken();
     return token ? exchangeGoogleToken(token) : null;
   });
-  const signInWithEmail = (email: string, code: string) => finishSignIn(() => exchangeEmailCode(email, code));
+  const signInWithPassword = (email: string, password: string) => finishSignIn(() => exchangeEmailPassword(email, password));
 
   async function updateProfile(profile: ProfileUpdate) {
     if (!session) throw new AuthAPIError(401);
@@ -131,8 +135,31 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
   }, []);
 
+  async function deleteAccount() {
+    if (!session) throw new AuthAPIError(401);
+    if (changingAccount.current) throw new Error('An account operation is already running');
+    changingAccount.current = true;
+    let refreshAfterFailure = false;
+    try {
+      await refreshing.current;
+      await deleteCurrentAccount(session.accessToken);
+      await deleteRefreshToken().catch(() => undefined);
+      setRecoveryMessage(null);
+      setAccountDeleted(true);
+      setSession(null);
+      await clearGoogleSignIn().catch(() => undefined);
+    } catch (err) {
+      refreshAfterFailure = (err instanceof AuthAPIError && err.status === 401)
+        || Date.now() + refreshEarly >= session.expiresAt;
+      throw err;
+    } finally {
+      changingAccount.current = false;
+      if (refreshAfterFailure) void restore();
+    }
+  }
+
   return (
-    <AuthContext.Provider value={{ session, loading, recoveryMessage, restore, signIn, signInWithEmail, updateProfile, signOut }}>
+    <AuthContext.Provider value={{ session, loading, recoveryMessage, accountDeleted, restore, signIn, signInWithPassword, updateProfile, signOut, deleteAccount }}>
       {children}
     </AuthContext.Provider>
   );

@@ -2,6 +2,7 @@ import { BeVietnamPro_400Regular, BeVietnamPro_500Medium, BeVietnamPro_700Bold }
 import { useFonts } from 'expo-font';
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { Platform } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { font, palette } from '@/styles/tokens';
@@ -40,11 +41,13 @@ function Routes() {
 }
 
 export default function RootLayout() {
-  useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     [font.regular]: BeVietnamPro_400Regular,
     [font.medium]: BeVietnamPro_500Medium,
     [font.bold]: BeVietnamPro_700Bold,
   });
+  if (Platform.OS !== 'web' && !fontsLoaded && !fontError) return null;
+
   return (
     <ThemeProvider value={navigationTheme}>
       <AuthProvider>
