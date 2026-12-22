@@ -11,9 +11,15 @@ export const screenStyles = StyleSheet.create({
     padding: spacing.xl,
     gap: spacing.lg,
   },
-  welcome: { flexGrow: 1, justifyContent: 'center' },
+  welcomeImage: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: size.contentWidth,
+    aspectRatio: size.welcomeImageAspectRatio,
+  },
   card: { backgroundColor: palette.surface, borderRadius: radius.card, padding: spacing.xl, gap: spacing.xs },
   field: { gap: spacing.sm },
+  formHeading: { gap: spacing.sm, marginBottom: spacing.sm },
   separator: { borderBottomColor: palette.divider, borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: spacing.lg },
   splash: {
     ...StyleSheet.absoluteFill,

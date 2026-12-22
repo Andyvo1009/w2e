@@ -24,8 +24,7 @@ export const size = {
   tabBar: 66,
   tabBarWidth: 366,
   contentWidth: 480,
-  walkingArt: 220,
-  walkingViewportRatio: 0.28,
+  welcomeImageAspectRatio: 1200 / 627,
 } as const;
 
 const font = {

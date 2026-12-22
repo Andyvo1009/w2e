@@ -1,9 +1,14 @@
+import { StatusBar } from 'expo-status-bar';
+import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { Pressable, TextInput } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { controlStyles, textStyles } from '@/styles/components';
-import { palette } from '@/styles/tokens';
+import { screenStyles } from '@/styles/screens';
+import { palette, size } from '@/styles/tokens';
+
 import { AuthAPIError, requestEmailCode } from './api';
 import { useAuth } from './session-context';
 
@@ -41,72 +46,105 @@ export function EmailSignInForm({ onBack }: { onBack: () => void }) {
 
   const disabled = pending || (sent ? code.length !== 8 : !email.trim());
   return (
-    <>
-      <ThemedText type="smallBold" style={textStyles.secondary}>Đăng nhập qua email</ThemedText>
-      {sent ? (
-        <>
-          <ThemedText style={textStyles.secondary}>Nhập mã 8 chữ số đã gửi đến {email.trim()}.</ThemedText>
-          <TextInput
-            accessibilityLabel="Mã đăng nhập"
-            autoComplete="one-time-code"
-            inputMode="numeric"
-            editable={!pending}
-            maxLength={8}
-            onChangeText={(value) => setCode(value.replace(/\D/g, ''))}
-            onSubmitEditing={() => { if (!disabled) void submit(false); }}
-            style={controlStyles.input}
-            value={code}
+    <SafeAreaView style={screenStyles.screen}>
+      <StatusBar style="dark" />
+      <ScrollView
+        contentContainerStyle={screenStyles.content}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Quay lại"
+          onPress={onBack}
+          style={({ pressed }) => [controlStyles.back, pressed && controlStyles.pressed]}>
+          <SymbolView
+            name={{ ios: 'chevron.left', android: 'chevron_left', web: 'chevron_left' }}
+            size={size.tabIcon}
+            tintColor={palette.forest}
           />
-        </>
-      ) : (
-        <TextInput
-          accessibilityLabel="Địa chỉ email"
-          autoCapitalize="none"
-          autoComplete="email"
-          autoCorrect={false}
-          inputMode="email"
-          editable={!pending}
-          maxLength={254}
-          onChangeText={setEmail}
-          onSubmitEditing={() => { if (!disabled) void submit(true); }}
-          placeholder="Địa chỉ email"
-          placeholderTextColor={palette.secondaryText}
-          style={controlStyles.input}
-          value={email}
-        />
-      )}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ busy: pending, disabled }}
-        disabled={disabled}
-        onPress={() => void submit(!sent)}
-        style={({ pressed }) => [
-          controlStyles.button,
-          controlStyles.primary,
-          pressed && controlStyles.pressed,
-          disabled && controlStyles.disabled,
-        ]}>
-        <ThemedText
-          type="smallBold"
-          style={[controlStyles.buttonText, disabled && textStyles.secondary]}>
-          {pending ? 'Đang xử lý…' : sent ? 'Xác nhận mã' : 'Gửi mã đăng nhập'}
-        </ThemedText>
-      </Pressable>
-      {error && <ThemedText accessibilityRole="alert" style={textStyles.error}>{error}</ThemedText>}
-      {sent && (
-        <Pressable accessibilityRole="button" disabled={pending} onPress={() => void submit(true)} style={controlStyles.textAction}>
-          <ThemedText type="smallBold">Gửi lại mã</ThemedText>
         </Pressable>
-      )}
-      <Pressable
-        accessibilityRole="button"
-        disabled={pending}
-        onPress={sent ? () => { setSent(false); setError(''); } : onBack}
-        style={controlStyles.textAction}>
-        <ThemedText type="smallBold">
-          {sent ? 'Đổi địa chỉ email' : 'Quay lại'}
-        </ThemedText>
-      </Pressable>
-    </>
+
+        <View style={screenStyles.formHeading}>
+          <ThemedText accessibilityRole="header" type="title">
+            {sent ? 'Nhập mã đăng nhập' : 'Đăng nhập qua email'}
+          </ThemedText>
+          <ThemedText style={textStyles.secondary}>
+            {sent ? `Mã 8 chữ số đã được gửi đến ${email.trim()}.` : 'Nhập email để nhận mã đăng nhập.'}
+          </ThemedText>
+        </View>
+
+        <View style={screenStyles.field}>
+          <ThemedText type="smallBold">{sent ? 'Mã đăng nhập' : 'Địa chỉ email'}</ThemedText>
+          {sent ? (
+            <TextInput
+              key="code"
+              accessibilityLabel="Mã đăng nhập"
+              autoComplete="one-time-code"
+              inputMode="numeric"
+              editable={!pending}
+              maxLength={8}
+              onChangeText={(value) => { setCode(value.replace(/\D/g, '')); setError(''); }}
+              onSubmitEditing={() => { if (!disabled) void submit(false); }}
+              placeholder="8 chữ số"
+              placeholderTextColor={palette.secondaryText}
+              style={controlStyles.input}
+              value={code}
+            />
+          ) : (
+            <TextInput
+              key="email"
+              accessibilityLabel="Địa chỉ email"
+              autoCapitalize="none"
+              autoComplete="email"
+              autoCorrect={false}
+              inputMode="email"
+              editable={!pending}
+              maxLength={254}
+              onChangeText={(value) => { setEmail(value); setError(''); }}
+              onSubmitEditing={() => { if (!disabled) void submit(true); }}
+              placeholder="ten@example.com"
+              placeholderTextColor={palette.secondaryText}
+              returnKeyType="go"
+              style={controlStyles.input}
+              value={email}
+            />
+          )}
+          {error && <ThemedText accessibilityRole="alert" type="small" style={textStyles.error}>{error}</ThemedText>}
+        </View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ busy: pending, disabled }}
+          disabled={disabled}
+          onPress={() => void submit(!sent)}
+          style={({ pressed }) => [
+            controlStyles.button,
+            controlStyles.primary,
+            pressed && controlStyles.pressed,
+            disabled && controlStyles.disabled,
+          ]}>
+          <ThemedText
+            type="smallBold"
+            style={[controlStyles.buttonText, disabled && textStyles.secondary]}>
+            {pending ? 'Đang xử lý…' : sent ? 'Xác nhận mã' : 'Gửi mã đăng nhập'}
+          </ThemedText>
+        </Pressable>
+
+        {sent && (
+          <View style={screenStyles.field}>
+            <Pressable accessibilityRole="button" disabled={pending} onPress={() => void submit(true)} style={controlStyles.textAction}>
+              <ThemedText type="smallBold">Gửi lại mã</ThemedText>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              disabled={pending}
+              onPress={() => { setSent(false); setError(''); }}
+              style={controlStyles.textAction}>
+              <ThemedText type="smallBold">Đổi địa chỉ email</ThemedText>
+            </Pressable>
+          </View>
+        )}
+      </ScrollView>
+    </SafeAreaView>
   );
 }
