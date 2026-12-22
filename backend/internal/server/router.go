@@ -5,11 +5,12 @@ import (
 
 	"github.com/Andyvo1009/w2e/backend/internal/activity"
 	authhandler "github.com/Andyvo1009/w2e/backend/internal/auth/handler"
+	"github.com/Andyvo1009/w2e/backend/internal/wallet"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 )
 
-func NewRouter(authHandler *authhandler.Handler, activityHandler *activity.Handler) http.Handler {
+func NewRouter(authHandler *authhandler.Handler, activityHandler *activity.Handler, walletHandler *wallet.Handler) http.Handler {
 	r := chi.NewRouter()
 
 	r.Use(middleware.RequestID)
@@ -23,7 +24,9 @@ func NewRouter(authHandler *authhandler.Handler, activityHandler *activity.Handl
 	if authHandler != nil {
 		r.Route("/api/v1", func(r chi.Router) {
 			authHandler.Register(r)
-			activityHandler.Register(r.With(authHandler.RequireAuth))
+			authenticated := r.With(authHandler.RequireAuth)
+			activityHandler.Register(authenticated)
+			walletHandler.Register(authenticated)
 		})
 	}
 

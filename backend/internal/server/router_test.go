@@ -16,6 +16,7 @@ import (
 	authrepo "github.com/Andyvo1009/w2e/backend/internal/auth/repository"
 	authservice "github.com/Andyvo1009/w2e/backend/internal/auth/service"
 	"github.com/Andyvo1009/w2e/backend/internal/earning"
+	"github.com/Andyvo1009/w2e/backend/internal/wallet"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -52,7 +53,7 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	authService := authservice.New(authrepo.New(pool), secret, nil)
 	activityService, err := activity.NewService(activity.NewPostgresRepo(pool), authService, earning.NewService(earning.NewPostgresRepo(pool)))
 	require.NoError(t, err)
-	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService))
+	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(wallet.NewService(wallet.NewPostgresRepo(pool))))
 	call := func(method, path, body, token string, status int) string {
 		t.Helper()
 		req := httptest.NewRequest(method, path, strings.NewReader(body))

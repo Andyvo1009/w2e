@@ -1,0 +1,70 @@
+package wallet
+
+import (
+	"errors"
+	"time"
+)
+
+type Kind string
+
+const (
+	KindCredit     Kind = "credit"
+	KindDebit      Kind = "debit"
+	KindAdjustment Kind = "adjustment"
+)
+
+// Reason is the machine-readable cause of a ledger entry.
+type Reason string
+
+const (
+	ReasonDailyAward Reason = "daily_award"
+	ReasonRedemption Reason = "redemption"
+	ReasonAdjustment Reason = "adjustment"
+)
+
+const maxKeyLength = 200
+
+var (
+	ErrInvalidEntry        = errors.New("invalid ledger entry")
+	ErrInsufficientBalance = errors.New("insufficient balance")
+	// ErrIdempotencyConflict means the key was already used for a different entry.
+	ErrIdempotencyConflict = errors.New("idempotency key reused for a different entry")
+)
+
+// Entry is a change to post to a user's wallet. Credits are positive, debits
+// negative and adjustments either. Posting the same IdempotencyKey again
+// returns the original entry instead of changing the balance twice.
+type Entry struct {
+	Kind           Kind
+	Amount         int32
+	Reason         Reason
+	Reference      string
+	IdempotencyKey string
+}
+
+// Posted is a stored ledger entry. Replayed is true when the entry already
+// existed and this call did not change the balance.
+type Posted struct {
+	ID           int64
+	Amount       int32
+	BalanceAfter int32
+	CreatedAt    time.Time
+	Replayed     bool
+}
+
+func (e Entry) validate() error {
+	switch {
+	case e.Amount == 0,
+		e.Kind == KindCredit && e.Amount < 0,
+		e.Kind == KindDebit && e.Amount > 0,
+		e.Kind != KindCredit && e.Kind != KindDebit && e.Kind != KindAdjustment,
+		!e.Reason.valid(),
+		e.IdempotencyKey == "", len(e.IdempotencyKey) > maxKeyLength:
+		return ErrInvalidEntry
+	}
+	return nil
+}
+
+func (r Reason) valid() bool {
+	return r == ReasonDailyAward || r == ReasonRedemption || r == ReasonAdjustment
+}
