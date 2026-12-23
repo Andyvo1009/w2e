@@ -32,6 +32,16 @@ export default function AppTabs() {
         }}
       />
       <Tabs.Screen
+        name="explore"
+        options={{
+          title: 'Khám phá',
+          tabBarAccessibilityLabel: 'Khám phá ưu đãi',
+          tabBarIcon: ({ color }) => (
+            <SymbolView name={{ ios: 'safari', android: 'explore', web: 'explore' }} tintColor={color} size={size.tabIcon} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="wallet"
         options={{
           title: 'Ví',
