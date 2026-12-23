@@ -160,6 +160,89 @@ accounts, or `UPDATE 0` when none match. `GET /api/v1/admin/me` returns
 `{"id":"...","email":"...","role":"operator"}` for an operator. Admin pages
 (#18) will add a browser sign-in that uses the same role check.
 
+### Voucher marketplace
+
+Both endpoints require a bearer access token. They only return campaigns that are
+active and between `starts_at` and `ends_at`.
+
+`GET /api/v1/vouchers` lists vouchers, cheapest first. `category` is optional and
+is `coffee`, `food` or `lifestyle`. `limit` is 1 to 50 (default 20). To read the
+next page, pass `next_cursor` as `cursor`; it is `null` on the last page. An
+invalid value returns `400 invalid_request`.
+
+```json
+{
+  "vouchers": [
+    {
+      "id": "00000000-0000-4000-8000-000000000011",
+      "partner": "Sample Coffee",
+      "title": "30,000 VND off",
+      "description": "Iced milk coffee or black coffee at the partner shop.",
+      "category": "coffee",
+      "points_price": 1000,
+      "terms": "One drink per bill.",
+      "valid_days": 30,
+      "image_url": null,
+      "ends_at": null,
+      "available": true
+    }
+  ],
+  "next_cursor": null
+}
+```
+
+`GET /api/v1/vouchers/{id}` returns one voucher in the same shape, or
+`404 voucher_not_found`. `valid_days` counts from redemption. `available` is
+`false` when every code is assigned; these endpoints never return codes or stock counts.
+
+### Redeeming a voucher
+
+`POST /api/v1/redemptions` requires a bearer access token. It assigns one code,
+takes the points and records the redemption in one transaction, or changes
+nothing.
+
+```json
+{
+  "voucher_id": "00000000-0000-4000-8000-000000000011",
+  "points_price": 1000,
+  "idempotency_key": "3f0c8a52-6f0e-4d55-9c39-0d3f0f1c2b7a"
+}
+```
+
+`points_price` is the price the user saw. `idempotency_key` is a lowercase UUID
+the app creates once per redemption the user confirms. After a timeout or a lost
+response, send the same request again: it returns the original redemption, even if
+the campaign has since ended or sold out.
+
+```json
+{
+  "id": "5b7f6c1e-2f43-4c55-8a39-7f1d8a0e6b11",
+  "voucher_id": "00000000-0000-4000-8000-000000000011",
+  "code": "SAMPLE-1",
+  "points_price": 1000,
+  "redeemed_at": "2026-12-23T12:30:00Z",
+  "expires_at": "2027-01-22T12:30:00Z"
+}
+```
+
+| Status | Code | Meaning |
+| --- | --- | --- |
+| 400 | `invalid_request` | A field is missing, malformed or unknown |
+| 404 | `voucher_not_found` | The campaign does not exist or is not active now |
+| 409 | `price_changed` | The voucher no longer costs `points_price` |
+| 409 | `insufficient_points` | The balance is lower than the price |
+| 409 | `sold_out` | No code is free |
+| 409 | `idempotency_conflict` | The key was used for another voucher or price |
+
+There is no limit on how many times one user can redeem a campaign. Never log
+voucher codes.
+
+To add sample vouchers to a local database, run this after `make migrate`:
+
+```sh
+docker compose exec -T postgres psql -U postgres -d walkearn < backend/seeds/dev_vouchers.sql
+```
+
 ### Earning points
 
 The server turns each day's reconciled step total into points under a

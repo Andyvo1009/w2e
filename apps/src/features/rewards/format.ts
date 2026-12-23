@@ -1,0 +1,21 @@
+const numberFormat = new Intl.NumberFormat('vi-VN');
+const dateFormat = new Intl.DateTimeFormat('vi-VN', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  timeZone: 'Asia/Ho_Chi_Minh',
+});
+
+export function formatPoints(points: number) {
+  return `${numberFormat.format(points)} điểm`;
+}
+
+export function formatDate(value: string) {
+  return dateFormat.format(new Date(value));
+}
+
+export const categoryLabels: Record<string, string> = {
+  coffee: 'Cà phê',
+  food: 'Ăn uống',
+  lifestyle: 'Đời sống',
+};

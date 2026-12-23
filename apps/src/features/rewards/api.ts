@@ -1,0 +1,41 @@
+import { apiRequest } from '@/api/client';
+
+export const categories = ['coffee', 'food', 'lifestyle'] as const;
+export type Category = (typeof categories)[number];
+
+export type Voucher = {
+  id: string;
+  partner: string;
+  title: string;
+  description: string;
+  // The API may add categories, so screens need a fallback for ones they don't know.
+  category: Category | (string & {});
+  points_price: number;
+  terms: string;
+  // Days a code stays usable after redemption.
+  valid_days: number;
+  image_url: string | null;
+  ends_at: string | null;
+  // False when every code has been handed out.
+  available: boolean;
+};
+
+export type VoucherPage = {
+  vouchers: Voucher[];
+  next_cursor: string | null;
+};
+
+type ListOptions = { category: Category | null; cursor?: string; limit: number; signal?: AbortSignal };
+
+export function fetchVouchers(accessToken: string, { category, cursor, limit, signal }: ListOptions) {
+  const query = [
+    `limit=${limit}`,
+    ...(category ? [`category=${category}`] : []),
+    ...(cursor ? [`cursor=${encodeURIComponent(cursor)}`] : []),
+  ].join('&');
+  return apiRequest<VoucherPage>(`vouchers?${query}`, { accessToken, signal });
+}
+
+export function fetchVoucher(accessToken: string, id: string, signal?: AbortSignal) {
+  return apiRequest<Voucher>(`vouchers/${encodeURIComponent(id)}`, { accessToken, signal });
+}
