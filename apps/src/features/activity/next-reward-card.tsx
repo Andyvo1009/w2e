@@ -43,3 +43,16 @@ export function NextRewardCard({ reward, balance }: { reward: NextReward; balanc
     </View>
   );
 }
+
+// Shown until partner vouchers (#14) give the user a reward to work towards.
+export function NoRewardCard() {
+  return (
+    <View style={[screenStyles.card, dashboardStyles.reward]}>
+      <ThemedText type="caption" style={[textStyles.secondary, dashboardStyles.eyebrow]}>MỤC TIÊU TIẾP THEO</ThemedText>
+      <ThemedText style={dashboardStyles.rewardName}>Ưu đãi sắp ra mắt</ThemedText>
+      <ThemedText type="small" style={textStyles.secondary}>
+        Điểm bạn tích được sẽ dùng để đổi ưu đãi từ các đối tác.
+      </ThemedText>
+    </View>
+  );
+}
