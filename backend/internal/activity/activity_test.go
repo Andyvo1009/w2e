@@ -21,13 +21,17 @@ func TestValidate(t *testing.T) {
 		valid   bool
 	}{
 		{"today in Vietnam", "healthkit", []Report{today}, true},
-		{"zero steps", "healthkit", []Report{{date(21), 0, fixedNow}}, true},
-		{"oldest allowed", "health_connect", []Report{{date(14), 1, fixedNow}}, true},
-		{"too old", "healthkit", []Report{{date(13), 1, fixedNow}}, false},
-		{"future day", "healthkit", []Report{{date(22), 1, fixedNow}}, false},
-		{"negative", "healthkit", []Report{{date(21), -1, fixedNow}}, false},
-		{"future reading", "healthkit", []Report{{date(21), 1, fixedNow.Add(time.Hour)}}, false},
-		{"read before the day", "healthkit", []Report{{date(21), 1, fixedNow.Add(-time.Hour)}}, false},
+		{"zero steps", "healthkit", []Report{{Day: date(21), Steps: 0, ObservedAt: fixedNow}}, true},
+		{"oldest allowed", "health_connect", []Report{{Day: date(14), Steps: 1, ObservedAt: fixedNow}}, true},
+		{"too old", "healthkit", []Report{{Day: date(13), Steps: 1, ObservedAt: fixedNow}}, false},
+		{"future day", "healthkit", []Report{{Day: date(22), Steps: 1, ObservedAt: fixedNow}}, false},
+		{"negative", "healthkit", []Report{{Day: date(21), Steps: -1, ObservedAt: fixedNow}}, false},
+		{"future reading", "healthkit", []Report{{Day: date(21), Steps: 1, ObservedAt: fixedNow.Add(time.Hour)}}, false},
+		{"read before the day", "healthkit", []Report{{Day: date(21), Steps: 1, ObservedAt: fixedNow.Add(-time.Hour)}}, false},
+		{"some steps typed in", "healthkit", []Report{withManual(today, 4)}, true},
+		{"all steps typed in", "healthkit", []Report{withManual(today, 10)}, true},
+		{"more typed in than counted", "healthkit", []Report{withManual(today, 11)}, false},
+		{"negative typed in", "healthkit", []Report{withManual(today, -1)}, false},
 		{"duplicate day", "healthkit", []Report{today, today}, false},
 		{"empty", "healthkit", nil, false},
 		{"unknown source", "manual", []Report{today}, false},
@@ -50,8 +54,9 @@ func TestSaveReports(t *testing.T) {
 	repo := NewPostgresRepo(pool)
 	save := func(device string, steps int32, observedAt time.Time) int32 {
 		t.Helper()
-		totals, err := repo.SaveReports(t.Context(), userID, "healthkit", device, []Report{{date(21), steps, observedAt}}, noRules)
+		totals, rejected, err := repo.SaveReports(t.Context(), userID, "healthkit", device, []Report{{Day: date(21), Steps: steps, ObservedAt: observedAt}}, noRules)
 		require.NoError(t, err)
+		assert.Empty(t, rejected)
 		require.Len(t, totals, 1)
 		assert.True(t, totals[0].Day.Equal(date(21)))
 		return totals[0].Steps
@@ -67,9 +72,9 @@ func TestSaveReports(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := range 20 {
 		wg.Go(func() {
-			_, err := repo.SaveReports(t.Context(), userID, "healthkit", phone, []Report{
-				{date(21), int32(7000 + i), fixedNow.Add(3*time.Hour + time.Duration(i)*time.Second)},
-				{date(20), int32(i), fixedNow.Add(time.Duration(i) * time.Second)},
+			_, _, err := repo.SaveReports(t.Context(), userID, "healthkit", phone, []Report{
+				{Day: date(21), Steps: int32(7000 + i), ObservedAt: fixedNow.Add(3*time.Hour + time.Duration(i)*time.Second)},
+				{Day: date(20), Steps: int32(i), ObservedAt: fixedNow.Add(time.Duration(i) * time.Second)},
 			}, noRules)
 			assert.NoError(t, err)
 		})
@@ -141,7 +146,7 @@ func TestSyncKeepsStepsWhenAwardingFails(t *testing.T) {
 	pool := testPool(t)
 	userID := createUser(t, pool)
 	repo := NewPostgresRepo(pool)
-	reports := []Report{{date(21), 4_200, fixedNow}}
+	reports := []Report{{Day: date(21), Steps: 4_200, ObservedAt: fixedNow}}
 
 	awardErr := errors.New("points unavailable")
 	_, err := testServiceWithPoints(t, repo, consentStub{allowed: true}, pointsStub{err: awardErr}).
@@ -152,9 +157,9 @@ func TestSyncKeepsStepsWhenAwardingFails(t *testing.T) {
 	require.NotNil(t, total, "steps should commit before points are awarded")
 	assert.EqualValues(t, 4_200, total.Steps)
 
-	summaries, err := testService(t, repo, consentStub{allowed: true}).Sync(ctx, userID, "healthkit", phone, reports)
+	result, err := testService(t, repo, consentStub{allowed: true}).Sync(ctx, userID, "healthkit", phone, reports)
 	require.NoError(t, err, "a retry should award the points")
-	require.Len(t, summaries, 1)
-	require.NotNil(t, summaries[0].Points)
-	assert.EqualValues(t, 42, *summaries[0].Points)
+	require.Len(t, result.Days, 1)
+	require.NotNil(t, result.Days[0].Points)
+	assert.EqualValues(t, 42, *result.Days[0].Points)
 }

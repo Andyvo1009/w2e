@@ -31,9 +31,10 @@ type syncRequest struct {
 	Source   string `json:"source"`
 	DeviceID string `json:"device_id"`
 	Days     []struct {
-		Date       string    `json:"date"`
-		Steps      *int32    `json:"steps"`
-		ObservedAt time.Time `json:"observed_at"`
+		Date        string    `json:"date"`
+		Steps       *int32    `json:"steps"`
+		ManualSteps *int32    `json:"manual_steps"`
+		ObservedAt  time.Time `json:"observed_at"`
 	} `json:"days"`
 }
 
@@ -42,6 +43,16 @@ type dayResponse struct {
 	Steps    *int32     `json:"steps"`
 	Points   *int32     `json:"points"`
 	SyncedAt *time.Time `json:"synced_at"`
+}
+
+type rejectedDay struct {
+	Date   string       `json:"date"`
+	Reason RejectReason `json:"reason"`
+}
+
+type syncResponse struct {
+	Days     []dayResponse `json:"days"`
+	Rejected []rejectedDay `json:"rejected"`
 }
 
 func (h *Handler) sync(w http.ResponseWriter, r *http.Request) {
@@ -57,11 +68,11 @@ func (h *Handler) sync(w http.ResponseWriter, r *http.Request) {
 			httpjson.WriteError(w, http.StatusBadRequest, "invalid_request")
 			return
 		}
-		reports[i] = Report{Day: date, Steps: *day.Steps, ObservedAt: day.ObservedAt}
+		reports[i] = Report{Day: date, Steps: *day.Steps, ManualSteps: day.ManualSteps, ObservedAt: day.ObservedAt}
 	}
 
 	user, _ := authhandler.UserFromContext(r.Context())
-	totals, err := h.service.Sync(r.Context(), user.ID, request.Source, request.DeviceID, reports)
+	result, err := h.service.Sync(r.Context(), user.ID, request.Source, request.DeviceID, reports)
 	switch {
 	case errors.Is(err, ErrInvalidReport):
 		httpjson.WriteError(w, http.StatusBadRequest, "invalid_step_report")
@@ -70,13 +81,7 @@ func (h *Handler) sync(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		httpjson.WriteError(w, http.StatusInternalServerError, "internal_error")
 	default:
-		days := make([]dayResponse, len(totals))
-		for i, total := range totals {
-			days[i] = toResponse(total.Day, &total)
-		}
-		httpjson.Write(w, http.StatusOK, struct {
-			Days []dayResponse `json:"days"`
-		}{Days: days})
+		httpjson.Write(w, http.StatusOK, toSyncResponse(result))
 	}
 }
 
@@ -88,6 +93,20 @@ func (h *Handler) dashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpjson.Write(w, http.StatusOK, toResponse(day, total))
+}
+
+func toSyncResponse(result SyncResult) syncResponse {
+	response := syncResponse{
+		Days:     make([]dayResponse, len(result.Days)),
+		Rejected: make([]rejectedDay, len(result.Rejected)),
+	}
+	for i, day := range result.Days {
+		response.Days[i] = toResponse(day.Day, &day)
+	}
+	for i, rejection := range result.Rejected {
+		response.Rejected[i] = rejectedDay{Date: rejection.Day.Format(time.DateOnly), Reason: rejection.Reason}
+	}
+	return response
 }
 
 func toResponse(day time.Time, summary *DaySummary) dayResponse {

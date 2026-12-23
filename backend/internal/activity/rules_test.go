@@ -16,9 +16,15 @@ import (
 func TestBrokenRules(t *testing.T) {
 	vietnam := testService(t, nil, consentStub{}).location
 	at := func(hour, minute int) time.Time { return time.Date(2026, 12, 21, hour, minute, 0, 0, vietnam) }
-	report := func(steps int32, observed time.Time) Report { return Report{date(21), steps, observed} }
+	report := func(steps int32, observed time.Time) Report {
+		return Report{Day: date(21), Steps: steps, ObservedAt: observed}
+	}
 	previous := func(steps int32, observed time.Time) *Report {
 		r := report(steps, observed)
+		return &r
+	}
+	manualPrevious := func(steps, manual int32, observed time.Time) *Report {
+		r := withManual(report(steps, observed), manual)
 		return &r
 	}
 	tests := []struct {
@@ -35,12 +41,16 @@ func TestBrokenRules(t *testing.T) {
 		{"250 a minute since midnight", report(16_250, at(1, 0)), nil, nil},
 		{"faster since midnight", report(16_251, at(1, 0)), nil, []Rule{RuleHighRate}},
 		{"walking across midnight", report(150, at(0, 0)), nil, nil},
-		{"past day read the next morning", Report{date(21), 45_000, at(31, 0)}, nil, nil},
+		{"past day read the next morning", Report{Day: date(21), Steps: 45_000, ObservedAt: at(31, 0)}, nil, nil},
 		{"200 a minute between syncs", report(8_000, at(12, 10)), previous(5_000, at(12, 0)), nil},
 		{"faster between syncs", report(8_001, at(12, 10)), previous(5_000, at(12, 0)), []Rule{RuleStepJump}},
 		{"small batch seconds apart", report(5_400, at(12, 0).Add(5*time.Second)), previous(5_000, at(12, 0)), nil},
 		{"corrected lower total", report(1_000, at(12, 1)), previous(9_000, at(12, 0)), nil},
 		{"late older reading", report(9_000, at(12, 0)), previous(1_000, at(12, 1)), nil},
+		{"typed-in steps over every limit", withManual(report(150_000, at(1, 0)), 149_000), previous(0, at(0, 59)), nil},
+		{"eligible steps over the limit", withManual(report(150_000, at(23, 0)), 49_999), nil, []Rule{RuleImpossibleVolume}},
+		{"typed-in steps deleted", report(5_000, at(12, 1)), manualPrevious(9_000, 4_000, at(12, 0)), nil},
+		{"typed-in steps no longer marked", report(9_000, at(12, 1)), manualPrevious(9_000, 6_000, at(12, 0)), []Rule{RuleStepJump}},
 		{"several rules", report(60_000, at(2, 0)), previous(0, at(1, 0)), []Rule{RuleHighVolume, RuleHighRate, RuleStepJump}},
 	}
 	for _, test := range tests {
@@ -72,23 +82,25 @@ func TestSyncFlagsAndRejects(t *testing.T) {
 		require.NoError(t, rows.Err())
 		return found
 	}
-	sync := func(reports ...Report) []DaySummary {
+	sync := func(reports ...Report) SyncResult {
 		t.Helper()
-		days, err := service.Sync(ctx, userID, "healthkit", phone, reports)
+		result, err := service.Sync(ctx, userID, "healthkit", phone, reports)
 		require.NoError(t, err)
-		return days
+		return result
 	}
 
-	days := sync(Report{date(20), 7_000, fixedNow}, Report{date(21), 2_000, fixedNow.Add(time.Hour)})
-	require.Len(t, days, 2)
+	result := sync(Report{Day: date(20), Steps: 7_000, ObservedAt: fixedNow}, Report{Day: date(21), Steps: 2_000, ObservedAt: fixedNow.Add(time.Hour)})
+	require.Len(t, result.Days, 2)
+	assert.Empty(t, result.Rejected)
 	assert.Empty(t, flags())
 
 	// The impossible day is dropped, and the other day still syncs and earns.
-	days = sync(Report{date(19), 100_001, fixedNow}, Report{date(21), 60_000, fixedNow.Add(2 * time.Hour)})
-	require.Len(t, days, 1)
-	assert.True(t, days[0].Day.Equal(date(21)))
-	assert.EqualValues(t, 60_000, days[0].Steps)
-	require.NotNil(t, days[0].Points, "a flagged day should keep its points")
+	result = sync(Report{Day: date(19), Steps: 100_001, ObservedAt: fixedNow}, Report{Day: date(21), Steps: 60_000, ObservedAt: fixedNow.Add(2 * time.Hour)})
+	assert.Equal(t, []Rejection{{date(19), ReasonImpossibleVolume}}, result.Rejected)
+	require.Len(t, result.Days, 1)
+	assert.True(t, result.Days[0].Day.Equal(date(21)))
+	assert.EqualValues(t, 60_000, result.Days[0].Steps)
+	require.NotNil(t, result.Days[0].Points, "a flagged day should keep its points")
 	want := map[string]int32{
 		"2026-12-19 impossible_volume": 100_001,
 		"2026-12-21 high_volume":       60_000,
@@ -101,12 +113,15 @@ func TestSyncFlagsAndRejects(t *testing.T) {
 	assert.Nil(t, total, "a rejected total should not be stored")
 
 	// A rejected total also leaves the stored one alone, and repeats add no flags.
-	assert.Empty(t, sync(Report{date(20), 200_000, fixedNow.Add(time.Hour)}))
+	result = sync(Report{Day: date(20), Steps: 200_000, ObservedAt: fixedNow.Add(time.Hour)})
+	assert.Equal(t, []Rejection{{date(20), ReasonImpossibleVolume}}, result.Rejected)
+	require.Len(t, result.Days, 1, "a rejected day should still report its accepted total")
+	assert.EqualValues(t, 7_000, result.Days[0].Steps)
 	total, err = repo.DailySteps(ctx, userID, date(20))
 	require.NoError(t, err)
 	assert.EqualValues(t, 7_000, total.Steps)
 	want["2026-12-20 impossible_volume"] = 200_000
-	sync(Report{date(21), 61_000, fixedNow.Add(3 * time.Hour)})
+	sync(Report{Day: date(21), Steps: 61_000, ObservedAt: fixedNow.Add(3 * time.Hour)})
 	assert.Equal(t, want, flags(), "a rule should be flagged once a day")
 }
 

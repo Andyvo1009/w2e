@@ -47,26 +47,25 @@ func NewService(repo *PostgresRepo, consent ConsentChecker, awarder PointsAwarde
 	return &Service{repo: repo, consent: consent, awarder: awarder, location: location, now: time.Now}, nil
 }
 
-// Sync stores the reported totals and awards their points. Days whose total breaks
-// a rejecting abuse rule are left out of the result.
-func (s *Service) Sync(ctx context.Context, userID, source, deviceID string, reports []Report) ([]DaySummary, error) {
+// Sync saves the reported days and awards points for their eligible steps.
+func (s *Service) Sync(ctx context.Context, userID, source, deviceID string, reports []Report) (SyncResult, error) {
 	if err := s.validate(source, reports); err != nil {
-		return nil, err
+		return SyncResult{}, err
 	}
 	// Steps are stored only while consent is granted. A withdrawal that commits
 	// during this request applies from the next sync; stored totals are kept.
 	allowed, err := s.consent.StepSharingAllowed(ctx, userID)
 	if err != nil {
-		return nil, fmt.Errorf("check step consent: %w", err)
+		return SyncResult{}, fmt.Errorf("check step consent: %w", err)
 	}
 	if !allowed {
-		return nil, ErrConsentRequired
+		return SyncResult{}, ErrConsentRequired
 	}
-	totals, err := s.repo.SaveReports(ctx, userID, source, deviceID, reports, func(report Report, previous *Report) []Rule {
+	totals, rejected, err := s.repo.SaveReports(ctx, userID, source, deviceID, reports, func(report Report, previous *Report) []Rule {
 		return brokenRules(report, previous, s.location)
 	})
 	if err != nil {
-		return nil, err
+		return SyncResult{}, err
 	}
 
 	// Points are awarded after the steps commit. If this fails, the client's retry
@@ -77,7 +76,7 @@ func (s *Service) Sync(ctx context.Context, userID, source, deviceID string, rep
 	}
 	awards, err := s.awarder.AwardDays(ctx, userID, dayTotals)
 	if err != nil {
-		return nil, fmt.Errorf("award points: %w", err)
+		return SyncResult{}, fmt.Errorf("award points: %w", err)
 	}
 	points := make(map[string]int32, len(awards))
 	for _, award := range awards {
@@ -90,7 +89,7 @@ func (s *Service) Sync(ctx context.Context, userID, source, deviceID string, rep
 			summaries[i].Points = &value
 		}
 	}
-	return summaries, nil
+	return SyncResult{Days: summaries, Rejected: rejected}, nil
 }
 
 // Flags returns a page of flags for operators; see PostgresRepo.Flags.
@@ -136,6 +135,7 @@ func (s *Service) validate(source string, reports []Report) error {
 		startOfDay := time.Date(year, month, day, 0, 0, 0, 0, s.location)
 		switch {
 		case report.Steps < 0,
+			report.ManualSteps != nil && (*report.ManualSteps < 0 || *report.ManualSteps > report.Steps),
 			report.Day.After(today), report.Day.Before(oldest),
 			report.ObservedAt.After(now.Add(maxClockSkew)),
 			report.ObservedAt.Before(startOfDay),

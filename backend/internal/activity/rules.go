@@ -28,22 +28,23 @@ func (r Rule) rejects() bool {
 }
 
 // brokenRules checks a report against the abuse rules. previous is the last report
-// from the same device and day, or nil.
+// from the same device and day, or nil. Steps typed in by hand are left out.
 func brokenRules(report Report, previous *Report, location *time.Location) []Rule {
-	if report.Steps > maxDailySteps {
+	steps := report.eligibleSteps()
+	if steps > maxDailySteps {
 		return []Rule{RuleImpossibleVolume}
 	}
 	var rules []Rule
-	if report.Steps > flagDailySteps {
+	if steps > flagDailySteps {
 		rules = append(rules, RuleHighVolume)
 	}
 	year, month, day := report.Day.Date()
 	midnight := time.Date(year, month, day, 0, 0, 0, 0, location)
-	if fasterThan(flagDayStepRate, report.Steps, report.ObservedAt.Sub(midnight)) {
+	if fasterThan(flagDayStepRate, steps, report.ObservedAt.Sub(midnight)) {
 		rules = append(rules, RuleHighRate)
 	}
 	if previous != nil && report.ObservedAt.After(previous.ObservedAt) &&
-		fasterThan(flagSyncStepRate, report.Steps-previous.Steps, report.ObservedAt.Sub(previous.ObservedAt)) {
+		fasterThan(flagSyncStepRate, steps-previous.eligibleSteps(), report.ObservedAt.Sub(previous.ObservedAt)) {
 		rules = append(rules, RuleStepJump)
 	}
 	return rules
