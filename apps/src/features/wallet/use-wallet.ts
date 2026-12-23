@@ -1,0 +1,127 @@
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { AppState } from 'react-native';
+
+import { hasAPI } from '@/api/client';
+import { useAuth } from '@/features/auth/session-context';
+
+import { fetchBalance, fetchTransactions, type TransactionPage, type WalletTransaction } from './api';
+import { onWalletChanged } from './wallet-changes';
+
+export type Wallet = {
+  balance: number;
+  transactions: WalletTransaction[];
+  // Null when the oldest transaction has loaded.
+  cursor: string | null;
+};
+
+export type WalletState =
+  | { status: 'loading' }
+  | { status: 'unavailable' }
+  | { status: 'error' }
+  // `stale` means the last refresh failed and `wallet` holds the previous result.
+  | { status: 'ready'; wallet: Wallet; stale: boolean };
+
+export type WalletFeed = {
+  state: WalletState;
+  refreshing: boolean;
+  refresh: () => void;
+  more: 'idle' | 'loading' | 'error';
+  loadMore: () => void;
+};
+
+// Puts the newest page in front of the history that is already loaded, so a refresh
+// keeps the reader's place. Starts over when there is a gap between the two.
+function mergeNewest(balance: number, page: TransactionPage, current: Wallet | null): Wallet {
+  const oldest = page.transactions.at(-1);
+  const overlap = current?.transactions.findIndex(({ id }) => id === oldest?.id) ?? -1;
+  if (!current || overlap === -1) return { balance, transactions: page.transactions, cursor: page.next_cursor };
+  return {
+    balance,
+    transactions: [...page.transactions, ...current.transactions.slice(overlap + 1)],
+    cursor: current.cursor,
+  };
+}
+
+// Loads while the screen is focused: on focus, when the app returns to the
+// foreground, on refresh and after an action changes the wallet.
+export function useWallet(): WalletFeed {
+  const { withAccessToken } = useAuth();
+  const [state, setState] = useState<WalletState>(() => hasAPI ? { status: 'loading' } : { status: 'unavailable' });
+  const [refreshing, setRefreshing] = useState(false);
+  const [more, setMore] = useState<WalletFeed['more']>('idle');
+  const wallet = useRef<Wallet | null>(null);
+  // The running request. A newer load replaces it, so an older response never wins.
+  const controller = useRef<AbortController | null>(null);
+
+  const load = useCallback(async () => {
+    if (!hasAPI) return;
+    controller.current?.abort();
+    const abort = new AbortController();
+    controller.current = abort;
+    setMore('idle');
+    try {
+      const [{ balance }, page] = await withAccessToken((token) => Promise.all([
+        fetchBalance(token, abort.signal),
+        fetchTransactions(token, null, abort.signal),
+      ]));
+      if (abort.signal.aborted) return;
+      wallet.current = mergeNewest(balance, page, wallet.current);
+      setState({ status: 'ready', wallet: wallet.current, stale: false });
+    } catch {
+      if (abort.signal.aborted) return;
+      setState(wallet.current ? { status: 'ready', wallet: wallet.current, stale: true } : { status: 'error' });
+    } finally {
+      if (controller.current === abort) {
+        controller.current = null;
+        setRefreshing(false);
+      }
+    }
+  }, [withAccessToken]);
+
+  const loadMore = useCallback(async () => {
+    const cursor = wallet.current?.cursor;
+    if (!cursor || controller.current) return;
+    const abort = new AbortController();
+    controller.current = abort;
+    setMore('loading');
+    try {
+      const page = await withAccessToken((token) => fetchTransactions(token, cursor, abort.signal));
+      if (abort.signal.aborted || !wallet.current) return;
+      const next: Wallet = {
+        ...wallet.current,
+        transactions: [...wallet.current.transactions, ...page.transactions],
+        cursor: page.next_cursor,
+      };
+      wallet.current = next;
+      setState((current) => current.status === 'ready' ? { ...current, wallet: next } : current);
+      setMore('idle');
+    } catch {
+      if (!abort.signal.aborted) setMore('error');
+    } finally {
+      if (controller.current === abort) controller.current = null;
+    }
+  }, [withAccessToken]);
+
+  useFocusEffect(useCallback(() => {
+    void load();
+    const appState = AppState.addEventListener('change', (next) => {
+      if (next === 'active') void load();
+    });
+    const unsubscribe = onWalletChanged(() => { void load(); });
+    return () => {
+      appState.remove();
+      unsubscribe();
+      controller.current?.abort();
+      controller.current = null;
+      setRefreshing(false);
+      setMore('idle');
+    };
+  }, [load]));
+
+  const refresh = useCallback(() => {
+    setRefreshing(true);
+    void load();
+  }, [load]);
+  return { state, refreshing, refresh, more, loadMore: () => { void loadMore(); } };
+}
