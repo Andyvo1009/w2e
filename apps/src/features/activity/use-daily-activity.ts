@@ -8,7 +8,7 @@ import { allowsStepSharing, fetchHealthConsent } from '@/features/auth/api';
 import { useAuth } from '@/features/auth/session-context';
 import { notifyWalletChanged } from '@/features/wallet/wallet-changes';
 
-import { fetchDashboard, syncSteps } from './api';
+import { fetchDashboard, fetchWallet, syncSteps } from './api';
 import { getDeviceID } from './device-id';
 import { readDailySteps } from './step-source';
 
@@ -23,9 +23,10 @@ export type DailyActivity = {
   steps: number;
   syncedAt: Date;
   source: string | null;
-  // Points come from #11; wallet and rewards arrive with #12, #13 and #14.
   pointsEarned: number | null;
+  // Null when the wallet has not loaded yet.
   balance: number | null;
+  // Rewards arrive with #14.
   nextReward: NextReward | null;
 };
 
@@ -104,12 +105,21 @@ export function useDailyActivity(): DailyActivityFeed {
           setState({ status: 'empty' });
           return;
         }
+        // Read the wallet after the sync, which can credit points for any synced day.
+        // If only this request fails, keep the new steps and the last known balance.
+        const balance = await withAccessToken((token) => fetchWallet(token, abort.signal)).then(
+          (wallet) => wallet.balance,
+          (error: unknown) => {
+            if (abort.signal.aborted) throw error;
+            return lastActivity.current?.balance ?? null;
+          },
+        );
         const activity: DailyActivity = {
           steps: today.steps,
           syncedAt: new Date(today.synced_at),
           source: result.label,
           pointsEarned: today.points,
-          balance: null,
+          balance,
           nextReward: null,
         };
         lastActivity.current = activity;
