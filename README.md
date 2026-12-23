@@ -193,10 +193,49 @@ invalid value returns `400 invalid_request`.
 
 `GET /api/v1/vouchers/{id}` returns one voucher in the same shape, or
 `404 voucher_not_found`. `valid_days` counts from redemption. `available` is
-`false` when every code is assigned; the API never returns codes or stock counts.
+`false` when every code is assigned; these endpoints never return codes or stock counts.
 
-`voucher_codes` holds each campaign's unique codes. Redemption (#15) sets
-`assigned_at` when it hands a code out.
+### Redeeming a voucher
+
+`POST /api/v1/redemptions` requires a bearer access token. It assigns one code,
+takes the points and records the redemption in one transaction, or changes
+nothing.
+
+```json
+{
+  "voucher_id": "00000000-0000-4000-8000-000000000011",
+  "points_price": 1000,
+  "idempotency_key": "3f0c8a52-6f0e-4d55-9c39-0d3f0f1c2b7a"
+}
+```
+
+`points_price` is the price the user saw. `idempotency_key` is a lowercase UUID
+the app creates once per redemption the user confirms. After a timeout or a lost
+response, send the same request again: it returns the original redemption, even if
+the campaign has since ended or sold out.
+
+```json
+{
+  "id": "5b7f6c1e-2f43-4c55-8a39-7f1d8a0e6b11",
+  "voucher_id": "00000000-0000-4000-8000-000000000011",
+  "code": "SAMPLE-1",
+  "points_price": 1000,
+  "redeemed_at": "2026-12-23T12:30:00Z",
+  "expires_at": "2027-01-22T12:30:00Z"
+}
+```
+
+| Status | Code | Meaning |
+| --- | --- | --- |
+| 400 | `invalid_request` | A field is missing, malformed or unknown |
+| 404 | `voucher_not_found` | The campaign does not exist or is not active now |
+| 409 | `price_changed` | The voucher no longer costs `points_price` |
+| 409 | `insufficient_points` | The balance is lower than the price |
+| 409 | `sold_out` | No code is free |
+| 409 | `idempotency_conflict` | The key was used for another voucher or price |
+
+There is no limit on how many times one user can redeem a campaign. Never log
+voucher codes.
 
 To add sample vouchers to a local database, run this after `make migrate`:
 

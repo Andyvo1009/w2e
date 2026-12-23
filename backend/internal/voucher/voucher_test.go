@@ -90,7 +90,7 @@ func TestCatalog(t *testing.T) {
 	}
 
 	router := chi.NewRouter()
-	NewHandler(NewService(NewPostgresRepo(pool))).Register(router)
+	NewHandler(NewService(NewPostgresRepo(pool), nil)).Register(router)
 	get := func(path string, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		res := httptest.NewRecorder()
@@ -145,7 +145,7 @@ func TestCatalog(t *testing.T) {
 
 func TestRejectsInvalidRequests(t *testing.T) {
 	router := chi.NewRouter()
-	NewHandler(NewService(nil)).Register(router)
+	NewHandler(NewService(nil, nil)).Register(router)
 	tests := []struct {
 		path   string
 		status int

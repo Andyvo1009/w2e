@@ -32,6 +32,7 @@ func NewHandler(service *Service) *Handler {
 func (h *Handler) Register(r chi.Router) {
 	r.Get("/vouchers", h.list)
 	r.Get("/vouchers/{id}", h.get)
+	r.Post("/redemptions", h.redeem)
 }
 
 type voucherResponse struct {

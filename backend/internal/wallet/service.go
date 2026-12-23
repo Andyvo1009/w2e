@@ -42,6 +42,12 @@ func (s *Service) PostTx(ctx context.Context, tx pgx.Tx, userID string, entry En
 	return s.repo.Post(ctx, tx, userID, entry)
 }
 
+// LockTx locks the user's wallet until the caller's transaction ends and returns
+// its balance. Other posts for the user wait, so the balance stays valid.
+func (s *Service) LockTx(ctx context.Context, tx pgx.Tx, userID string) (int32, error) {
+	return s.repo.lock(ctx, tx, userID)
+}
+
 // CreditUpToTx credits, inside the caller's transaction, whatever is missing for
 // reason and reference to reach total. Calling it again with the same or a lower
 // total posts nothing; a higher total posts only the difference.

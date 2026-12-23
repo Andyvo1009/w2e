@@ -1,13 +1,25 @@
 package voucher
 
-import "context"
+import (
+	"context"
 
-type Service struct {
-	repo *PostgresRepo
+	"github.com/Andyvo1009/w2e/backend/internal/wallet"
+	"github.com/jackc/pgx/v5"
+)
+
+// Ledger takes the points for a redemption inside the transaction that assigns its code.
+type Ledger interface {
+	LockTx(ctx context.Context, tx pgx.Tx, userID string) (int32, error)
+	PostTx(ctx context.Context, tx pgx.Tx, userID string, entry wallet.Entry) (wallet.Posted, error)
 }
 
-func NewService(repo *PostgresRepo) *Service {
-	return &Service{repo: repo}
+type Service struct {
+	repo   *PostgresRepo
+	ledger Ledger
+}
+
+func NewService(repo *PostgresRepo, ledger Ledger) *Service {
+	return &Service{repo: repo, ledger: ledger}
 }
 
 // List returns a page of visible vouchers. Pass nil as after for the first page

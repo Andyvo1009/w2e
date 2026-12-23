@@ -57,7 +57,7 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	walletService := wallet.NewService(wallet.NewPostgresRepo(pool))
 	activityService, err := activity.NewService(activity.NewPostgresRepo(pool), authService, earning.NewService(earning.NewPostgresRepo(pool), walletService))
 	require.NoError(t, err)
-	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService), voucher.NewHandler(voucher.NewService(voucher.NewPostgresRepo(pool))))
+	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService), voucher.NewHandler(voucher.NewService(voucher.NewPostgresRepo(pool), walletService)))
 	call := func(method, path, body, token string, status int) string {
 		t.Helper()
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -110,6 +110,7 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	call(http.MethodGet, "/api/v1/wallet", "", "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/vouchers", "", "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/vouchers/00000000-0000-4000-8000-000000000011", "", "", http.StatusUnauthorized)
+	call(http.MethodPost, "/api/v1/redemptions", "{}", "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/wallet/transactions", "", "", http.StatusUnauthorized)
 
 	walker, other := signIn(), signIn()
@@ -182,6 +183,48 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	call(http.MethodPost, "/api/v1/health/sync", body, walker, http.StatusForbidden)
 	requireDay(dashboard(walker), 6420, 64) // withdrawing consent keeps stored steps and points
 	assert.EqualValues(t, 60, balance(walker))
+
+	campaignID := createVoucher(t, pool, 50, "ROUTER-1")
+	redeem := func(key string) string {
+		return fmt.Sprintf(`{"voucher_id":%q,"points_price":50,"idempotency_key":"00000000-0000-4000-8000-%s"}`, campaignID, key)
+	}
+	redeemed := call(http.MethodPost, "/api/v1/redemptions", redeem("000000000001"), walker, http.StatusOK)
+	var redemption map[string]any
+	require.NoError(t, json.Unmarshal([]byte(redeemed), &redemption))
+	assert.Equal(t, "ROUTER-1", redemption["code"])
+	assert.Equal(t, campaignID, redemption["voucher_id"])
+	assert.JSONEq(t, redeemed, call(http.MethodPost, "/api/v1/redemptions", redeem("000000000001"), walker, http.StatusOK), "a retry should return the original redemption")
+	assert.EqualValues(t, 10, balance(walker))
+	assert.JSONEq(t, `{"code":"insufficient_points"}`, call(http.MethodPost, "/api/v1/redemptions", redeem("000000000002"), walker, http.StatusConflict))
+	spent := transactions(walker, "?limit=1").Transactions[0]
+	assert.Equal(t, "redemption", spent["reason"])
+	assert.EqualValues(t, -50, spent["amount"])
+}
+
+// createVoucher adds an active campaign with one code. It removes the redemption
+// too, because it cleans up before the users that were created earlier.
+func createVoucher(t *testing.T, pool *pgxpool.Pool, price int, code string) string {
+	t.Helper()
+	var partnerID, campaignID string
+	require.NoError(t, pool.QueryRow(t.Context(), "INSERT INTO partners (name) VALUES ('Router partner') RETURNING id::text").Scan(&partnerID))
+	t.Cleanup(func() {
+		for _, query := range []string{
+			"DELETE FROM voucher_redemptions WHERE code_id IN (SELECT c.id FROM voucher_codes c JOIN voucher_campaigns v ON v.id = c.campaign_id WHERE v.partner_id = $1)",
+			"DELETE FROM voucher_codes WHERE campaign_id IN (SELECT id FROM voucher_campaigns WHERE partner_id = $1)",
+			"DELETE FROM voucher_campaigns WHERE partner_id = $1",
+			"DELETE FROM partners WHERE id = $1",
+		} {
+			_, err := pool.Exec(context.Background(), query, partnerID)
+			assert.NoError(t, err)
+		}
+	})
+	require.NoError(t, pool.QueryRow(t.Context(), `
+		INSERT INTO voucher_campaigns (partner_id, title, category, points_price, terms, valid_days, active)
+		VALUES ($1, 'Router voucher', 'coffee', $2, 'Test terms', 30, TRUE) RETURNING id::text
+	`, partnerID, price).Scan(&campaignID))
+	_, err := pool.Exec(t.Context(), "INSERT INTO voucher_codes (campaign_id, code) VALUES ($1, $2)", campaignID, code)
+	require.NoError(t, err)
+	return campaignID
 }
 
 func TestAdminRoutesRequireOperator(t *testing.T) {
@@ -199,7 +242,7 @@ func TestAdminRoutesRequireOperator(t *testing.T) {
 	walletService := wallet.NewService(wallet.NewPostgresRepo(pool))
 	activityService, err := activity.NewService(activity.NewPostgresRepo(pool), authService, earning.NewService(earning.NewPostgresRepo(pool), walletService))
 	require.NoError(t, err)
-	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService), voucher.NewHandler(voucher.NewService(voucher.NewPostgresRepo(pool))))
+	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService), voucher.NewHandler(voucher.NewService(voucher.NewPostgresRepo(pool), walletService)))
 
 	var userID, sessionID string
 	require.NoError(t, pool.QueryRow(t.Context(),

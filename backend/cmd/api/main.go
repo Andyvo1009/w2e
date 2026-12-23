@@ -73,7 +73,7 @@ func run(ctx context.Context) error {
 		}
 		activityHandler = activity.NewHandler(activityService)
 		walletHandler = wallet.NewHandler(walletService)
-		voucherHandler = voucher.NewHandler(voucher.NewService(voucher.NewPostgresRepo(db)))
+		voucherHandler = voucher.NewHandler(voucher.NewService(voucher.NewPostgresRepo(db), walletService))
 	}
 
 	srv := &http.Server{
