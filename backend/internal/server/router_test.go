@@ -136,3 +136,76 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	requireDay(dashboard(walker), 6420, 64) // withdrawing consent keeps stored steps and points
 	assert.EqualValues(t, 64, balance(walker))
 }
+
+func TestAdminRoutesRequireOperator(t *testing.T) {
+	databaseURL := os.Getenv("AUTH_TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("set AUTH_TEST_DATABASE_URL to a migrated test database")
+	}
+	pool, err := pgxpool.New(t.Context(), databaseURL)
+	require.NoError(t, err)
+	t.Cleanup(pool.Close)
+
+	secret := strings.Repeat("t", 32)
+	tokens := authservice.NewTokenManager(secret, time.Minute)
+	authService := authservice.New(authrepo.New(pool), secret, nil)
+	walletService := wallet.NewService(wallet.NewPostgresRepo(pool))
+	activityService, err := activity.NewService(activity.NewPostgresRepo(pool), authService, earning.NewService(earning.NewPostgresRepo(pool), walletService))
+	require.NoError(t, err)
+	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService))
+
+	var userID, sessionID string
+	require.NoError(t, pool.QueryRow(t.Context(),
+		"INSERT INTO users (id, email) VALUES (gen_random_uuid(), 'operator@example.com') RETURNING id::text").Scan(&userID))
+	t.Cleanup(func() {
+		_, err := pool.Exec(context.Background(), "DELETE FROM users WHERE id = $1", userID)
+		assert.NoError(t, err)
+	})
+	require.NoError(t, pool.QueryRow(t.Context(), `
+		INSERT INTO auth_sessions (id, user_id, refresh_hash, expires_at)
+		VALUES (gen_random_uuid(), $1, $2, NOW() + INTERVAL '1 hour') RETURNING id::text
+	`, userID, []byte(userID)).Scan(&sessionID))
+	token, err := tokens.Issue(userID, sessionID)
+	require.NoError(t, err)
+	setRole := func(role string) {
+		t.Helper()
+		_, err := pool.Exec(t.Context(), "UPDATE users SET role = $2 WHERE id = $1", userID, role)
+		require.NoError(t, err)
+	}
+	get := func(path, token string) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		res := httptest.NewRecorder()
+		router.ServeHTTP(res, req)
+		return res
+	}
+
+	tests := []struct {
+		name   string
+		role   string
+		token  string
+		status int
+		body   string
+	}{
+		{"no session", "customer", "", http.StatusUnauthorized, `{"code":"invalid_session"}`},
+		{"customer", "customer", token, http.StatusForbidden, `{"code":"forbidden"}`},
+		{"operator", "operator", token, http.StatusOK, `{"id":"` + userID + `","email":"operator@example.com","role":"operator"}`},
+		{"operator access revoked with the same token", "customer", token, http.StatusForbidden, `{"code":"forbidden"}`},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			setRole(test.role)
+			res := get("/api/v1/admin/me", test.token)
+			assert.Equal(t, test.status, res.Code)
+			assert.JSONEq(t, test.body, res.Body.String())
+		})
+	}
+
+	setRole("operator")
+	profile := get("/api/v1/me", token)
+	require.Equal(t, http.StatusOK, profile.Code)
+	assert.NotContains(t, profile.Body.String(), "role", "the customer profile should not expose the role")
+}

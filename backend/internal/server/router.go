@@ -24,6 +24,7 @@ func NewRouter(authHandler *authhandler.Handler, activityHandler *activity.Handl
 	if authHandler != nil {
 		r.Route("/api/v1", func(r chi.Router) {
 			authHandler.Register(r)
+			authHandler.RegisterAdmin(r)
 			authenticated := r.With(authHandler.RequireAuth)
 			activityHandler.Register(authenticated)
 			walletHandler.Register(authenticated)

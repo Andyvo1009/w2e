@@ -9,9 +9,20 @@ type User struct {
 	DailyStepGoal *int32 `json:"daily_step_goal"`
 }
 
+// Role controls access to operator tools. Customers can only use the app.
+type Role string
+
+const (
+	RoleCustomer Role = "customer"
+	RoleOperator Role = "operator"
+)
+
 type SessionRecord struct {
 	ID   string
 	User User
+	// Role is read with the session on every authenticated request.
+	// It is empty on records returned by RotateSession.
+	Role Role
 }
 
 type Session struct {

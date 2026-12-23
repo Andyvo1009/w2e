@@ -84,17 +84,18 @@ func (r *Postgres) RotateSession(ctx context.Context, previous, next []byte) (se
 	return session, err
 }
 
-func (r *Postgres) SessionUser(ctx context.Context, sessionID, userID string) (service.User, error) {
+func (r *Postgres) SessionUser(ctx context.Context, sessionID, userID string) (service.User, service.Role, error) {
 	var user service.User
+	var role service.Role
 	err := r.db.QueryRow(ctx, `
-		SELECT u.id::text, COALESCE(u.email, ''), COALESCE(u.full_name, ''), u.daily_step_goal
+		SELECT u.id::text, COALESCE(u.email, ''), COALESCE(u.full_name, ''), u.daily_step_goal, u.role
 		FROM auth_sessions s JOIN users u ON u.id = s.user_id
 		WHERE s.id = $1 AND u.id = $2 AND s.expires_at > NOW()
-	`, sessionID, userID).Scan(&user.ID, &user.Email, &user.FullName, &user.DailyStepGoal)
+	`, sessionID, userID).Scan(&user.ID, &user.Email, &user.FullName, &user.DailyStepGoal, &role)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return service.User{}, service.ErrInvalidSession
+		return service.User{}, "", service.ErrInvalidSession
 	}
-	return user, err
+	return user, role, err
 }
 
 func (r *Postgres) RevokeSession(ctx context.Context, hash []byte) error {

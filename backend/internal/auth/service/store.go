@@ -10,7 +10,7 @@ type Store interface {
 	FindOrCreateByIdentity(ctx context.Context, provider, providerUserID, email, fullName string) (User, error)
 	CreateSession(ctx context.Context, userID string, hash []byte, expiresAt time.Time) (string, error)
 	RotateSession(ctx context.Context, previous, next []byte) (SessionRecord, error)
-	SessionUser(ctx context.Context, sessionID, userID string) (User, error)
+	SessionUser(ctx context.Context, sessionID, userID string) (User, Role, error)
 	RevokeSession(ctx context.Context, hash []byte) error
 
 	SaveEmailCode(ctx context.Context, email, purpose string, hash []byte, ttl, cooldown time.Duration) error
