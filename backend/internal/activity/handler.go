@@ -8,6 +8,7 @@ import (
 
 	authhandler "github.com/Andyvo1009/w2e/backend/internal/auth/handler"
 	"github.com/Andyvo1009/w2e/backend/internal/httpjson"
+	"github.com/Andyvo1009/w2e/backend/internal/ratelimit"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -22,7 +23,7 @@ func NewHandler(service *Service) *Handler {
 }
 
 func (h *Handler) Register(r chi.Router) {
-	r.Post("/health/sync", h.sync)
+	r.With(ratelimit.PerUser(30, time.Minute)).Post("/health/sync", h.sync)
 	r.Get("/dashboard", h.dashboard)
 }
 

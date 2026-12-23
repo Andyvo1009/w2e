@@ -47,6 +47,8 @@ func NewService(repo *PostgresRepo, consent ConsentChecker, awarder PointsAwarde
 	return &Service{repo: repo, consent: consent, awarder: awarder, location: location, now: time.Now}, nil
 }
 
+// Sync stores the reported totals and awards their points. Days whose total breaks
+// a rejecting abuse rule are left out of the result.
 func (s *Service) Sync(ctx context.Context, userID, source, deviceID string, reports []Report) ([]DaySummary, error) {
 	if err := s.validate(source, reports); err != nil {
 		return nil, err
@@ -60,7 +62,9 @@ func (s *Service) Sync(ctx context.Context, userID, source, deviceID string, rep
 	if !allowed {
 		return nil, ErrConsentRequired
 	}
-	totals, err := s.repo.SaveReports(ctx, userID, source, deviceID, reports)
+	totals, err := s.repo.SaveReports(ctx, userID, source, deviceID, reports, func(report Report, previous *Report) []Rule {
+		return brokenRules(report, previous, s.location)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -87,6 +91,16 @@ func (s *Service) Sync(ctx context.Context, userID, source, deviceID string, rep
 		}
 	}
 	return summaries, nil
+}
+
+// Flags returns a page of flags for operators; see PostgresRepo.Flags.
+func (s *Service) Flags(ctx context.Context, reviewed bool, before int64, limit int) ([]Flag, error) {
+	return s.repo.Flags(ctx, reviewed, before, limit)
+}
+
+// ReviewFlag records an operator's decision. It does not change steps or points.
+func (s *Service) ReviewFlag(ctx context.Context, flagID int64, review Review) (Review, error) {
+	return s.repo.SaveReview(ctx, flagID, review)
 }
 
 // Today returns the current earning day and its summary, or nil before the day's first sync.
