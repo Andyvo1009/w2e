@@ -180,5 +180,29 @@ Each `days[]` item from `POST /api/v1/health/sync` and the
 or for steps synced before points were introduced. The next sync of that day
 awards it. A day keeps its highest award: a replay, a concurrent sync, or a
 lower revised total cannot reduce it or award it twice. Points are recorded per
-day in `daily_point_awards`; the points ledger and wallet balance come with
-#12 and #13.
+day in `daily_point_awards`, and each increase is credited to the wallet in the
+same transaction.
+
+### Wallet and points ledger
+
+Every change to a user's points is an entry in `points_ledger_entries`: a
+`credit` (positive), a `debit` (negative) or an `adjustment`. Entries are
+append-only. A trigger rejects updates and deletes, except when deleting an
+account removes that user's entries. `wallets.balance` always equals the sum of
+the user's entries and never goes below zero.
+
+Each entry has a per-user idempotency key, so a retried post returns the
+original entry and changes nothing. Daily awards use `daily_award:<day>:<total>`
+and credit only the difference from what the day already earned. Writers lock
+the wallet row before posting, so concurrent requests for one user apply one at
+a time. Other features post inside their own transaction through
+`wallet.Service.PostTx`.
+
+`GET /api/v1/wallet` requires a bearer access token and returns that account's
+balance, `0` before the first credit:
+
+```json
+{"balance":340}
+```
+
+Transaction history comes with #13.
