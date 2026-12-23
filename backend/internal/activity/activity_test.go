@@ -50,7 +50,7 @@ func TestSaveReports(t *testing.T) {
 	repo := NewPostgresRepo(pool)
 	save := func(device string, steps int32, observedAt time.Time) int32 {
 		t.Helper()
-		totals, err := repo.SaveReports(t.Context(), userID, "healthkit", device, []Report{{date(21), steps, observedAt}})
+		totals, err := repo.SaveReports(t.Context(), userID, "healthkit", device, []Report{{date(21), steps, observedAt}}, noRules)
 		require.NoError(t, err)
 		require.Len(t, totals, 1)
 		assert.True(t, totals[0].Day.Equal(date(21)))
@@ -70,7 +70,7 @@ func TestSaveReports(t *testing.T) {
 			_, err := repo.SaveReports(t.Context(), userID, "healthkit", phone, []Report{
 				{date(21), int32(7000 + i), fixedNow.Add(3*time.Hour + time.Duration(i)*time.Second)},
 				{date(20), int32(i), fixedNow.Add(time.Duration(i) * time.Second)},
-			})
+			}, noRules)
 			assert.NoError(t, err)
 		})
 	}

@@ -58,6 +58,8 @@ func (p pointsStub) DayAward(context.Context, string, time.Time) (*earning.Award
 	return nil, p.err
 }
 
+func noRules(Report, *Report) []Rule { return nil }
+
 func testService(t *testing.T, repo *PostgresRepo, consent ConsentChecker) *Service {
 	t.Helper()
 	return testServiceWithPoints(t, repo, consent, pointsStub{})

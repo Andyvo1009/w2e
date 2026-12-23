@@ -294,6 +294,13 @@ func TestAdminRoutesRequireOperator(t *testing.T) {
 		})
 	}
 
+	for _, path := range []string{"/api/v1/admin/step-flags", "/api/v1/admin/step-flags?status=reviewed"} {
+		setRole("customer")
+		assert.Equal(t, http.StatusForbidden, get(path, token).Code)
+		setRole("operator")
+		assert.Equal(t, http.StatusOK, get(path, token).Code)
+	}
+
 	setRole("operator")
 	profile := get("/api/v1/me", token)
 	require.Equal(t, http.StatusOK, profile.Code)
