@@ -5,6 +5,9 @@ export type StepSource = 'healthkit' | 'health_connect';
 export type StepReading = {
   date: string; // YYYY-MM-DD in Asia/Ho_Chi_Minh
   steps: number;
+  // The part of `steps` the source marks as typed in by hand; null when it does not say.
+  // The API never awards points for these.
+  manualSteps: number | null;
   observedAt: Date;
 };
 
@@ -29,6 +32,7 @@ export async function readDailySteps(days: string[], now: Date): Promise<StepSou
     readings: days.map((date) => ({
       date,
       steps: date === today ? Math.min(12_000, vietnamMinutes * 6) : sampleTotal(date),
+      manualSteps: null,
       observedAt: now,
     })),
   };

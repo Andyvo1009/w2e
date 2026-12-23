@@ -257,6 +257,44 @@ To add sample vouchers to a local database, run this after `make migrate`:
 docker compose exec -T postgres psql -U postgres -d walkearn < backend/seeds/dev_vouchers.sql
 ```
 
+### Step sync
+
+`POST /api/v1/health/sync` saves daily step totals from one device, for today and up
+to 7 days before it:
+
+```json
+{
+  "source": "healthkit",
+  "device_id": "5b7f6c1e-2f43-4c55-8a39-7f1d8a0e6b11",
+  "days": [
+    {
+      "date": "2026-12-21",
+      "steps": 6420,
+      "manual_steps": 400,
+      "observed_at": "2026-12-21T02:15:00Z"
+    }
+  ]
+}
+```
+
+`manual_steps` is the part of `steps` that the source marks as typed in by hand. Those
+steps never count or earn points. Leave the field out when the source does not say.
+
+Each day on a device counts for one account: the first to sync it. For any other account
+the day is listed in `rejected`, and the rest of the sync is still saved:
+
+```json
+{
+  "days": [{"date":"2026-12-21","steps":6020,"points":60,"synced_at":"2026-12-21T02:15:00Z"}],
+  "rejected": [{"date":"2026-12-20","reason":"counted_for_other_account"}]
+}
+```
+
+A rejected day also appears in `days` if the account has an accepted total for it, for
+example from another device. A day outside the window, a reading from the future or from
+before its day, or `manual_steps` above `steps` returns `400 invalid_step_report`, and
+nothing is saved.
+
 ### Earning points
 
 The server turns each day's reconciled step total into points under a

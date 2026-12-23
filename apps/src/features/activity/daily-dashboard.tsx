@@ -75,6 +75,16 @@ export function DailyDashboard({ feed, goal }: Props) {
           <GoalCard goal={goal} />
         </>
       );
+    case 'other-account':
+      return (
+        <>
+          <Message
+            title="Số bước hôm nay đã được tính cho tài khoản khác"
+            body="Mỗi ngày, số bước trên một điện thoại chỉ được tính cho một tài khoản. Hãy đăng nhập lại tài khoản đã đồng bộ hôm nay để tiếp tục nhận điểm."
+          />
+          <GoalCard goal={goal} />
+        </>
+      );
     case 'error':
       return (
         <>

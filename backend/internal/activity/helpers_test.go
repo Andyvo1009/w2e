@@ -28,6 +28,12 @@ func date(day int) time.Time {
 	return time.Date(2026, 12, day, 0, 0, 0, 0, time.UTC)
 }
 
+// withManual marks part of the report's steps as typed in by hand.
+func withManual(report Report, steps int32) Report {
+	report.ManualSteps = &steps
+	return report
+}
+
 // consentStub answers consent checks without the auth package.
 type consentStub struct {
 	allowed bool

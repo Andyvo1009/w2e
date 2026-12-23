@@ -38,6 +38,8 @@ export type DailyActivityState =
   | { status: 'consent' }
   | { status: 'error' }
   | { status: 'empty' }
+  // Another account already synced today's steps from this device.
+  | { status: 'other-account' }
   // `stale` means the last sync failed and `activity` holds the previous result.
   | { status: 'ready'; activity: DailyActivity; stale: boolean };
 
@@ -91,10 +93,12 @@ export function useDailyActivity(): DailyActivityFeed {
           return;
         }
         const deviceID = await getDeviceID();
+        let countedElsewhere = false;
         const today = await withAccessToken(async (token) => {
           if (result.readings.length > 0) {
-            const { days: totals } = await syncSteps(token, { source: result.source, deviceID, readings: result.readings }, abort.signal);
+            const { days: totals, rejected = [] } = await syncSteps(token, { source: result.source, deviceID, readings: result.readings }, abort.signal);
             notifyWalletChanged(); // a sync can credit points for any synced day
+            countedElsewhere = rejected.some((day) => day.date === days[0] && day.reason === 'counted_for_other_account');
             const synced = totals.find((total) => total.date === days[0]);
             if (synced) return synced;
           }
@@ -102,7 +106,7 @@ export function useDailyActivity(): DailyActivityFeed {
         });
         if (today.steps === null || today.synced_at === null) {
           lastActivity.current = null;
-          setState({ status: 'empty' });
+          setState({ status: countedElsewhere ? 'other-account' : 'empty' });
           return;
         }
         // Read the wallet after the sync, which can credit points for any synced day.
