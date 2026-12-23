@@ -32,6 +32,16 @@ export default function AppTabs() {
         }}
       />
       <Tabs.Screen
+        name="wallet"
+        options={{
+          title: 'Ví',
+          tabBarAccessibilityLabel: 'Ví điểm',
+          tabBarIcon: ({ color }) => (
+            <SymbolView name={{ ios: 'creditcard', android: 'account_balance_wallet', web: 'account_balance_wallet' }} tintColor={color} size={size.tabIcon} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="account"
         options={{
           title: 'Cá nhân',

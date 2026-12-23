@@ -6,6 +6,7 @@ import { AppState } from 'react-native';
 import { ApiError, hasAPI } from '@/api/client';
 import { allowsStepSharing, fetchHealthConsent } from '@/features/auth/api';
 import { useAuth } from '@/features/auth/session-context';
+import { notifyWalletChanged } from '@/features/wallet/wallet-changes';
 
 import { fetchDashboard, syncSteps } from './api';
 import { getDeviceID } from './device-id';
@@ -92,6 +93,7 @@ export function useDailyActivity(): DailyActivityFeed {
         const today = await withAccessToken(async (token) => {
           if (result.readings.length > 0) {
             const { days: totals } = await syncSteps(token, { source: result.source, deviceID, readings: result.readings }, abort.signal);
+            notifyWalletChanged(); // a sync can credit points for any synced day
             const synced = totals.find((total) => total.date === days[0]);
             if (synced) return synced;
           }

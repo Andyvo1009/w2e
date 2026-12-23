@@ -33,6 +33,7 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 
 	secret := strings.Repeat("t", 32)
 	tokens := authservice.NewTokenManager(secret, time.Minute)
+	users := map[string]string{} // access token to user ID
 	signIn := func() string {
 		t.Helper()
 		var userID, sessionID string
@@ -47,6 +48,7 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 		`, userID, []byte(userID)).Scan(&sessionID))
 		token, err := tokens.Issue(userID, sessionID)
 		require.NoError(t, err)
+		users[token] = userID
 		return token
 	}
 
@@ -105,6 +107,7 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	call(http.MethodPost, "/api/v1/health/sync", body, "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/dashboard", "", "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/wallet", "", "", http.StatusUnauthorized)
+	call(http.MethodGet, "/api/v1/wallet/transactions", "", "", http.StatusUnauthorized)
 
 	walker, other := signIn(), signIn()
 	assert.Equal(t, day{}, dashboard(walker), "the dashboard should have no steps or points before the first sync")
@@ -131,10 +134,50 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	assert.Equal(t, day{}, dashboard(other), "users should not see each other's steps or points")
 	assert.Zero(t, balance(other), "users should not see each other's balance")
 
+	type history struct {
+		Transactions []map[string]any `json:"transactions"`
+		NextCursor   *string          `json:"next_cursor"`
+	}
+	transactions := func(token, query string) history {
+		t.Helper()
+		var page history
+		require.NoError(t, json.Unmarshal([]byte(call(http.MethodGet, "/api/v1/wallet/transactions"+query, "", token, http.StatusOK)), &page))
+		return page
+	}
+	earned := transactions(walker, "")
+	require.Len(t, earned.Transactions, 1, "a sync and its replay should appear once")
+	assert.Nil(t, earned.NextCursor)
+	entry := earned.Transactions[0]
+	createdAt, err := time.Parse(time.RFC3339Nano, entry["created_at"].(string))
+	require.NoError(t, err)
+	assert.WithinDuration(t, time.Now(), createdAt, time.Minute)
+	assert.Equal(t, map[string]any{
+		"id": entry["id"], "kind": "credit", "reason": "daily_award", "status": "completed",
+		"amount": 64.0, "balance_after": 64.0, "day": now.Format(time.DateOnly), "created_at": entry["created_at"],
+	}, entry)
+	assert.JSONEq(t, `{"transactions":[],"next_cursor":null}`,
+		call(http.MethodGet, "/api/v1/wallet/transactions", "", other, http.StatusOK), "users should not see each other's history")
+
+	_, err = walletService.Post(t.Context(), users[walker], wallet.Entry{
+		Kind: wallet.KindAdjustment, Amount: -4, Reason: wallet.ReasonAdjustment, Reference: "case-42", IdempotencyKey: "adjust:1",
+	})
+	require.NoError(t, err)
+	newest := transactions(walker, "?limit=1")
+	require.Len(t, newest.Transactions, 1)
+	assert.Equal(t, "adjustment", newest.Transactions[0]["kind"])
+	assert.Nil(t, newest.Transactions[0]["day"])
+	assert.NotContains(t, fmt.Sprint(newest.Transactions[0]), "case-42", "internal references should stay private")
+	require.NotNil(t, newest.NextCursor)
+	older := transactions(walker, "?limit=1&cursor="+*newest.NextCursor)
+	assert.Equal(t, earned.Transactions, older.Transactions)
+	assert.Nil(t, older.NextCursor)
+	assert.Empty(t, transactions(other, "?cursor="+*newest.NextCursor).Transactions, "a cursor should not open another user's history")
+	assert.JSONEq(t, `{"code":"invalid_request"}`, call(http.MethodGet, "/api/v1/wallet/transactions?limit=51", "", walker, http.StatusBadRequest))
+
 	call(http.MethodPut, consentPath, `{"granted":false}`, walker, http.StatusOK)
 	call(http.MethodPost, "/api/v1/health/sync", body, walker, http.StatusForbidden)
 	requireDay(dashboard(walker), 6420, 64) // withdrawing consent keeps stored steps and points
-	assert.EqualValues(t, 64, balance(walker))
+	assert.EqualValues(t, 60, balance(walker))
 }
 
 func TestAdminRoutesRequireOperator(t *testing.T) {
