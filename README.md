@@ -160,6 +160,50 @@ accounts, or `UPDATE 0` when none match. `GET /api/v1/admin/me` returns
 `{"id":"...","email":"...","role":"operator"}` for an operator. Admin pages
 (#18) will add a browser sign-in that uses the same role check.
 
+### Voucher marketplace
+
+Both endpoints require a bearer access token. They only return campaigns that are
+active and between `starts_at` and `ends_at`.
+
+`GET /api/v1/vouchers` lists vouchers, cheapest first. `category` is optional and
+is `coffee`, `food` or `lifestyle`. `limit` is 1 to 50 (default 20). To read the
+next page, pass `next_cursor` as `cursor`; it is `null` on the last page. An
+invalid value returns `400 invalid_request`.
+
+```json
+{
+  "vouchers": [
+    {
+      "id": "00000000-0000-4000-8000-000000000011",
+      "partner": "Sample Coffee",
+      "title": "30,000 VND off",
+      "description": "Iced milk coffee or black coffee at the partner shop.",
+      "category": "coffee",
+      "points_price": 1000,
+      "terms": "One drink per bill.",
+      "valid_days": 30,
+      "image_url": null,
+      "ends_at": null,
+      "available": true
+    }
+  ],
+  "next_cursor": null
+}
+```
+
+`GET /api/v1/vouchers/{id}` returns one voucher in the same shape, or
+`404 voucher_not_found`. `valid_days` counts from redemption. `available` is
+`false` when every code is assigned; the API never returns codes or stock counts.
+
+`voucher_codes` holds each campaign's unique codes. Redemption (#15) sets
+`assigned_at` when it hands a code out.
+
+To add sample vouchers to a local database, run this after `make migrate`:
+
+```sh
+docker compose exec -T postgres psql -U postgres -d walkearn < backend/seeds/dev_vouchers.sql
+```
+
 ### Earning points
 
 The server turns each day's reconciled step total into points under a
