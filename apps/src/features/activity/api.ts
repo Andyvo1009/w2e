@@ -30,3 +30,7 @@ export function syncSteps(
 export function fetchDashboard(accessToken: string, signal?: AbortSignal) {
   return apiRequest<DayTotal>('dashboard', { accessToken, signal });
 }
+
+export function fetchWallet(accessToken: string, signal?: AbortSignal) {
+  return apiRequest<{ balance: number }>('wallet', { accessToken, signal });
+}

@@ -7,7 +7,7 @@ import { screenStyles } from '@/styles/screens';
 import { palette } from '@/styles/tokens';
 
 import { GoalRing } from './goal-ring';
-import { NextRewardCard } from './next-reward-card';
+import { NextRewardCard, NoRewardCard } from './next-reward-card';
 import { dashboardStyles } from './styles';
 import type { DailyActivity, DailyActivityFeed } from './use-daily-activity';
 
@@ -101,7 +101,8 @@ export function DailyDashboard({ feed, goal }: Props) {
           )}
           <StartWalkButton />
           <SyncStatus activity={state.activity} stale={state.stale} refreshing={refreshing} onRefresh={refresh} />
-          {state.activity.nextReward && state.activity.balance !== null && (
+          {state.activity.nextReward === null && <NoRewardCard />}
+          {state.activity.nextReward !== null && state.activity.balance !== null && (
             <NextRewardCard reward={state.activity.nextReward} balance={state.activity.balance} />
           )}
         </>
