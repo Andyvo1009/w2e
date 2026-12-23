@@ -1,0 +1,8 @@
+# Set the service's config file path to /backend/railway.toml. Railway does not
+# look for it in the root directory.
+[build]
+builder = "DOCKERFILE"
+
+[deploy]
+preDeployCommand = ["migrate"]
+preDeployTimeoutSeconds = 600

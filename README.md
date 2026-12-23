@@ -29,6 +29,20 @@ Name new files in `backend/migrations` using `V<number>__<description>.sql`.
 Keep the contents of migrations that have already run. Inspect the migration
 history with `docker compose run --rm flyway info`.
 
+### Deployment
+
+Railway builds [backend/Dockerfile](backend/Dockerfile) and deploys each push to `main`.
+Before each release it runs [backend/migrate.sh](backend/migrate.sh), which applies pending
+migrations to the database in `DATABASE_URL`. If a migration fails, the release stops and the
+current version keeps running.
+
+Set the Railway service's root directory to `/backend` and its config file path to
+`/backend/railway.toml`. Without that path, Railway skips the migrations.
+
+The current version keeps serving while migrations run, so each migration must also work with
+the code that is already live. Keep the Flyway version in `backend/Dockerfile` and
+`docker-compose.yaml` the same.
+
 ## Pilot authentication
 
 Start PostgreSQL with `make infra-up` and apply the local SQL migrations with `make migrate`.
