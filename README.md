@@ -205,4 +205,31 @@ balance, `0` before the first credit:
 {"balance":340}
 ```
 
-Transaction history comes with #13.
+`GET /api/v1/wallet/transactions` returns the account's history, newest first.
+`limit` is 1 to 50 (default 20). To read the next page, pass `next_cursor` as
+`cursor`; it is `null` on the last page. An invalid value returns
+`400 invalid_request`.
+
+```json
+{
+  "transactions": [
+    {
+      "id": "42",
+      "kind": "credit",
+      "reason": "daily_award",
+      "status": "completed",
+      "amount": 64,
+      "balance_after": 340,
+      "day": "2026-12-23",
+      "created_at": "2026-12-23T12:30:00Z"
+    }
+  ],
+  "next_cursor": "42"
+}
+```
+
+`kind` is `credit`, `debit` or `adjustment`, and `reason` is `daily_award`,
+`redemption` or `adjustment`. `amount` is negative when points leave the wallet.
+`day` is the earning day of a daily award and `null` otherwise. One day can have
+several credits, because each step sync adds only the points still missing.
+`status` is always `completed`: an entry is written only when its change is final.

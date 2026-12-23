@@ -52,6 +52,17 @@ type Posted struct {
 	Replayed     bool
 }
 
+// Transaction is one ledger entry in a user's history.
+type Transaction struct {
+	ID           int64
+	Kind         Kind
+	Amount       int32
+	BalanceAfter int32
+	Reason       Reason
+	Reference    string
+	CreatedAt    time.Time
+}
+
 func (e Entry) validate() error {
 	switch {
 	case e.Amount == 0,

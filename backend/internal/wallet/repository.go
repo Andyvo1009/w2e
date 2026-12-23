@@ -31,6 +31,23 @@ func (r *PostgresRepo) Balance(ctx context.Context, userID string) (int32, error
 	return balance, err
 }
 
+// Transactions returns up to limit of the user's entries older than the entry
+// with ID before, newest first. Posts for one user run one at a time, so a newer
+// entry always has a higher ID.
+func (r *PostgresRepo) Transactions(ctx context.Context, userID string, before int64, limit int) ([]Transaction, error) {
+	rows, err := r.db.Query(ctx, `
+		SELECT id, kind, amount, balance_after, reason, reference, created_at
+		FROM points_ledger_entries
+		WHERE user_id = $1 AND id < $2
+		ORDER BY id DESC
+		LIMIT $3
+	`, userID, before, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[Transaction])
+}
+
 // lock creates the user's wallet if needed and locks it for the rest of tx.
 // Every writer locks the wallet before reading or writing ledger entries, so
 // posts for one user run one at a time.

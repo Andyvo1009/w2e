@@ -227,3 +227,59 @@ func TestLedgerIsAppendOnly(t *testing.T) {
 	`, walker).Scan(&left))
 	assert.Zero(t, left)
 }
+
+func TestTransactions(t *testing.T) {
+	ctx := t.Context()
+	pool := testPool(t)
+	service := NewService(NewPostgresRepo(pool))
+	walker, other := createUser(t, pool), createUser(t, pool)
+
+	page, next, err := service.Transactions(ctx, walker, 0, 2)
+	require.NoError(t, err)
+	assert.Empty(t, page, "a new user should have no history")
+	assert.Zero(t, next)
+
+	var ids []int64
+	post := func(userID string, entry Entry) {
+		t.Helper()
+		posted, err := service.Post(ctx, userID, entry)
+		require.NoError(t, err)
+		if userID == walker {
+			ids = append(ids, posted.ID)
+		}
+	}
+	post(walker, credit(50, "award:1"))
+	post(other, credit(5, "award:1"))
+	post(walker, debit(20, "redeem:1"))
+	post(walker, credit(10, "award:2"))
+	post(walker, Entry{KindAdjustment, -4, ReasonAdjustment, "case-42", "adjust:1"})
+
+	first, next, err := service.Transactions(ctx, walker, 0, 2)
+	require.NoError(t, err)
+	require.Len(t, first, 2)
+	assert.Equal(t, []int64{ids[3], ids[2]}, []int64{first[0].ID, first[1].ID}, "the newest entries should come first")
+	assert.Equal(t, KindAdjustment, first[0].Kind)
+	assert.EqualValues(t, -4, first[0].Amount)
+	assert.EqualValues(t, 36, first[0].BalanceAfter)
+	assert.Equal(t, "case-42", first[0].Reference)
+	assert.Equal(t, ids[2], next)
+
+	// An entry posted between two reads must not shift the next page.
+	latest := ids[3]
+	post(walker, credit(1, "award:3"))
+	second, next, err := service.Transactions(ctx, walker, next, 2)
+	require.NoError(t, err)
+	require.Len(t, second, 2)
+	assert.Equal(t, []int64{ids[1], ids[0]}, []int64{second[0].ID, second[1].ID}, "pages should not repeat or skip entries")
+	assert.Zero(t, next, "a full last page should not promise another one")
+
+	newest, _, err := service.Transactions(ctx, walker, 0, 1)
+	require.NoError(t, err)
+	require.Len(t, newest, 1)
+	assert.Greater(t, newest[0].ID, latest)
+
+	theirs, next, err := service.Transactions(ctx, other, 0, 50)
+	require.NoError(t, err)
+	require.Len(t, theirs, 1, "users should only see their own entries")
+	assert.Zero(t, next)
+}

@@ -2,6 +2,7 @@ package wallet
 
 import (
 	"context"
+	"math"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -53,4 +54,23 @@ func (s *Service) CreditUpToTx(ctx context.Context, tx pgx.Tx, userID string, re
 
 func (s *Service) Balance(ctx context.Context, userID string) (int32, error) {
 	return s.repo.Balance(ctx, userID)
+}
+
+// Transactions returns a page of the user's history, newest first. Pass 0 as
+// before for the first page and the returned next for the one after it; next is
+// 0 on the last page.
+func (s *Service) Transactions(ctx context.Context, userID string, before int64, limit int) (page []Transaction, next int64, err error) {
+	if before == 0 {
+		before = math.MaxInt64
+	}
+	// Read one extra entry to learn whether another page follows.
+	page, err = s.repo.Transactions(ctx, userID, before, limit+1)
+	if err != nil {
+		return nil, 0, err
+	}
+	if len(page) > limit {
+		page = page[:limit]
+		next = page[limit-1].ID
+	}
+	return page, next, nil
 }
