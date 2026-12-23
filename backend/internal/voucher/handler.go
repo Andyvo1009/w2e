@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Andyvo1009/w2e/backend/internal/httpjson"
+	"github.com/Andyvo1009/w2e/backend/internal/ratelimit"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -32,7 +33,7 @@ func NewHandler(service *Service) *Handler {
 func (h *Handler) Register(r chi.Router) {
 	r.Get("/vouchers", h.list)
 	r.Get("/vouchers/{id}", h.get)
-	r.Post("/redemptions", h.redeem)
+	r.With(ratelimit.PerUser(10, time.Minute)).Post("/redemptions", h.redeem)
 }
 
 type voucherResponse struct {

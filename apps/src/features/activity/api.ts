@@ -14,6 +14,7 @@ export type DayTotal = {
 export type RejectedDay = {
   date: string;
   // `counted_for_other_account`: this device already synced the day for another account.
+  // `impossible_volume`: the total is over the daily limit.
   reason: string;
 };
 

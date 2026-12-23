@@ -26,7 +26,7 @@ func TestManualStepsDoNotCount(t *testing.T) {
 	device, otherDevice := newDevice(t, pool), newDevice(t, pool)
 	save := func(device string, report Report) int32 {
 		t.Helper()
-		totals, _, err := repo.SaveReports(t.Context(), userID, "healthkit", device, []Report{report})
+		totals, _, err := repo.SaveReports(t.Context(), userID, "healthkit", device, []Report{report}, noRules)
 		require.NoError(t, err)
 		require.Len(t, totals, 1)
 		return totals[0].Steps
@@ -55,11 +55,11 @@ func TestDeviceDayCountsForOneAccount(t *testing.T) {
 		return Report{Day: date(day), Steps: 5000, ObservedAt: fixedNow}
 	}
 
-	_, rejected, err := repo.SaveReports(t.Context(), first, "healthkit", device, []Report{report(20)})
+	_, rejected, err := repo.SaveReports(t.Context(), first, "healthkit", device, []Report{report(20)}, noRules)
 	require.NoError(t, err)
 	assert.Empty(t, rejected)
 
-	totals, rejected, err := repo.SaveReports(t.Context(), second, "healthkit", device, []Report{report(21), report(20)})
+	totals, rejected, err := repo.SaveReports(t.Context(), second, "healthkit", device, []Report{report(21), report(20)}, noRules)
 	require.NoError(t, err)
 	require.Len(t, totals, 1, "only the free day should count")
 	assert.True(t, totals[0].Day.Equal(date(21)))
@@ -67,21 +67,21 @@ func TestDeviceDayCountsForOneAccount(t *testing.T) {
 	assert.True(t, rejected[0].Day.Equal(date(20)))
 	assert.Equal(t, ReasonOtherAccount, rejected[0].Reason)
 
-	_, rejected, err = repo.SaveReports(t.Context(), second, "health_connect", device, []Report{report(20)})
+	_, rejected, err = repo.SaveReports(t.Context(), second, "health_connect", device, []Report{report(20)}, noRules)
 	require.NoError(t, err)
 	assert.Len(t, rejected, 1, "changing the source should not free the day")
 
-	totals, rejected, err = repo.SaveReports(t.Context(), second, "healthkit", ownDevice, []Report{report(20)})
+	totals, rejected, err = repo.SaveReports(t.Context(), second, "healthkit", ownDevice, []Report{report(20)}, noRules)
 	require.NoError(t, err)
 	assert.Empty(t, rejected, "the account's own device should still count")
 	require.Len(t, totals, 1)
 
-	totals, rejected, err = repo.SaveReports(t.Context(), second, "healthkit", device, []Report{report(20)})
+	totals, rejected, err = repo.SaveReports(t.Context(), second, "healthkit", device, []Report{report(20)}, noRules)
 	require.NoError(t, err)
 	assert.Len(t, rejected, 1)
 	require.Len(t, totals, 1, "a rejected day should still report its accepted total")
 
-	totals, rejected, err = repo.SaveReports(t.Context(), first, "healthkit", device, []Report{report(20)})
+	totals, rejected, err = repo.SaveReports(t.Context(), first, "healthkit", device, []Report{report(20)}, noRules)
 	require.NoError(t, err)
 	assert.Empty(t, rejected, "the first account should keep the day")
 	require.Len(t, totals, 1)
@@ -104,7 +104,7 @@ func TestConcurrentAccountsClaimADayOnce(t *testing.T) {
 				reports[0], reports[1] = reports[1], reports[0]
 			}
 			wg.Go(func() {
-				_, _, err := repo.SaveReports(context.Background(), user, "healthkit", device, reports)
+				_, _, err := repo.SaveReports(context.Background(), user, "healthkit", device, reports, noRules)
 				assert.NoError(t, err)
 			})
 		}
@@ -140,4 +140,41 @@ func TestSyncReportsRejectedDays(t *testing.T) {
 	response, err = json.Marshal(toSyncResponse(result))
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"days":[],"rejected":[{"date":"2026-12-21","reason":"counted_for_other_account"}]}`, string(response))
+}
+
+func TestAbuseRulesAndClaims(t *testing.T) {
+	ctx := t.Context()
+	pool := testPool(t)
+	first, second := createUser(t, pool), createUser(t, pool)
+	service := testService(t, NewPostgresRepo(pool), consentStub{allowed: true})
+	device := newDevice(t, pool)
+	report := func(steps int32) Report { return Report{Day: date(20), Steps: steps, ObservedAt: fixedNow} }
+	flags := func(userID string) (count int) {
+		t.Helper()
+		require.NoError(t, pool.QueryRow(ctx, "SELECT COUNT(*) FROM step_flags WHERE user_id = $1", userID).Scan(&count))
+		return count
+	}
+
+	result, err := service.Sync(ctx, first, "healthkit", device, []Report{report(100_001)})
+	require.NoError(t, err)
+	assert.Equal(t, []Rejection{{date(20), ReasonImpossibleVolume}}, result.Rejected)
+	assert.Empty(t, result.Days)
+	assert.Equal(t, 1, flags(first))
+
+	result, err = service.Sync(ctx, second, "healthkit", device, []Report{report(5_000)})
+	require.NoError(t, err)
+	assert.Empty(t, result.Rejected, "a rejected total should not claim the day")
+	require.Len(t, result.Days, 1)
+
+	result, err = service.Sync(ctx, first, "healthkit", device, []Report{report(60_000)})
+	require.NoError(t, err)
+	assert.Equal(t, []Rejection{{date(20), ReasonOtherAccount}}, result.Rejected)
+	assert.Equal(t, 1, flags(first), "a day that counts for another account should not be flagged")
+
+	result, err = service.Sync(ctx, second, "healthkit", newDevice(t, pool), []Report{withManual(report(150_000), 144_000)})
+	require.NoError(t, err)
+	assert.Empty(t, result.Rejected, "typed-in steps should not reject the day")
+	require.Len(t, result.Days, 1)
+	assert.EqualValues(t, 6_000, result.Days[0].Steps)
+	assert.Zero(t, flags(second))
 }

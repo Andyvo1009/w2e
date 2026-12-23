@@ -11,11 +11,23 @@ type Report struct {
 	ObservedAt  time.Time
 }
 
+// eligibleSteps leaves out the steps known to be typed in by hand.
+func (r Report) eligibleSteps() int32 {
+	if r.ManualSteps == nil {
+		return r.Steps
+	}
+	return r.Steps - *r.ManualSteps
+}
+
 // RejectReason tells the app why a day was not saved.
 type RejectReason string
 
-// ReasonOtherAccount means another account already synced this device's day.
-const ReasonOtherAccount RejectReason = "counted_for_other_account"
+const (
+	// ReasonOtherAccount means another account already synced this device's day.
+	ReasonOtherAccount RejectReason = "counted_for_other_account"
+	// ReasonImpossibleVolume means the total is over the daily limit.
+	ReasonImpossibleVolume = RejectReason(RuleImpossibleVolume)
+)
 
 // Rejection is a reported day that was not saved. The other days still count.
 type Rejection struct {

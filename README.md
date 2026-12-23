@@ -174,6 +174,51 @@ accounts, or `UPDATE 0` when none match. `GET /api/v1/admin/me` returns
 `{"id":"...","email":"...","role":"operator"}` for an operator. Admin pages
 (#18) will add a browser sign-in that uses the same role check.
 
+### Abuse limits and step review
+
+Step sync checks each day's total, without steps typed in by hand, against these
+pilot limits:
+
+| Rule | Broken when | Result |
+| --- | --- | --- |
+| `impossible_volume` | More than 100,000 steps in a day | Rejected: the total is not stored and the day is listed in `rejected`. Other days in the request still sync. |
+| `high_volume` | More than 50,000 steps in a day | Flagged |
+| `high_rate` | More than 250 steps a minute, nonstop since midnight | Flagged |
+| `step_jump` | More than 200 steps a minute between two readings from one device | Flagged |
+
+Both rates allow 5 extra minutes for clock differences and batched steps. A flagged
+day keeps its steps and points; the flag only asks an operator to look. Each rule is
+recorded once per user and day. The app is not told about flags.
+
+Operators use these endpoints under `/api/v1/admin`:
+
+| Endpoint | Request | Result |
+| --- | --- | --- |
+| `GET /step-flags` | Optional `status` (`open`, the default, or `reviewed`), `limit` (1 to 50, default 20) and `cursor` | `{"flags":[...],"next_cursor":"42"}`, newest first |
+| `POST /step-flags/{id}/reviews` | `{"decision":"cleared","note":"charity walk"}` | Records a `cleared` or `confirmed` decision. The note can be empty, up to 500 characters. |
+
+```json
+{
+  "id": "42",
+  "user_id": "5f0c...",
+  "date": "2026-12-24",
+  "rule": "high_volume",
+  "steps": 60000,
+  "rejected": false,
+  "created_at": "2026-12-24T12:30:00Z",
+  "review": null
+}
+```
+
+Reviews are an append-only audit trail. A changed decision adds a review, and the
+latest one applies. Reviews do not change points. Deleting an account removes its
+flags and their reviews.
+
+Each user can call `POST /health/sync` 30 times a minute and `POST /redemptions`
+10 times a minute. Further requests return `429 retry_later` with a `Retry-After`
+header in seconds. Counts are kept in memory, so each server instance counts
+separately.
+
 ### Voucher marketplace
 
 Both endpoints require a bearer access token. They only return campaigns that are
@@ -281,7 +326,9 @@ to 7 days before it:
 steps never count or earn points. Leave the field out when the source does not say.
 
 Each day on a device counts for one account: the first to sync it. For any other account
-the day is listed in `rejected`, and the rest of the sync is still saved:
+the day is listed in `rejected` with `counted_for_other_account`. A day over the daily
+limit is listed with `impossible_volume`; see
+[abuse limits](#abuse-limits-and-step-review). The rest of the sync is still saved:
 
 ```json
 {
