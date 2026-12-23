@@ -18,6 +18,7 @@ import (
 	"github.com/Andyvo1009/w2e/backend/internal/database"
 	"github.com/Andyvo1009/w2e/backend/internal/earning"
 	"github.com/Andyvo1009/w2e/backend/internal/server"
+	"github.com/Andyvo1009/w2e/backend/internal/voucher"
 	"github.com/Andyvo1009/w2e/backend/internal/wallet"
 )
 
@@ -50,6 +51,7 @@ func run(ctx context.Context) error {
 	var authHandler *authhandler.Handler
 	var activityHandler *activity.Handler
 	var walletHandler *wallet.Handler
+	var voucherHandler *voucher.Handler
 	if authConfig.JWTSecret != "" {
 		verifier := authservice.NewGoogleVerifier(authConfig.GoogleClientID)
 		auth := authservice.New(authrepo.New(db), authConfig.JWTSecret, verifier)
@@ -71,11 +73,12 @@ func run(ctx context.Context) error {
 		}
 		activityHandler = activity.NewHandler(activityService)
 		walletHandler = wallet.NewHandler(walletService)
+		voucherHandler = voucher.NewHandler(voucher.NewService(voucher.NewPostgresRepo(db)))
 	}
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           server.NewRouter(authHandler, activityHandler, walletHandler),
+		Handler:           server.NewRouter(authHandler, activityHandler, walletHandler, voucherHandler),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

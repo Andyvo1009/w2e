@@ -16,6 +16,7 @@ import (
 	authrepo "github.com/Andyvo1009/w2e/backend/internal/auth/repository"
 	authservice "github.com/Andyvo1009/w2e/backend/internal/auth/service"
 	"github.com/Andyvo1009/w2e/backend/internal/earning"
+	"github.com/Andyvo1009/w2e/backend/internal/voucher"
 	"github.com/Andyvo1009/w2e/backend/internal/wallet"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
@@ -56,7 +57,7 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	walletService := wallet.NewService(wallet.NewPostgresRepo(pool))
 	activityService, err := activity.NewService(activity.NewPostgresRepo(pool), authService, earning.NewService(earning.NewPostgresRepo(pool), walletService))
 	require.NoError(t, err)
-	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService))
+	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService), voucher.NewHandler(voucher.NewService(voucher.NewPostgresRepo(pool))))
 	call := func(method, path, body, token string, status int) string {
 		t.Helper()
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -107,9 +108,12 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	call(http.MethodPost, "/api/v1/health/sync", body, "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/dashboard", "", "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/wallet", "", "", http.StatusUnauthorized)
+	call(http.MethodGet, "/api/v1/vouchers", "", "", http.StatusUnauthorized)
+	call(http.MethodGet, "/api/v1/vouchers/00000000-0000-4000-8000-000000000011", "", "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/wallet/transactions", "", "", http.StatusUnauthorized)
 
 	walker, other := signIn(), signIn()
+	call(http.MethodGet, "/api/v1/vouchers", "", walker, http.StatusOK)
 	assert.Equal(t, day{}, dashboard(walker), "the dashboard should have no steps or points before the first sync")
 	assert.Zero(t, balance(walker), "a new user should have an empty wallet")
 	const consentPath = "/api/v1/me/health-consent"
@@ -195,7 +199,7 @@ func TestAdminRoutesRequireOperator(t *testing.T) {
 	walletService := wallet.NewService(wallet.NewPostgresRepo(pool))
 	activityService, err := activity.NewService(activity.NewPostgresRepo(pool), authService, earning.NewService(earning.NewPostgresRepo(pool), walletService))
 	require.NoError(t, err)
-	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService))
+	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService), voucher.NewHandler(voucher.NewService(voucher.NewPostgresRepo(pool))))
 
 	var userID, sessionID string
 	require.NoError(t, pool.QueryRow(t.Context(),
