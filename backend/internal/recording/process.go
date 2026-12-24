@@ -43,8 +43,9 @@ type processed struct {
 //
 // A jump may mean the kept points are wrong rather than the new one, as when the
 // first fix of a segment is far off. Rejected jumps that agree with each other
-// form a candidate track; once it has more points than the track kept so far in
-// the segment, the kept points are dropped and the candidate is kept instead.
+// form a candidate track. Each track counts the fixes that agree with it, still
+// ones included; once the candidate has more, the kept points are dropped and
+// the candidate is kept instead.
 func process(points []Point) processed {
 	sorted := slices.Clone(points)
 	sort.SliceStable(sorted, func(i, j int) bool {
@@ -61,6 +62,7 @@ func process(points []Point) processed {
 	// moving time each adds.
 	var track, candidate []int
 	var trackMoving, candidateMoving time.Duration
+	var trackVotes, candidateVotes int
 	first := 0
 	endSegment := func(end int) {
 		if end > first {
@@ -75,6 +77,7 @@ func process(points []Point) processed {
 		moving += trackMoving
 		rejected += len(candidate)
 		track, candidate, trackMoving, candidateMoving, first = nil, nil, 0, 0, end
+		trackVotes, candidateVotes = 0, 0
 	}
 	for i, p := range sorted {
 		if i > 0 && p.Segment != sorted[i-1].Segment {
@@ -85,7 +88,7 @@ func process(points []Point) processed {
 			continue
 		}
 		if len(track) == 0 {
-			track = append(track, i)
+			track, trackVotes = append(track, i), 1
 			continue
 		}
 		last := sorted[track[len(track)-1]]
@@ -93,7 +96,8 @@ func process(points []Point) processed {
 		if step <= maxSpeed*elapsed.Seconds() {
 			// The point continues the kept track, so any candidate was a glitch.
 			rejected += len(candidate)
-			candidate, candidateMoving = nil, 0
+			candidate, candidateMoving, candidateVotes = nil, 0, 0
+			trackVotes++
 			if step < minStep {
 				continue
 			}
@@ -105,27 +109,28 @@ func process(points []Point) processed {
 		}
 		// A jump: start or extend a candidate track.
 		if len(candidate) == 0 {
-			candidate = append(candidate, i)
+			candidate, candidateVotes = append(candidate, i), 1
 		} else {
 			prev := sorted[candidate[len(candidate)-1]]
 			step, elapsed := distance(prev, p), p.RecordedAt.Sub(prev.RecordedAt)
 			switch {
 			case step > maxSpeed*elapsed.Seconds():
 				rejected += len(candidate)
-				candidate, candidateMoving = []int{i}, 0
+				candidate, candidateMoving, candidateVotes = []int{i}, 0, 1
 			case step < minStep:
-				continue
+				candidateVotes++ // standing still where the candidate is
 			default:
+				candidateVotes++
 				if elapsed <= maxMovingGap {
 					candidateMoving += elapsed
 				}
 				candidate = append(candidate, i)
 			}
 		}
-		if len(candidate) > len(track) {
+		if candidateVotes > trackVotes {
 			rejected += len(track)
-			track, trackMoving = candidate, candidateMoving
-			candidate, candidateMoving = nil, 0
+			track, trackMoving, trackVotes = candidate, candidateMoving, candidateVotes
+			candidate, candidateMoving, candidateVotes = nil, 0, 0
 		}
 	}
 	endSegment(len(sorted))

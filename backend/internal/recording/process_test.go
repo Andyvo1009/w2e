@@ -143,6 +143,58 @@ func TestProcess(t *testing.T) {
 		assert.Equal(t, 2, p.lines)
 	})
 
+	t.Run("a wrong first fix is dropped when the walk starts standing still", func(t *testing.T) {
+		for _, c := range []struct {
+			offset float64 // degrees of longitude
+			still  int     // fixes 3 s apart before walking
+		}{{0.0027, 20}, {0.009, 40}, {0.009, 4}} {
+			points := []Point{{RecordedAt: start, Latitude: 10.7769, Longitude: 106.7009 + c.offset, AccuracyMeters: 40, Segment: 1}}
+			at := start
+			for range c.still {
+				at = at.Add(3 * time.Second)
+				points = append(points, Point{RecordedAt: at, Latitude: 10.7769, Longitude: 106.7009, AccuracyMeters: 8, Segment: 1})
+			}
+			for i := 1; i <= 30; i++ {
+				at = at.Add(3 * time.Second)
+				points = append(points, Point{RecordedAt: at, Latitude: 10.7769 + float64(i)*0.0001, Longitude: 106.7009, AccuracyMeters: 8, Segment: 1})
+			}
+			p := process(points)
+			assert.False(t, p.kept[0], "offset %v, still %d", c.offset, c.still)
+			assert.Equal(t, 31, p.keptCount, "the first still fix and the 30 walking ones")
+			walked := 0.0
+			var last *Point
+			for i := range p.points {
+				if p.kept[i] {
+					if last != nil {
+						walked += distance(*last, p.points[i])
+					}
+					last = &p.points[i]
+				}
+			}
+			assert.InDelta(t, 30*11.06, walked, 2)
+		}
+	})
+
+	t.Run("a glitch while standing still does not replace the track", func(t *testing.T) {
+		points := walk(3)
+		at := points[2].RecordedAt
+		for range 20 {
+			at = at.Add(3 * time.Second)
+			still := points[2]
+			still.RecordedAt = at
+			points = append(points, still)
+		}
+		for i := 0; i < 2; i++ {
+			at = at.Add(3 * time.Second)
+			glitch := points[2]
+			glitch.RecordedAt, glitch.Longitude = at, glitch.Longitude+0.01
+			points = append(points, glitch)
+		}
+		p := process(points)
+		assert.Equal(t, 3, p.keptCount)
+		assert.True(t, p.kept[0])
+	})
+
 	t.Run("a glitch mid-walk does not replace the walk", func(t *testing.T) {
 		points := walk(30)
 		for i := 10; i < 13; i++ {
