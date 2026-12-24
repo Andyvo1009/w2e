@@ -1,0 +1,187 @@
+package recording
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type PostgresRepo struct {
+	db *pgxpool.Pool
+}
+
+func NewPostgresRepo(db *pgxpool.Pool) *PostgresRepo {
+	return &PostgresRepo{db: db}
+}
+
+const summaryColumns = `
+	r.id::text, r.kind, r.started_at, r.ended_at, r.moving_seconds, r.distance_meters, r.quality,
+	r.points_received, r.points_kept, r.route_expires_at, r.route_deleted_at IS NOT NULL
+`
+
+func scanSummary(row pgx.CollectableRow) (Summary, error) {
+	var s Summary
+	err := row.Scan(&s.ID, &s.Kind, &s.StartedAt, &s.EndedAt, &s.MovingSeconds, &s.DistanceMeters, &s.Quality,
+		&s.PointsReceived, &s.PointsKept, &s.RouteExpiresAt, &s.RouteDeleted)
+	return s, err
+}
+
+// save stores the recording, its route from the kept points and every point, in
+// one transaction. If the ID is already stored for the user it changes nothing and
+// returns the stored summary; for another user it returns ErrIDConflict.
+func (r *PostgresRepo) save(ctx context.Context, userID string, upload Upload, p processed, expiresAt time.Time) (Summary, error) {
+	n := len(p.points)
+	times := make([]time.Time, n)
+	lngs, lats, accuracies := make([]float64, n), make([]float64, n), make([]float64, n)
+	altitudes, speeds := make([]*float64, n), make([]*float64, n)
+	var routeLngs, routeLats []float64
+	for i, point := range p.points {
+		times[i], lngs[i], lats[i], accuracies[i] = point.RecordedAt, point.Longitude, point.Latitude, point.AccuracyMeters
+		altitudes[i], speeds[i] = point.AltitudeMeters, point.SpeedMPS
+		if p.kept[i] {
+			routeLngs, routeLats = append(routeLngs, point.Longitude), append(routeLats, point.Latitude)
+		}
+	}
+
+	var summary Summary
+	err := pgx.BeginFunc(ctx, r.db, func(tx pgx.Tx) error {
+		// The distance is measured on the stored line, so the two always agree.
+		rows, err := tx.Query(ctx, `
+			WITH line AS (
+				SELECT CASE WHEN cardinality($9::float8[]) >= 2 THEN ST_SetSRID(ST_MakeLine(ARRAY(
+					SELECT ST_MakePoint(p.lng, p.lat)
+					FROM unnest($9::float8[], $10::float8[]) WITH ORDINALITY AS p(lng, lat, n)
+					ORDER BY p.n
+				)), 4326)::geography END AS route
+			)
+			INSERT INTO recordings AS r (id, user_id, kind, started_at, ended_at, moving_seconds, distance_meters,
+				quality, points_received, points_kept, route, route_expires_at)
+			SELECT $1, $2, $3, $4, $5, $6, COALESCE(ROUND(ST_Length(line.route)), 0)::integer,
+				$7, $8, $11, line.route, $12
+			FROM line
+			ON CONFLICT (id) DO NOTHING
+			RETURNING `+summaryColumns,
+			upload.ID, userID, string(upload.Kind), upload.StartedAt, upload.EndedAt, p.movingSeconds,
+			string(p.quality), n, routeLngs, routeLats, p.keptCount, expiresAt)
+		if err != nil {
+			return err
+		}
+		summary, err = pgx.CollectExactlyOneRow(rows, scanSummary)
+		if errors.Is(err, pgx.ErrNoRows) {
+			// A retry, or an ID another account already used.
+			summary, err = r.summary(ctx, tx, userID, upload.ID)
+			if errors.Is(err, ErrNotFound) {
+				return ErrIDConflict
+			}
+			return err
+		}
+		if err != nil || n == 0 {
+			return err
+		}
+		_, err = tx.Exec(ctx, `
+			INSERT INTO recording_points (recording_id, seq, recorded_at, location, accuracy_meters, altitude_meters, speed_mps, kept)
+			SELECT $1, p.n - 1, p.recorded_at, ST_SetSRID(ST_MakePoint(p.lng, p.lat), 4326)::geography,
+				p.accuracy, p.altitude, p.speed, p.kept
+			FROM unnest($2::timestamptz[], $3::float8[], $4::float8[], $5::float8[], $6::float8[], $7::float8[], $8::boolean[])
+				WITH ORDINALITY AS p(recorded_at, lng, lat, accuracy, altitude, speed, kept, n)
+		`, upload.ID, times, lngs, lats, accuracies, altitudes, speeds, p.kept)
+		return err
+	})
+	return summary, err
+}
+
+type querier interface {
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+}
+
+func (r *PostgresRepo) summary(ctx context.Context, q querier, userID, id string) (Summary, error) {
+	rows, err := q.Query(ctx, "SELECT "+summaryColumns+" FROM recordings r WHERE r.id = $1 AND r.user_id = $2", id, userID)
+	if err != nil {
+		return Summary{}, err
+	}
+	summary, err := pgx.CollectExactlyOneRow(rows, scanSummary)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Summary{}, ErrNotFound
+	}
+	return summary, err
+}
+
+// recording returns the user's recording with its route as GeoJSON.
+func (r *PostgresRepo) recording(ctx context.Context, userID, id string) (Recording, error) {
+	rows, err := r.db.Query(ctx, "SELECT "+summaryColumns+`, ST_AsGeoJSON(r.route, 6)
+		FROM recordings r WHERE r.id = $1 AND r.user_id = $2`, id, userID)
+	if err != nil {
+		return Recording{}, err
+	}
+	recording, err := pgx.CollectExactlyOneRow(rows, func(row pgx.CollectableRow) (Recording, error) {
+		var rec Recording
+		var route *string
+		err := row.Scan(&rec.ID, &rec.Kind, &rec.StartedAt, &rec.EndedAt, &rec.MovingSeconds, &rec.DistanceMeters, &rec.Quality,
+			&rec.PointsReceived, &rec.PointsKept, &rec.RouteExpiresAt, &rec.RouteDeleted, &route)
+		if route != nil {
+			rec.Route = []byte(*route)
+		}
+		return rec, err
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Recording{}, ErrNotFound
+	}
+	return recording, err
+}
+
+func (r *PostgresRepo) summaries(ctx context.Context, userID string, before *Position, limit int) ([]Summary, error) {
+	var startedAt *time.Time
+	var id *string
+	if before != nil {
+		startedAt, id = &before.StartedAt, &before.ID
+	}
+	rows, err := r.db.Query(ctx, "SELECT "+summaryColumns+` FROM recordings r
+		WHERE r.user_id = $1 AND ($2::timestamptz IS NULL OR (r.started_at, r.id) < ($2, $3::uuid))
+		ORDER BY r.started_at DESC, r.id DESC
+		LIMIT $4
+	`, userID, startedAt, id, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, scanSummary)
+}
+
+func (r *PostgresRepo) remove(ctx context.Context, userID, id string) error {
+	tag, err := r.db.Exec(ctx, "DELETE FROM recordings WHERE id = $1 AND user_id = $2", id, userID)
+	if err == nil && tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return err
+}
+
+// purge deletes the route and points of up to limit recordings whose retention
+// ended by now, and returns how many it cleared.
+func (r *PostgresRepo) purge(ctx context.Context, now time.Time, limit int) (int, error) {
+	var cleared int
+	err := pgx.BeginFunc(ctx, r.db, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			SELECT id FROM recordings
+			WHERE route_deleted_at IS NULL AND route_expires_at <= $1
+			ORDER BY route_expires_at
+			LIMIT $2
+			FOR UPDATE SKIP LOCKED
+		`, now, limit)
+		if err != nil {
+			return err
+		}
+		ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil || len(ids) == 0 {
+			return err
+		}
+		if _, err := tx.Exec(ctx, "DELETE FROM recording_points WHERE recording_id = ANY($1::uuid[])", ids); err != nil {
+			return err
+		}
+		tag, err := tx.Exec(ctx, "UPDATE recordings SET route = NULL, route_deleted_at = $2 WHERE id = ANY($1::uuid[])", ids, now)
+		cleared = int(tag.RowsAffected())
+		return err
+	})
+	return cleared, err
+}
