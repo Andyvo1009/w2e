@@ -111,6 +111,8 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	call(http.MethodGet, "/api/v1/vouchers", "", "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/vouchers/00000000-0000-4000-8000-000000000011", "", "", http.StatusUnauthorized)
 	call(http.MethodPost, "/api/v1/redemptions", "{}", "", http.StatusUnauthorized)
+	call(http.MethodGet, "/api/v1/redemptions", "", "", http.StatusUnauthorized)
+	call(http.MethodGet, "/api/v1/redemptions/00000000-0000-4000-8000-000000000011", "", "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/wallet/transactions", "", "", http.StatusUnauthorized)
 
 	walker, other := signIn(), signIn()
@@ -199,6 +201,24 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	spent := transactions(walker, "?limit=1").Transactions[0]
 	assert.Equal(t, "redemption", spent["reason"])
 	assert.EqualValues(t, -50, spent["amount"])
+
+	var mine struct {
+		Redemptions []map[string]any `json:"redemptions"`
+		NextCursor  *string          `json:"next_cursor"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(call(http.MethodGet, "/api/v1/redemptions", "", walker, http.StatusOK)), &mine))
+	require.Len(t, mine.Redemptions, 1, "a retried redemption should be listed once")
+	assert.Nil(t, mine.NextCursor)
+	owned := mine.Redemptions[0]
+	assert.Equal(t, redemption["id"], owned["id"])
+	assert.Equal(t, "ROUTER-1", owned["code"])
+	assert.Equal(t, "active", owned["status"])
+	assert.Equal(t, campaignID, owned["voucher"].(map[string]any)["id"])
+	detail := call(http.MethodGet, "/api/v1/redemptions/"+redemption["id"].(string), "", walker, http.StatusOK)
+	assert.Contains(t, detail, `"code":"ROUTER-1"`)
+	assert.JSONEq(t, `{"redemptions":[],"next_cursor":null}`, call(http.MethodGet, "/api/v1/redemptions", "", other, http.StatusOK))
+	assert.JSONEq(t, `{"code":"redemption_not_found"}`, call(http.MethodGet, "/api/v1/redemptions/"+redemption["id"].(string), "", other, http.StatusNotFound),
+		"users should not see each other's voucher codes")
 }
 
 // createVoucher adds an active campaign with one code. It removes the redemption
