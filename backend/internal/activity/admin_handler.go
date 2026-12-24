@@ -101,6 +101,8 @@ func (h *Handler) review(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, ErrFlagNotFound):
 		httpjson.WriteError(w, http.StatusNotFound, "flag_not_found")
+	case errors.Is(err, ErrInvalidReview):
+		httpjson.WriteError(w, http.StatusBadRequest, "invalid_request")
 	case err != nil:
 		httpjson.WriteError(w, http.StatusInternalServerError, "internal_error")
 	default:

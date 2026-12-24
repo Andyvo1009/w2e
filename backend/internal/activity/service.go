@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 	_ "time/tzdata" // minimal server images may lack time zone data
+	"unicode/utf8"
 
 	"github.com/Andyvo1009/w2e/backend/internal/earning"
 )
@@ -99,7 +100,22 @@ func (s *Service) Flags(ctx context.Context, reviewed bool, before int64, limit 
 
 // ReviewFlag records an operator's decision. It does not change steps or points.
 func (s *Service) ReviewFlag(ctx context.Context, flagID int64, review Review) (Review, error) {
-	return s.repo.SaveReview(ctx, flagID, review)
+	return s.ReviewUserFlag(ctx, "", flagID, review)
+}
+
+// ReviewUserFlag is ReviewFlag for a flag that must belong to userID; any other
+// flag returns ErrFlagNotFound. An empty userID accepts any flag.
+func (s *Service) ReviewUserFlag(ctx context.Context, userID string, flagID int64, review Review) (Review, error) {
+	if (review.Decision != DecisionCleared && review.Decision != DecisionConfirmed) ||
+		utf8.RuneCountInString(review.Note) > maxNoteLength {
+		return Review{}, ErrInvalidReview
+	}
+	return s.repo.SaveReview(ctx, flagID, userID, review)
+}
+
+// UserFlags returns up to limit of the user's flags, newest day first.
+func (s *Service) UserFlags(ctx context.Context, userID string, limit int) ([]Flag, error) {
+	return s.repo.UserFlags(ctx, userID, limit)
 }
 
 // Today returns the current earning day and its summary, or nil before the day's first sync.

@@ -1,0 +1,142 @@
+{{define "content"}}
+{{$d := .Data}}{{$a := $d.Account}}
+<p><a href="/admin/users">← Người dùng</a></p>
+<div class="heading">
+  <h1>{{or $a.Email "Không có email"}}</h1>
+  {{if $d.Earning.Suspended}}<span class="status warning">Đang tạm dừng tích điểm</span>{{else}}<span class="status live">Đang tích điểm</span>{{end}}
+</div>
+<dl class="stock">
+  <div><dt>Tên</dt><dd>{{or $a.FullName "—"}}</dd></div>
+  <div><dt>Số dư</dt><dd>{{points $d.Balance}} điểm</dd></div>
+  <div><dt>Điểm đang giữ</dt><dd>{{held $d.Earning.Held}} điểm</dd></div>
+  <div><dt>Cờ chưa xem xét</dt><dd>{{count $d.Open}}</dd></div>
+  <div><dt>Ngày tham gia</dt><dd>{{time $a.CreatedAt}}</dd></div>
+</dl>
+<p class="muted">Mã người dùng: {{$a.ID}}{{if eq $a.Role "operator"}} · Vận hành{{end}}</p>
+
+<section>
+  <h2>{{if $d.Earning.Suspended}}Khôi phục tích điểm{{else}}Tạm dừng tích điểm{{end}}</h2>
+  <form method="post" action="/admin/users/{{$a.ID}}/earning">
+    {{if $d.Earning.Suspended}}
+    <p>{{held $d.Earning.Held}} điểm sẽ được cộng vào ví ngay, và người dùng tích điểm lại như bình thường.</p>
+    {{else}}
+    <p>Bước chân vẫn được đồng bộ, nhưng điểm sẽ được giữ lại và không vào ví cho đến khi khôi phục. Người dùng vẫn dùng được điểm hiện có.</p>
+    {{end}}
+    <label for="note">Lý do (bắt buộc, lưu vào nhật ký)</label>
+    <textarea id="note" name="note" rows="3" required maxlength="500"{{with $d.NoteError}} aria-invalid="true" aria-describedby="note-error"{{end}}>{{$d.Note}}</textarea>
+    {{with $d.NoteError}}<p class="error" id="note-error" role="alert">{{.}}</p>{{end}}
+    {{if $d.Earning.Suspended}}
+    <button name="suspended" value="false">Khôi phục tích điểm</button>
+    {{else}}
+    <button class="danger" name="suspended" value="true">Tạm dừng tích điểm</button>
+    {{end}}
+  </form>
+  {{if $d.Earning.Changes}}
+  <h3>Nhật ký</h3>
+  <div class="table">
+  <table>
+    <thead><tr><th>Thời gian</th><th>Thao tác</th><th>Lý do</th><th>Người thực hiện</th></tr></thead>
+    <tbody>
+      {{range $d.Earning.Changes}}
+      <tr>
+        <td>{{time .CreatedAt}}</td>
+        <td>{{if .Suspended}}Tạm dừng{{else}}Khôi phục{{end}}</td>
+        <td>{{.Note}}</td>
+        <td class="muted">{{.OperatorID}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  </div>
+  {{end}}
+</section>
+
+<section id="flags">
+  <h2>Bước chân đáng ngờ</h2>
+  {{if $d.Flags}}
+  <div class="table">
+  <table>
+    <thead><tr><th>Ngày</th><th>Quy tắc</th><th class="number">Số bước</th><th>Kết luận</th></tr></thead>
+    <tbody>
+      {{range $d.Flags}}
+      <tr>
+        <td>{{day .Day}}</td>
+        <td>{{or .RuleLabel .Rule}}</td>
+        <td class="number">{{points .Steps}}</td>
+        <td>
+          {{with .Review}}
+          <p>{{if eq .Decision "cleared"}}Hợp lệ{{else}}Gian lận{{end}} · {{time .CreatedAt}}{{with .Note}}<br><span class="muted">{{.}}</span>{{end}}</p>
+          {{end}}
+          <form class="inline" method="post" action="/admin/users/{{$a.ID}}/flags/{{.ID}}">
+            <select name="decision" aria-label="Kết luận cho ngày {{day .Day}}" required>
+              <option value="">Chọn kết luận</option>
+              <option value="cleared">Hợp lệ</option>
+              <option value="confirmed">Gian lận</option>
+            </select>
+            <input name="note" aria-label="Ghi chú cho ngày {{day .Day}}" maxlength="500" placeholder="Ghi chú">
+            <button class="secondary">{{if .Review}}Đổi kết luận{{else}}Lưu{{end}}</button>
+            {{if and $d.ReviewError (eq $d.ReviewFlag .ID)}}<p class="error" role="alert">{{$d.ReviewError}}</p>{{end}}
+          </form>
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted">Kết luận chỉ để ghi nhận, không tự thay đổi điểm. Hãy tạm dừng tích điểm nếu cần.</p>
+  {{else}}
+  <p>Không có cờ nào.</p>
+  {{end}}
+</section>
+
+<section>
+  <h2>Lịch sử điểm</h2>
+  {{if $d.Transactions}}
+  <div class="table">
+  <table>
+    <thead><tr><th>Thời gian</th><th>Loại</th><th>Tham chiếu</th><th class="number">Điểm</th><th class="number">Số dư sau</th></tr></thead>
+    <tbody>
+      {{range $d.Transactions}}
+      <tr>
+        <td>{{time .CreatedAt}}</td>
+        <td>{{or .ReasonLabel .Reason}}</td>
+        <td class="muted">{{.Reference}}</td>
+        <td class="number">{{signed .Amount}}</td>
+        <td class="number">{{points .BalanceAfter}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  </div>
+  {{if $d.MoreHistory}}<p class="muted">Đang hiển thị các giao dịch mới nhất.</p>{{end}}
+  {{else}}
+  <p>Chưa có giao dịch nào.</p>
+  {{end}}
+</section>
+
+<section>
+  <h2>Ưu đãi đã đổi</h2>
+  {{if $d.Redemptions}}
+  <div class="table">
+  <table>
+    <thead><tr><th>Ưu đãi</th><th>Đối tác</th><th>Mã</th><th>Ngày đổi</th><th>Hạn dùng</th><th class="number">Điểm</th></tr></thead>
+    <tbody>
+      {{range $d.Redemptions}}
+      <tr>
+        <td><a href="/admin/campaigns/{{.VoucherID}}">{{.Title}}</a></td>
+        <td>{{.Partner}}</td>
+        <td><code>{{.Code}}</code></td>
+        <td>{{time .RedeemedAt}}</td>
+        <td>{{time .ExpiresAt}}{{if .Expired}} <span class="status off">Hết hạn</span>{{end}}</td>
+        <td class="number">{{points .PointsPrice}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  </div>
+  {{if $d.MoreVouchers}}<p class="muted">Đang hiển thị các ưu đãi mới nhất.</p>{{end}}
+  {{else}}
+  <p>Chưa đổi ưu đãi nào.</p>
+  {{end}}
+</section>
+{{end}}

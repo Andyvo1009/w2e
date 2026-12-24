@@ -14,9 +14,12 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Andyvo1009/w2e/backend/internal/activity"
 	"github.com/Andyvo1009/w2e/backend/internal/auth/repository"
 	"github.com/Andyvo1009/w2e/backend/internal/auth/service"
+	"github.com/Andyvo1009/w2e/backend/internal/earning"
 	"github.com/Andyvo1009/w2e/backend/internal/voucher"
+	"github.com/Andyvo1009/w2e/backend/internal/wallet"
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
@@ -50,7 +53,13 @@ func newSite(t *testing.T) *site {
 		return service.GoogleIdentity{Subject: s.subject, Email: "operator@example.com"}, nil
 	}
 	auth := service.New(repository.New(pool), strings.Repeat("t", 32), verify)
-	handler, err := NewHandler(auth, s.vouchers, "client-id")
+	walletService := wallet.NewService(wallet.NewPostgresRepo(pool))
+	earningService := earning.NewService(earning.NewPostgresRepo(pool), walletService)
+	activityService, err := activity.NewService(activity.NewPostgresRepo(pool), auth, earningService)
+	require.NoError(t, err)
+	handler, err := NewHandler(Services{
+		Auth: auth, Vouchers: s.vouchers, Activity: activityService, Wallet: walletService, Earning: earningService,
+	}, "client-id")
 	require.NoError(t, err)
 	router := chi.NewRouter()
 	handler.Register(router)

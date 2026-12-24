@@ -26,4 +26,7 @@ type Store interface {
 	HealthConsent(ctx context.Context, userID string) (HealthConsent, error)
 	UpdateHealthConsent(ctx context.Context, userID string, granted bool, version int) (HealthConsent, error)
 	DeleteAccount(ctx context.Context, userID, sessionID string) error
+
+	FindAccounts(ctx context.Context, pattern string, id *string, limit int) ([]Account, error)
+	Account(ctx context.Context, userID string) (Account, error)
 }

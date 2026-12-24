@@ -196,6 +196,14 @@ in the Google Cloud console, for each address the pages run on:
   10,000 at a time. One bad line rejects the whole import. Codes the partner already
   has, in this or another campaign, are skipped, so an import can be repeated.
 - **Stock:** pages show how many codes are left and redeemed, never the saved codes.
+- **Users:** search by email, name or user ID. A user's page shows their balance,
+  points history, redeemed vouchers with codes, and step flags. Operators can review
+  each flag there, as with the flag endpoints below.
+- **Suspending earning:** needs a note, which the page lists with the operator and
+  time in an append-only trail. While earning is suspended, steps still sync and
+  each day's award is recorded, but no points reach the wallet; the page shows them
+  as held. Restoring earning credits the held points at once. Suspension does not
+  stop redemptions with points the user already has, and the app is not told.
 
 Dates are in Vietnam time. Outside `localhost` and `127.0.0.1` the pages need HTTPS.
 

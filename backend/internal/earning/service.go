@@ -15,6 +15,7 @@ var ErrNoPolicy = errors.New("no earning policy for the day")
 // Ledger credits award points inside the transaction that saves the award.
 type Ledger interface {
 	CreditUpToTx(ctx context.Context, tx pgx.Tx, userID string, reason wallet.Reason, reference string, total int32) (wallet.Posted, bool, error)
+	Credited(ctx context.Context, userID string, reason wallet.Reason) (int64, error)
 }
 
 type Service struct {
@@ -27,7 +28,8 @@ func NewService(repo *PostgresRepo, ledger Ledger) *Service {
 }
 
 // AwardDays applies each day's earning policy to its eligible steps, credits any
-// increase to the wallet and returns the stored awards by day. Calling it again
+// increase to the wallet unless earning is suspended, and returns the stored awards
+// by day. Calling it again
 // with the same or lower totals returns the existing awards and credits nothing.
 func (s *Service) AwardDays(ctx context.Context, userID string, totals []DayTotal) ([]Award, error) {
 	if len(totals) == 0 {
@@ -51,16 +53,12 @@ func (s *Service) AwardDays(ctx context.Context, userID string, totals []DayTota
 		}
 	}
 	return s.repo.SaveAwards(ctx, userID, awards, func(ctx context.Context, tx pgx.Tx, saved []Award) error {
-		for _, award := range saved {
-			if award.Points == 0 {
-				continue
-			}
-			day := award.Day.Format(time.DateOnly)
-			if _, _, err := s.ledger.CreditUpToTx(ctx, tx, userID, wallet.ReasonDailyAward, day, award.Points); err != nil {
-				return fmt.Errorf("credit points for %s: %w", day, err)
-			}
+		// A suspended account's awards are held until an operator restores earning.
+		suspended, err := s.repo.suspendedTx(ctx, tx, userID)
+		if err != nil || suspended {
+			return err
 		}
-		return nil
+		return s.credit(ctx, tx, userID, saved)
 	})
 }
 
