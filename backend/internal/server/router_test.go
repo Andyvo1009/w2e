@@ -56,10 +56,13 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 
 	authService := authservice.New(authrepo.New(pool), secret, nil)
 	walletService := wallet.NewService(wallet.NewPostgresRepo(pool))
-	activityService, err := activity.NewService(activity.NewPostgresRepo(pool), authService, earning.NewService(earning.NewPostgresRepo(pool), walletService))
+	earningService := earning.NewService(earning.NewPostgresRepo(pool), walletService)
+	activityService, err := activity.NewService(activity.NewPostgresRepo(pool), authService, earningService)
 	require.NoError(t, err)
 	voucherService := voucher.NewService(voucher.NewPostgresRepo(pool), walletService)
-	adminHandler, err := admin.NewHandler(authService, voucherService, "")
+	adminHandler, err := admin.NewHandler(admin.Services{
+		Auth: authService, Vouchers: voucherService, Activity: activityService, Wallet: walletService, Earning: earningService,
+	}, "")
 	require.NoError(t, err)
 	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService), voucher.NewHandler(voucherService), adminHandler)
 	call := func(method, path, body, token string, status int) string {
@@ -264,10 +267,13 @@ func TestAdminRoutesRequireOperator(t *testing.T) {
 	tokens := authservice.NewTokenManager(secret, time.Minute)
 	authService := authservice.New(authrepo.New(pool), secret, nil)
 	walletService := wallet.NewService(wallet.NewPostgresRepo(pool))
-	activityService, err := activity.NewService(activity.NewPostgresRepo(pool), authService, earning.NewService(earning.NewPostgresRepo(pool), walletService))
+	earningService := earning.NewService(earning.NewPostgresRepo(pool), walletService)
+	activityService, err := activity.NewService(activity.NewPostgresRepo(pool), authService, earningService)
 	require.NoError(t, err)
 	voucherService := voucher.NewService(voucher.NewPostgresRepo(pool), walletService)
-	adminHandler, err := admin.NewHandler(authService, voucherService, "")
+	adminHandler, err := admin.NewHandler(admin.Services{
+		Auth: authService, Vouchers: voucherService, Activity: activityService, Wallet: walletService, Earning: earningService,
+	}, "")
 	require.NoError(t, err)
 	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService), voucher.NewHandler(voucherService), adminHandler)
 

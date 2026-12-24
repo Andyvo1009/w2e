@@ -77,7 +77,9 @@ func run(ctx context.Context) error {
 		walletHandler = wallet.NewHandler(walletService)
 		voucherService := voucher.NewService(voucher.NewPostgresRepo(db), walletService)
 		voucherHandler = voucher.NewHandler(voucherService)
-		adminHandler, err = admin.NewHandler(auth, voucherService, authConfig.GoogleClientID)
+		adminHandler, err = admin.NewHandler(admin.Services{
+			Auth: auth, Vouchers: voucherService, Activity: activityService, Wallet: walletService, Earning: earningService,
+		}, authConfig.GoogleClientID)
 		if err != nil {
 			return fmt.Errorf("set up admin pages: %w", err)
 		}

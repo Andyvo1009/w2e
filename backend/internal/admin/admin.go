@@ -16,8 +16,11 @@ import (
 	"time"
 	_ "time/tzdata" // minimal server images may lack time zone data
 
+	"github.com/Andyvo1009/w2e/backend/internal/activity"
 	"github.com/Andyvo1009/w2e/backend/internal/auth/service"
+	"github.com/Andyvo1009/w2e/backend/internal/earning"
 	"github.com/Andyvo1009/w2e/backend/internal/voucher"
+	"github.com/Andyvo1009/w2e/backend/internal/wallet"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -32,25 +35,46 @@ var templateFiles embed.FS
 //go:embed assets/admin.css
 var stylesheet []byte
 
+// Services are the features whose data the operator pages show and change.
+type Services struct {
+	Auth     *service.Service
+	Vouchers *voucher.Service
+	Activity *activity.Service
+	Wallet   *wallet.Service
+	Earning  *earning.Service
+}
+
 type Handler struct {
 	auth           *service.Service
 	vouchers       *voucher.Service
+	activity       *activity.Service
+	wallet         *wallet.Service
+	earning        *earning.Service
 	googleClientID string
 	location       *time.Location
 	pages          map[string]*template.Template
 }
 
 // NewHandler offers Google sign-in only when googleClientID is set.
-func NewHandler(auth *service.Service, vouchers *voucher.Service, googleClientID string) (*Handler, error) {
+func NewHandler(services Services, googleClientID string) (*Handler, error) {
 	location, err := time.LoadLocation("Asia/Ho_Chi_Minh")
 	if err != nil {
 		return nil, fmt.Errorf("load pilot time zone: %w", err)
 	}
-	h := &Handler{auth: auth, vouchers: vouchers, googleClientID: googleClientID, location: location, pages: map[string]*template.Template{}}
-	for _, name := range []string{"login", "campaigns", "campaign", "partners", "error"} {
+	h := &Handler{
+		auth: services.Auth, vouchers: services.Vouchers, activity: services.Activity,
+		wallet: services.Wallet, earning: services.Earning,
+		googleClientID: googleClientID, location: location, pages: map[string]*template.Template{},
+	}
+	for _, name := range []string{"login", "campaigns", "campaign", "partners", "users", "user", "error"} {
 		page, err := template.New("layout.html").Funcs(template.FuncMap{
 			"count":  formatCount,
 			"points": func(value int32) string { return formatCount(int(value)) },
+			"signed": formatSigned,
+			"held":   func(value int64) string { return formatCount(int(value)) },
+			// Times show in the pilot's zone. Earning days are dates already.
+			"time": func(value time.Time) string { return value.In(location).Format("02/01/2006 15:04") },
+			"day":  func(value time.Time) string { return value.Format("02/01/2006") },
 		}).ParseFS(templateFiles, "templates/layout.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, fmt.Errorf("parse admin page %s: %w", name, err)
@@ -94,6 +118,10 @@ func (h *Handler) Register(r chi.Router) {
 			r.Get("/partners", h.partnerList)
 			r.Post("/partners", h.createPartner)
 			r.Post("/partners/{id}", h.renamePartner)
+			r.Get("/users", h.userList)
+			r.Get("/users/{id}", h.userPage)
+			r.Post("/users/{id}/earning", h.setEarning)
+			r.Post("/users/{id}/flags/{flag}", h.reviewFlag)
 		})
 	})
 }
@@ -311,12 +339,15 @@ const noAccess = "Tài khoản này không có quyền vận hành."
 
 // notices are the messages a redirect can show, so a link cannot inject its own text.
 var notices = map[string]string{
-	"expired":         "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.",
-	"forbidden":       noAccess,
-	"created":         "Đã tạo chiến dịch. Hãy nhập mã rồi bật chiến dịch.",
-	"saved":           "Đã lưu thay đổi.",
-	"activated":       "Đã bật chiến dịch.",
-	"deactivated":     "Đã tắt chiến dịch. Người dùng không còn thấy và không đổi được ưu đãi này.",
-	"partner-created": "Đã thêm đối tác.",
-	"partner-saved":   "Đã đổi tên đối tác.",
+	"expired":           "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.",
+	"forbidden":         noAccess,
+	"created":           "Đã tạo chiến dịch. Hãy nhập mã rồi bật chiến dịch.",
+	"saved":             "Đã lưu thay đổi.",
+	"activated":         "Đã bật chiến dịch.",
+	"deactivated":       "Đã tắt chiến dịch. Người dùng không còn thấy và không đổi được ưu đãi này.",
+	"partner-created":   "Đã thêm đối tác.",
+	"partner-saved":     "Đã đổi tên đối tác.",
+	"earning-suspended": "Đã tạm dừng tích điểm. Điểm từ bước chân sẽ được giữ lại cho đến khi khôi phục.",
+	"earning-restored":  "Đã khôi phục tích điểm. Điểm đang giữ đã được cộng vào ví.",
+	"flag-reviewed":     "Đã lưu kết luận.",
 }
