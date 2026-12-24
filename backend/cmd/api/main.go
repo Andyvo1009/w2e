@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/Andyvo1009/w2e/backend/internal/config"
 	"github.com/Andyvo1009/w2e/backend/internal/database"
 	"github.com/Andyvo1009/w2e/backend/internal/earning"
+	"github.com/Andyvo1009/w2e/backend/internal/recording"
 	"github.com/Andyvo1009/w2e/backend/internal/server"
 	"github.com/Andyvo1009/w2e/backend/internal/voucher"
 	"github.com/Andyvo1009/w2e/backend/internal/wallet"
@@ -56,6 +58,8 @@ func run(ctx context.Context) error {
 	var voucherHandler *voucher.Handler
 	var adminHandler *admin.Handler
 	var analyticsService *analytics.Service
+	var recordingService *recording.Service
+	var recordingHandler *recording.Handler
 	if authConfig.JWTSecret != "" {
 		verifier := authservice.NewGoogleVerifier(authConfig.GoogleClientID)
 		auth := authservice.New(authrepo.New(db), authConfig.JWTSecret, verifier)
@@ -79,6 +83,8 @@ func run(ctx context.Context) error {
 		walletHandler = wallet.NewHandler(walletService)
 		voucherService := voucher.NewService(voucher.NewPostgresRepo(db), walletService)
 		voucherHandler = voucher.NewHandler(voucherService)
+		recordingService = recording.NewService(recording.NewPostgresRepo(db))
+		recordingHandler = recording.NewHandler(recordingService)
 		analyticsService, err = analytics.NewService(analytics.NewPostgresRepo(db))
 		if err != nil {
 			return fmt.Errorf("set up analytics: %w", err)
@@ -94,11 +100,21 @@ func run(ctx context.Context) error {
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           server.NewRouter(authHandler, activityHandler, walletHandler, voucherHandler, adminHandler, analyticsService),
+		Handler:           server.NewRouter(authHandler, activityHandler, walletHandler, voucherHandler, adminHandler, analyticsService, recordingHandler),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       60 * time.Second,
+	}
+
+	// Delete routes past their retention every hour until run returns. The cancel
+	// runs before the wait, however run ends.
+	var background sync.WaitGroup
+	defer background.Wait()
+	backgroundCtx, stopBackground := context.WithCancel(ctx)
+	defer stopBackground()
+	if recordingService != nil {
+		background.Go(func() { recordingService.PurgeEvery(backgroundCtx, time.Hour) })
 	}
 
 	serverErrors := make(chan error, 1)

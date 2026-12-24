@@ -18,6 +18,7 @@ import (
 	authrepo "github.com/Andyvo1009/w2e/backend/internal/auth/repository"
 	authservice "github.com/Andyvo1009/w2e/backend/internal/auth/service"
 	"github.com/Andyvo1009/w2e/backend/internal/earning"
+	"github.com/Andyvo1009/w2e/backend/internal/recording"
 	"github.com/Andyvo1009/w2e/backend/internal/voucher"
 	"github.com/Andyvo1009/w2e/backend/internal/wallet"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -68,7 +69,7 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 		Analytics: analyticsService,
 	}, "")
 	require.NoError(t, err)
-	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService), voucher.NewHandler(voucherService), adminHandler, analyticsService)
+	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService), voucher.NewHandler(voucherService), adminHandler, analyticsService, recording.NewHandler(recording.NewService(recording.NewPostgresRepo(pool))))
 	call := func(method, path, body, token string, status int) string {
 		t.Helper()
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -122,12 +123,17 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	call(http.MethodGet, "/api/v1/vouchers", "", "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/vouchers/00000000-0000-4000-8000-000000000011", "", "", http.StatusUnauthorized)
 	call(http.MethodPost, "/api/v1/redemptions", "{}", "", http.StatusUnauthorized)
+	call(http.MethodPost, "/api/v1/recordings", "{}", "", http.StatusUnauthorized)
+	call(http.MethodGet, "/api/v1/recordings", "", "", http.StatusUnauthorized)
+	call(http.MethodGet, "/api/v1/recordings/00000000-0000-4000-8000-000000000011", "", "", http.StatusUnauthorized)
+	call(http.MethodDelete, "/api/v1/recordings/00000000-0000-4000-8000-000000000011", "", "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/redemptions", "", "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/redemptions/00000000-0000-4000-8000-000000000011", "", "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/wallet/transactions", "", "", http.StatusUnauthorized)
 
 	walker, other := signIn(), signIn()
 	call(http.MethodGet, "/api/v1/vouchers", "", walker, http.StatusOK)
+	assert.JSONEq(t, `{"recordings":[],"next_cursor":null}`, call(http.MethodGet, "/api/v1/recordings", "", walker, http.StatusOK))
 	var activeToday bool
 	require.NoError(t, pool.QueryRow(t.Context(), `
 		SELECT EXISTS (SELECT 1 FROM user_active_days WHERE user_id = $1 AND day = (NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date)
@@ -287,7 +293,7 @@ func TestAdminRoutesRequireOperator(t *testing.T) {
 		Analytics: analyticsService,
 	}, "")
 	require.NoError(t, err)
-	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService), voucher.NewHandler(voucherService), adminHandler, analyticsService)
+	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService), voucher.NewHandler(voucherService), adminHandler, analyticsService, recording.NewHandler(recording.NewService(recording.NewPostgresRepo(pool))))
 
 	var userID, sessionID string
 	require.NoError(t, pool.QueryRow(t.Context(),

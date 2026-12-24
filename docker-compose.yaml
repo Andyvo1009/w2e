@@ -1,6 +1,8 @@
 services:
   postgres:
-    image: postgres:17-alpine
+    # PostGIS on the same PostgreSQL 17 Alpine base, so existing local data still opens.
+    # It is published for amd64 only; Apple silicon runs it through emulation.
+    image: postgis/postgis:17-3.5-alpine
     environment:
       POSTGRES_DB: "${POSTGRES_DB:-walkearn}"
       POSTGRES_USER: "${POSTGRES_USER:-postgres}"
