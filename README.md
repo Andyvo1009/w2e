@@ -196,6 +196,8 @@ in the Google Cloud console, for each address the pages run on:
   10,000 at a time. One bad line rejects the whole import. Codes the partner already
   has, in this or another campaign, are skipped, so an import can be repeated.
 - **Stock:** pages show how many codes are left and redeemed, never the saved codes.
+- **Cost per code:** optional, in whole VND, what the pilot pays the partner for each
+  redeemed code. The report uses it for reward cost.
 - **Users:** search by email, name or user ID. A user's page shows their balance,
   points history, redeemed vouchers with codes, and step flags. Operators can review
   each flag there, as with the flag endpoints below.
@@ -205,7 +207,18 @@ in the Google Cloud console, for each address the pages run on:
   as held. Restoring earning credits the held points at once. Suspension does not
   stop redemptions with points the user already has, and the app is not told.
 
+- **Report:** `/admin/analytics` shows, for customers who signed up between two optional
+  dates: sign-ups; how many granted health sharing, synced steps, earned points and
+  redeemed vouchers; D1 and D7 retention; average accepted steps per earning day;
+  points awarded and spent; and reward cost in total, per sign-up and per redeeming
+  user. Operator accounts are left out. Redemptions from campaigns without a cost are
+  counted separately, not as zero.
+
 Dates are in Vietnam time. Outside `localhost` and `127.0.0.1` the pages need HTTPS.
+
+Retention counts a customer as back on day 1 or day 7 after sign-up if the app made
+any signed-in request that day. Only the date is stored, in `user_active_days`; the
+report holds no health or location data.
 
 ### Abuse limits and step review
 
