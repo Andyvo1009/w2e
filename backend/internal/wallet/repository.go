@@ -31,6 +31,15 @@ func (r *PostgresRepo) Balance(ctx context.Context, userID string) (int32, error
 	return balance, err
 }
 
+// Credited returns the user's total ledger amount for reason.
+func (r *PostgresRepo) Credited(ctx context.Context, userID string, reason Reason) (int64, error) {
+	var total int64
+	err := r.db.QueryRow(ctx, `
+		SELECT COALESCE(SUM(amount), 0) FROM points_ledger_entries WHERE user_id = $1 AND reason = $2
+	`, userID, reason).Scan(&total)
+	return total, err
+}
+
 // Transactions returns up to limit of the user's entries older than the entry
 // with ID before, newest first. Posts for one user run one at a time, so a newer
 // entry always has a higher ID.
