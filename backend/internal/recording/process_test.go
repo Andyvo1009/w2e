@@ -2,6 +2,7 @@ package recording
 
 import (
 	"math"
+	"slices"
 	"testing"
 	"time"
 
@@ -20,7 +21,7 @@ func walk(n int) []Point {
 			RecordedAt:     start.Add(time.Duration(i) * 5 * time.Second),
 			Latitude:       10.7769 + float64(i)*0.0001,
 			Longitude:      106.7009,
-			AccuracyMeters: 8,
+			AccuracyMeters: 5,
 			Segment:        1,
 		}
 	}
@@ -152,11 +153,11 @@ func TestProcess(t *testing.T) {
 			at := start
 			for range c.still {
 				at = at.Add(3 * time.Second)
-				points = append(points, Point{RecordedAt: at, Latitude: 10.7769, Longitude: 106.7009, AccuracyMeters: 8, Segment: 1})
+				points = append(points, Point{RecordedAt: at, Latitude: 10.7769, Longitude: 106.7009, AccuracyMeters: 5, Segment: 1})
 			}
 			for i := 1; i <= 30; i++ {
 				at = at.Add(3 * time.Second)
-				points = append(points, Point{RecordedAt: at, Latitude: 10.7769 + float64(i)*0.0001, Longitude: 106.7009, AccuracyMeters: 8, Segment: 1})
+				points = append(points, Point{RecordedAt: at, Latitude: 10.7769 + float64(i)*0.0001, Longitude: 106.7009, AccuracyMeters: 5, Segment: 1})
 			}
 			p := process(points)
 			assert.False(t, p.kept[0], "offset %v, still %d", c.offset, c.still)
@@ -223,6 +224,112 @@ func TestProcess(t *testing.T) {
 			poor[i].AccuracyMeters = 80
 		}
 		assert.Equal(t, QualityPoor, process(poor).quality, "half the fixes dropped is poor")
+	})
+}
+
+// fixes returns a fix every 3 seconds from the given second, at each distance north
+// of the start in meters.
+func fixes(second int, accuracy float64, meters ...float64) []Point {
+	points := make([]Point, len(meters))
+	for i, m := range meters {
+		points[i] = Point{
+			RecordedAt:     start.Add(time.Duration(second+3*i) * time.Second),
+			Latitude:       10.7769 + m/111_195,
+			Longitude:      106.7009,
+			AccuracyMeters: accuracy,
+			Segment:        1,
+		}
+	}
+	return points
+}
+
+// steps returns n distances from the first, each by meters further than the last.
+func steps(n int, first, by float64) []float64 {
+	meters := make([]float64, n)
+	for i := range meters {
+		meters[i] = first + by*float64(i)
+	}
+	return meters
+}
+
+// drift returns n distances that move back and forth between first and first+by.
+func drift(n int, first, by float64) []float64 {
+	meters := make([]float64, n)
+	for i := range meters {
+		meters[i] = first + by*float64(i%2)
+	}
+	return meters
+}
+
+func length(p processed) float64 {
+	total, last := 0.0, -1
+	for i, kept := range p.kept {
+		if !kept {
+			continue
+		}
+		if last >= 0 && p.points[last].Segment == p.points[i].Segment {
+			total += distance(p.points[last], p.points[i])
+		}
+		last = i
+	}
+	return total
+}
+
+func TestProcessDistance(t *testing.T) {
+	join := func(parts ...[]float64) []float64 { return slices.Concat(parts...) }
+	for name, c := range map[string]struct {
+		accuracy float64
+		meters   []float64
+		want     float64
+		moving   int // seconds
+		slack    int // seconds allowed either way: a stretch that starts in a stop counts as stopped
+	}{
+		"walk":                     {8, steps(101, 0, 4.2), 420, 300, 10},
+		"slow walk":                {8, steps(201, 0, 1.8), 360, 600, 20},
+		"run":                      {8, steps(101, 0, 10.5), 1050, 300, 10},
+		"walk with weak GPS":       {45, steps(201, 0, 4.2), 840, 600, 40},
+		"standing with 2 m drift":  {8, drift(200, 0, 2), 0, 0, 0},
+		"standing with 3 m drift":  {8, drift(200, 0, 3), 0, 0, 0},
+		"standing with 7 m drift":  {8, drift(200, 0, 7), 0, 0, 0},
+		"weak GPS with 30 m drift": {40, drift(200, 0, 30), 0, 0, 0},
+		"a stop mid-walk":          {8, join(steps(51, 0, 4.2), drift(100, 210, 3), steps(51, 210, 4.2)), 420, 300, 20},
+		"a wrong fix after standing still": {
+			8, join(drift(20, 0, 2), []float64{300}, drift(20, 0, 2), steps(101, 0, 4.2)), 420, 300, 15,
+		},
+		"three wrong fixes after a stop mid-walk": {
+			8, join(steps(51, 0, 4.2), drift(40, 210, 2), steps(3, 1210, 12), drift(20, 210, 2), steps(51, 210, 4.2)), 420, 300, 20,
+		},
+		"wrong fixes while standing until the end": {
+			8, join(drift(20, 0, 2), steps(3, 1000, 12), drift(100, 0, 2)), 0, 0, 0,
+		},
+		"a wrong first fix, then standing with drift": {
+			8, join([]float64{-300}, drift(20, 0, 3), steps(101, 0, 4.2)), 420, 300, 15,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := process(fixes(0, c.accuracy, c.meters...))
+			// The last stretch counts only once it is longer than the errors of two fixes.
+			assert.InDelta(t, c.want, length(p), 2*c.accuracy+5)
+			assert.InDelta(t, c.moving, p.movingSeconds, float64(c.slack))
+		})
+	}
+
+	t.Run("standing with drift in every direction", func(t *testing.T) {
+		points := fixes(0, 8, make([]float64, 200)...)
+		for i := range points {
+			points[i].Latitude += float64(i%2*8-4) / 111_195
+			points[i].Longitude += float64(i/2%2*8-4) / 109_230
+		}
+		p := process(points)
+		assert.Zero(t, length(p))
+		assert.Zero(t, p.movingSeconds)
+		assert.Equal(t, QualityNone, p.quality, "no move means no route")
+	})
+
+	t.Run("two agreeing wrong first fixes, then standing", func(t *testing.T) {
+		p := process(fixes(0, 8, join([]float64{-300, -300}, drift(20, 0, 2), steps(101, 0, 4.2))...))
+		assert.False(t, p.kept[0])
+		assert.InDelta(t, 420, length(p), 21)
 	})
 }
 
