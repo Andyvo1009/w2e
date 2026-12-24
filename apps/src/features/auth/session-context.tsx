@@ -1,6 +1,8 @@
 import { createContext, type PropsWithChildren, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
+import { deleteUserRecordings, finishRecording } from '@/features/recording/recorder';
+
 import { AuthAPIError, type AuthUser, deleteCurrentAccount, exchangeEmailPassword, exchangeGoogleToken, type ProfileUpdate, refreshSession, revokeSession, saveProfile, type Session } from './api';
 import { clearGoogleSignIn, getGoogleIDToken } from './google';
 import { deleteRefreshToken, readRefreshToken, writeRefreshToken } from './session-storage';
@@ -59,6 +61,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         } catch (error) {
           if (error instanceof AuthAPIError && error.status === 401) {
             await deleteRefreshToken().catch(() => undefined);
+            await finishRecording().catch(() => undefined); // location stops when the account signs out
             sessionRef.current = null;
             setSession(null);
             setRecoveryMessage('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
@@ -151,6 +154,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       const token = await readRefreshToken();
       if (token) await revokeSession(token);
       await deleteRefreshToken();
+      await finishRecording().catch(() => undefined); // location stops when the account signs out
       sessionRef.current = null;
       setSession(null);
       setRecoveryMessage(null);
@@ -169,6 +173,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       await refreshing.current;
       await deleteCurrentAccount(session.accessToken);
       await deleteRefreshToken().catch(() => undefined);
+      await deleteUserRecordings(session.user.id).catch(() => undefined);
       setRecoveryMessage(null);
       setAccountDeleted(true);
       sessionRef.current = null;

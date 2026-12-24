@@ -7,6 +7,8 @@ import { Platform } from 'react-native';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { font, palette } from '@/styles/tokens';
 import { AuthProvider, useAuth } from '@/features/auth/session-context';
+// Defines the location task, which must exist as soon as the app loads.
+import '@/features/recording/recorder';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -35,6 +37,7 @@ function Routes() {
       </Stack.Protected>
       <Stack.Protected guard={signedIn && !loading}>
         <Stack.Screen name="(signed-in)" />
+        <Stack.Screen name="record" />
       </Stack.Protected>
     </Stack>
   );

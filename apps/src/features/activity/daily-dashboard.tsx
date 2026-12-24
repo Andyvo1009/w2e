@@ -1,7 +1,8 @@
 import { Link, useRouter } from 'expo-router';
-import { ActivityIndicator, Alert, Platform, Pressable, type StyleProp, type TextStyle, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, type StyleProp, type TextStyle, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { RecordButton } from '@/features/recording/record-button';
 import { controlStyles, textStyles } from '@/styles/components';
 import { screenStyles } from '@/styles/screens';
 import { palette } from '@/styles/tokens';
@@ -132,7 +133,7 @@ export function DailyDashboard({ feed, goal }: Props) {
               {state.activity.balance !== null && <Points label="điểm trong ví" points={state.activity.balance} />}
             </View>
           )}
-          <StartWalkButton />
+          <RecordButton />
           <SyncStatus activity={state.activity} stale={state.stale} refreshing={refreshing} onRefresh={refresh} />
           {state.activity.nextReward === null && <NoRewardCard />}
           {state.activity.nextReward !== null && state.activity.balance !== null && (
@@ -195,18 +196,6 @@ function Points({ label, points }: { label: string; points: number }) {
       <ThemedText type="title" numberOfLines={1} adjustsFontSizeToFit>{numberFormat.format(points)}</ThemedText>
       <ThemedText type="small" style={textStyles.secondary}>{label}</ThemedText>
     </View>
-  );
-}
-
-// Placeholder until walk recording (#25) adds a screen to open.
-function StartWalkButton() {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={() => Alert.alert('Sắp ra mắt', 'Tính năng ghi lại buổi đi bộ đang được phát triển.')}
-      style={({ pressed }) => [controlStyles.button, controlStyles.primary, pressed && controlStyles.pressed]}>
-      <ThemedText type="smallBold" style={controlStyles.buttonText}>Bắt đầu đi bộ</ThemedText>
-    </Pressable>
   );
 }
 

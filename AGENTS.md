@@ -6,7 +6,7 @@ Walk & Earn Vietnam helps users build a walking habit, earn points from eligible
 
 - Mobile uses Expo, React Native, TypeScript, and Expo Router. The planned backend stack is Go with Chi and PostgreSQL accessed through pgx/pgxpool.
 - P0 covers account and consent flows, HealthKit on iOS, Health Connect on Android, step sync, earning and wallet, voucher redemption, pilot operations, and analytics. Use foreground sync on open or resume and provide manual refresh.
-- P1 covers user-started GPS recording and route sharing. Keep it opt-in. Daily step earning works without GPS.
+- User-started GPS recording, route maps and route sharing are also core (P0). Keep them opt-in, and collect location only between start and finish. Daily step earning works without GPS.
 - Google and Apple are the proposed sign-in providers. Use the approved sign-in method for the pilot. If Apple sign-in is enabled, show it on iOS and on other platforms only when explicitly supported.
 - Use `plan.md` for MVP scope and sequencing. Follow approved requirements and designs for product decisions. Confirm the earning rate, cap, rounding, eligibility, fraud rules, and voucher terms before implementing them.
 

@@ -6,6 +6,7 @@ import { DailyDashboard } from '@/features/activity/daily-dashboard';
 import { TodayHeader } from '@/features/activity/today-header';
 import { useDailyActivity } from '@/features/activity/use-daily-activity';
 import { useAuth } from '@/features/auth/session-context';
+import { RecordButton } from '@/features/recording/record-button';
 import { screenStyles } from '@/styles/screens';
 import { palette } from '@/styles/tokens';
 
@@ -24,6 +25,8 @@ export default function HomeScreen() {
           : undefined}>
         <TodayHeader fullName={session?.user.full_name ?? ''} />
         <DailyDashboard feed={feed} goal={session?.user.daily_step_goal ?? null} />
+        {/* Recording does not need step data. The dashboard places the button itself when it has steps. */}
+        {feed.state.status !== 'ready' && feed.state.status !== 'loading' && <RecordButton secondary />}
       </ScrollView>
     </SafeAreaView>
   );

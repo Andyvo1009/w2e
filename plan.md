@@ -10,19 +10,19 @@ Source: [PROJECT PROPOSAL – WALK & EARN VIETNAM](https://docs.google.com/docum
 
 Goal: validate the complete walk → valid steps → points → wallet → voucher loop with a small closed beta in Ho Chi Minh City. The MVP includes iOS and Android, an operational admin interface, basic fraud controls, and pilot analytics.
 
-Core MVP (E1–E8): 50 person-days (PD). Optional activity maps and sharing (E9): \+10 PD. Core plus 15–20% reserve: 58–60 PD. Full scope plus reserve: 69–72 PD.
+Core MVP: 60 person-days (PD), made up of E1–E8 (50 PD) and activity maps and sharing (E9, 10 PD). Core plus 15–20% reserve: 69–72 PD.
 
-For two full-time engineers at 4 productive PD each per week (80% of nominal capacity), core scope is approximately 7–8 weeks; full scope approximately 9 weeks. The proposal’s six weeks provides 48 productive PD, less than the core base estimate even before contingency. Treat six weeks as a stretch pilot, not a committed production release.
+For two full-time engineers at 4 productive PD each per week (80% of nominal capacity), core scope is approximately 9 weeks. The proposal’s six weeks provides 48 productive PD, less than the core base estimate even before contingency. Treat six weeks as a stretch pilot, not a committed production release.
 
 Sizing: XS \= ≤1 PD; S \= \>1–2 PD; M \= \>2–3 PD; L \= \>3–5 PD; XL \= \>5 PD (split before implementation). A PD is one engineer’s focused workday. Feature estimates include implementation, review and feature-level tests; E8 covers integration/release. Design is lightweight; no dedicated PM, designer or QA assumed. Estimates are not story points.
 
 ## Scope decision: route maps
 
-The proposal requests Strava-like walk/run maps and sharing in the overview, but excludes continuous GPS tracking in the MVP. Assume passive step collection is P0, explicit user-started GPS recording is P1, and all-day location tracking remains out of scope. If route sharing is required at launch, include E9 and extend the timeline. GPS is optional context, not a prerequisite for earning from daily steps.
+The proposal requests Strava-like walk/run maps and sharing in the overview, but excludes continuous GPS tracking in the MVP. Assume passive step collection is P0, explicit user-started GPS recording is also P0 (decided 24 December 2026), and all-day location tracking remains out of scope. The timeline includes E9. GPS is optional context, not a prerequisite for earning from daily steps.
 
 # 2\. Feature backlog and epic estimates
 
-P0 \= core pilot; P1 \= optional follow-on. Owners are suggested primary workstreams, not individual assignments. Shared tasks require both mobile and backend changes; the estimate is the combined total.
+P0 \= core pilot; P1 \= optional follow-on. Every epic, including E9, is now P0. Owners are suggested primary workstreams, not individual assignments. Shared tasks require both mobile and backend changes; the estimate is the combined total.
 
 ## E1 — Foundation & technical design \| 5 PD • P0
 
@@ -104,7 +104,7 @@ Exit: known disallowed sources and repeated payloads are rejected or flagged, le
 
 Exit: complete end-to-end flow passes on physical iOS/Android devices; beta telemetry, support and rollback process ready.
 
-## E9 — Optional: recorded activity & route sharing \| 10 PD • P1
+## E9 — Recorded activity & route sharing \| 10 PD • P0
 
 | Feature | Lead | Size / PD | Implementation scope |
 | :---- | :---- | :---- | :---- |
@@ -130,7 +130,7 @@ Weeks 4–5 — Rewards marketplace. E5, E6: mobile marketplace and voucher scre
 
 Week 6 — Integrity and pilot readiness. Complete E7, E8: fraud checks, analytics, device and race tests, release signing, staging smoke tests. With 48 productive PD available, full core work will likely spill into week 7; do not remove atomic redemption, consent or fraud safeguards to meet a date.
 
-Weeks 7–8 — Core pilot launch and stabilization. Finish integration, closed beta, fix launch blockers and observe the proposal’s D1/D7 retention metrics. E9 can begin after core stability or run earlier only with an explicit scope/capacity trade-off.
+Weeks 7–8 — Core pilot launch and stabilization. Finish integration, closed beta, fix launch blockers and observe the proposal’s D1/D7 retention metrics. E9 is part of the core pilot and has to be ready before the closed beta.
 
 If six weeks is non-negotiable: launch one mobile platform first (defer the second adapter: \~3 PD plus platform QA), simplify the admin to protected endpoints and CSV import (save \~1–2 PD), and defer E9. Re-estimate after week 1\. This is a smaller pilot than the proposal’s two-platform core; do not promise D7 results until seven days of cohort observation have elapsed.
 
@@ -176,7 +176,7 @@ Voucher usage caveat: track issued/redeemed points accurately. Actual in-store v
 
 # 6\. Decisions needed before development
 
-Confirm launch platforms and whether E9 is P0; choose the primary authentication mechanism; approve step-to-point rate/cap, timezone, source eligibility and correction rules; choose voucher code model, partner restrictions and expiry; budget rewards; decide map provider if E9 is in scope; define fraud appeal/review workflow, data retention, pilot cohort and distribution channel.
+Confirm launch platforms; choose the primary authentication mechanism; approve step-to-point rate/cap, timezone, source eligibility and correction rules; choose voucher code model, partner restrictions and expiry; budget rewards; decide the map provider for E9; define fraud appeal/review workflow, data retention, pilot cohort and distribution channel.
 
 Out of scope: cash withdrawal, social feed, leaderboard, group challenges, AI health coach, always-on GPS, direct partner-system integration, subscriptions and complex ads. Daily missions, streaks, referrals, sponsored campaigns and a partner self-service portal belong to post-MVP discovery.
 
