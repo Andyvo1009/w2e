@@ -7,6 +7,11 @@ export async function readActiveRecording(userID: string): Promise<Recording | n
   return null;
 }
 
+export async function readFinishedRecordings(userID: string): Promise<Recording[]> {
+  void userID;
+  return [];
+}
+
 export async function readTrack(id: string): Promise<TrackPoint[]> {
   void id;
   return [];

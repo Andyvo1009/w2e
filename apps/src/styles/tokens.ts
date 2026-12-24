@@ -25,6 +25,7 @@ export const size = {
   tabBarWidth: 366,
   contentWidth: 480,
   welcomeImageHeight: 280,
+  mapHeight: 320,
 } as const;
 
 const font = {

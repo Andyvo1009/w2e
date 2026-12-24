@@ -418,6 +418,11 @@ while a recording continues in the background.
 - If the app is closed during a recording, the recording is paused at its last location
   and the user can continue or finish it. The app does not record while it is closed.
 - The distance on screen is an estimate. Recording does not change the points a user earns.
+- **Xem các buổi tập đã ghi** on the home screen lists the user's finished recordings. Each
+  one shows its route on a map with distance, time and average pace. The pace leaves out the
+  parts without a GPS signal, and a recording with no route still shows its time.
+- The map uses Apple Maps on iOS. Android shows the numbers without a map, because
+  `react-native-maps` needs a Google Maps API key there and closes the app without one.
 - Recording needs a native build. In the iOS simulator, choose a moving location under
   **Features > Location**, or run `xcrun simctl location booted start`.
 
