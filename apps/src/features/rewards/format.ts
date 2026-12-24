@@ -1,3 +1,5 @@
+import type { OwnedVoucher } from './api';
+
 const numberFormat = new Intl.NumberFormat('vi-VN');
 const dateFormat = new Intl.DateTimeFormat('vi-VN', {
   day: '2-digit',
@@ -19,3 +21,8 @@ export const categoryLabels: Record<string, string> = {
   food: 'Ăn uống',
   lifestyle: 'Đời sống',
 };
+
+export function expiryText(voucher: Pick<OwnedVoucher, 'expires_at' | 'status'>) {
+  const date = formatDate(voucher.expires_at);
+  return voucher.status === 'expired' ? `Hết hạn ngày ${date}` : `Dùng trước ${date}`;
+}
