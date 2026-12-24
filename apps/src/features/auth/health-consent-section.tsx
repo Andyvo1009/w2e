@@ -92,7 +92,7 @@ export function HealthConsentSection({ disabled }: { disabled: boolean }) {
         Bạn có thể từ chối hoặc rút lại đồng ý bất cứ lúc nào.
       </ThemedText>
       <ThemedText type="small" style={textStyles.secondary}>
-        Ứng dụng lưu lựa chọn của bạn. Tính năng kết nối dữ liệu bước chân trên thiết bị chưa khả dụng.
+        Ứng dụng lưu lựa chọn của bạn. Sau khi đồng ý, hãy mở Hôm nay để kết nối dữ liệu bước chân.
       </ThemedText>
       {!error && (
         <ThemedText type="smallBold" accessibilityLiveRegion="polite">

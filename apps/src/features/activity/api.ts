@@ -1,6 +1,6 @@
 import { apiRequest } from '@/api/client';
 
-import type { StepReading, StepSource } from './step-source';
+import type { StepReading, StepSource } from './step-types';
 
 export type DayTotal = {
   date: string;

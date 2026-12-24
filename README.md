@@ -373,6 +373,20 @@ after their campaign ends. `limit` is 1 to 50 and defaults to 20. Pass
 404 `redemption_not_found` when the redemption does not exist or belongs to another
 account.
 
+### Reading steps from the phone
+
+The app reads daily step totals from Apple Health on iOS and Health Connect on
+Android 8 or later. It asks for read access to steps only, after the user consents
+to share them. Both sources need a native build, so run `npx expo run:ios` or
+`npx expo run:android` from `apps/`. Expo Go sends generated steps instead, and only
+in development.
+
+- iOS: HealthKit works in the simulator. Add steps by hand in the Health app to test
+  that they count as `manual_steps`. iOS does not tell the app when read access is
+  refused, so the app shows the no-steps message.
+- Android: Health Connect is built in from Android 14 and is a Google Play app before
+  that. Another app has to share steps with it.
+
 ### Step sync
 
 `POST /api/v1/health/sync` saves daily step totals from one device, for today and up
