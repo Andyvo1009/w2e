@@ -31,6 +31,7 @@ type processed struct {
 	points        []Point // sorted by segment, then time
 	kept          []bool  // per point: used for the route
 	keptCount     int
+	rejected      int // dropped as GPS errors: inaccurate, repeated or impossible fixes
 	lines         int // segments with at least two kept points, each one line of the route
 	activeSeconds int
 	movingSeconds int
@@ -150,6 +151,7 @@ func process(points []Point) processed {
 	endSegment(len(sorted))
 	result.activeSeconds = int(active / time.Second)
 	result.movingSeconds = int(moving / time.Second)
+	result.rejected = rejected
 	result.quality = quality(sorted, result.lines, rejected)
 	return result
 }

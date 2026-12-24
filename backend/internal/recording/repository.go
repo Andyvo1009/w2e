@@ -19,13 +19,13 @@ func NewPostgresRepo(db *pgxpool.Pool) *PostgresRepo {
 
 const summaryColumns = `
 	r.id::text, r.kind, r.started_at, r.ended_at, r.active_seconds, r.moving_seconds, r.distance_meters, r.quality,
-	r.points_received, r.points_kept, r.route_expires_at, r.route_deleted_at IS NOT NULL
+	r.points_received, r.points_kept, r.points_rejected, r.route_expires_at, r.route_deleted_at IS NOT NULL
 `
 
 func scanSummary(row pgx.CollectableRow) (Summary, error) {
 	var s Summary
 	err := row.Scan(&s.ID, &s.Kind, &s.StartedAt, &s.EndedAt, &s.ActiveSeconds, &s.MovingSeconds, &s.DistanceMeters, &s.Quality,
-		&s.PointsReceived, &s.PointsKept, &s.RouteExpiresAt, &s.RouteDeleted)
+		&s.PointsReceived, &s.PointsKept, &s.PointsRejected, &s.RouteExpiresAt, &s.RouteDeleted)
 	return s, err
 }
 
@@ -63,14 +63,14 @@ func (r *PostgresRepo) save(ctx context.Context, userID string, upload Upload, p
 				SELECT ST_SetSRID(ST_Multi(ST_Collect(line ORDER BY segment)), 4326)::geography AS route FROM lines
 			)
 			INSERT INTO recordings AS r (id, user_id, kind, started_at, ended_at, active_seconds, moving_seconds,
-				distance_meters, quality, points_received, points_kept, route, route_expires_at)
+				distance_meters, quality, points_received, points_kept, points_rejected, route, route_expires_at)
 			SELECT $1, $2, $3, $4, $5, $14, $6, COALESCE(ROUND(ST_Length(route.route)), 0)::integer,
-				$7, $8, $11, route.route, $12
+				$7, $8, $11, $15, route.route, $12
 			FROM route
 			ON CONFLICT (id) DO NOTHING
 			RETURNING `+summaryColumns,
 			upload.ID, userID, string(upload.Kind), upload.StartedAt, upload.EndedAt, p.movingSeconds,
-			string(p.quality), n, routeLngs, routeLats, p.keptCount, expiresAt, routeSegments, p.activeSeconds)
+			string(p.quality), n, routeLngs, routeLats, p.keptCount, expiresAt, routeSegments, p.activeSeconds, p.rejected)
 		if err != nil {
 			return err
 		}
@@ -125,7 +125,7 @@ func (r *PostgresRepo) recording(ctx context.Context, userID, id string) (Record
 		var rec Recording
 		var route *string
 		err := row.Scan(&rec.ID, &rec.Kind, &rec.StartedAt, &rec.EndedAt, &rec.ActiveSeconds, &rec.MovingSeconds, &rec.DistanceMeters, &rec.Quality,
-			&rec.PointsReceived, &rec.PointsKept, &rec.RouteExpiresAt, &rec.RouteDeleted, &route)
+			&rec.PointsReceived, &rec.PointsKept, &rec.PointsRejected, &rec.RouteExpiresAt, &rec.RouteDeleted, &route)
 		if route != nil {
 			rec.Route = []byte(*route)
 		}
@@ -152,6 +152,43 @@ func (r *PostgresRepo) summaries(ctx context.Context, userID string, before *Pos
 		return nil, err
 	}
 	return pgx.CollectRows(rows, scanSummary)
+}
+
+// recent returns up to limit recordings uploaded since, with their owners.
+func (r *PostgresRepo) recent(ctx context.Context, since time.Time, limit int) ([]userRecording, error) {
+	rows, err := r.db.Query(ctx, "SELECT "+summaryColumns+`, r.user_id::text FROM recordings r
+		WHERE r.created_at >= $1 ORDER BY r.created_at LIMIT $2`, since, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (userRecording, error) {
+		var u userRecording
+		s := &u.Summary
+		err := row.Scan(&s.ID, &s.Kind, &s.StartedAt, &s.EndedAt, &s.ActiveSeconds, &s.MovingSeconds, &s.DistanceMeters, &s.Quality,
+			&s.PointsReceived, &s.PointsKept, &s.PointsRejected, &s.RouteExpiresAt, &s.RouteDeleted, &u.UserID)
+		return u, err
+	})
+}
+
+// dayDistances sums the distance each user recorded on each day in Vietnam, for
+// recordings started from from until to.
+func (r *PostgresRepo) dayDistances(ctx context.Context, from, to time.Time, limit int) ([]dayDistance, error) {
+	rows, err := r.db.Query(ctx, `
+		SELECT user_id::text, (started_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS day, SUM(distance_meters)
+		FROM recordings
+		WHERE started_at >= $1 AND started_at < $2
+		GROUP BY 1, 2
+		LIMIT $3
+	`, from, to, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (dayDistance, error) {
+		var d dayDistance
+		err := row.Scan(&d.UserID, &d.Day, &d.DistanceMeters)
+		d.Day = time.Date(d.Day.Year(), d.Day.Month(), d.Day.Day(), 0, 0, 0, 0, time.UTC)
+		return d, err
+	})
 }
 
 func (r *PostgresRepo) remove(ctx context.Context, userID, id string) error {

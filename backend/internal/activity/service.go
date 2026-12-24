@@ -163,6 +163,23 @@ func (s *Service) validate(source string, reports []Report) error {
 	return nil
 }
 
+// AddGPSFlags records GPS rules broken on users' days, for review. Flags already
+// raised are left alone, so checking again is safe.
+func (s *Service) AddGPSFlags(ctx context.Context, flags []GPSFlag) error {
+	if len(flags) == 0 {
+		return nil
+	}
+	return s.repo.AddGPSFlags(ctx, flags)
+}
+
+// StepTotals returns the eligible steps of each of the days that has a sync.
+func (s *Service) StepTotals(ctx context.Context, days []UserDay) (map[UserDay]DailySteps, error) {
+	if len(days) == 0 {
+		return map[UserDay]DailySteps{}, nil
+	}
+	return s.repo.StepTotals(ctx, days)
+}
+
 // today returns the current day in Vietnam as midnight UTC, the way pgx reads a DATE.
 func (s *Service) today() time.Time {
 	year, month, day := s.now().In(s.location).Date()

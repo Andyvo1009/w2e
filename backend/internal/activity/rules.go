@@ -10,6 +10,12 @@ const (
 	RuleHighVolume       Rule = "high_volume"
 	RuleHighRate         Rule = "high_rate"
 	RuleStepJump         Rule = "step_jump"
+
+	// GPS rules come from recorded walks and runs, which users start themselves.
+	// They are evidence for review only and never change steps or points.
+	RuleGPSSpeed    Rule = "gps_speed"    // a recording too fast to be on foot
+	RuleGPSErrors   Rule = "gps_errors"   // too many of a recording's points were GPS errors
+	RuleGPSDistance Rule = "gps_distance" // more recorded distance than the day's steps explain
 )
 
 // Limits approved for the pilot on 24 December 2026.

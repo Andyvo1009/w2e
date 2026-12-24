@@ -20,6 +20,7 @@ import (
 	"github.com/Andyvo1009/w2e/backend/internal/analytics"
 	"github.com/Andyvo1009/w2e/backend/internal/auth/service"
 	"github.com/Andyvo1009/w2e/backend/internal/earning"
+	"github.com/Andyvo1009/w2e/backend/internal/recording"
 	"github.com/Andyvo1009/w2e/backend/internal/voucher"
 	"github.com/Andyvo1009/w2e/backend/internal/wallet"
 	"github.com/go-chi/chi/v5"
@@ -44,6 +45,8 @@ type Services struct {
 	Wallet    *wallet.Service
 	Earning   *earning.Service
 	Analytics *analytics.Service
+	// Recordings feeds the GPS evidence on the user page; nil leaves it out.
+	Recordings *recording.Service
 }
 
 type Handler struct {
@@ -53,6 +56,7 @@ type Handler struct {
 	wallet         *wallet.Service
 	earning        *earning.Service
 	analytics      *analytics.Service
+	recordings     *recording.Service
 	googleClientID string
 	location       *time.Location
 	pages          map[string]*template.Template
@@ -66,7 +70,7 @@ func NewHandler(services Services, googleClientID string) (*Handler, error) {
 	}
 	h := &Handler{
 		auth: services.Auth, vouchers: services.Vouchers, activity: services.Activity,
-		wallet: services.Wallet, earning: services.Earning, analytics: services.Analytics,
+		wallet: services.Wallet, earning: services.Earning, analytics: services.Analytics, recordings: services.Recordings,
 		googleClientID: googleClientID, location: location, pages: map[string]*template.Template{},
 	}
 	for _, name := range []string{"login", "campaigns", "campaign", "partners", "users", "user", "analytics", "error"} {
@@ -77,8 +81,13 @@ func NewHandler(services Services, googleClientID string) (*Handler, error) {
 			"held":    func(value int64) string { return formatCount(int(value)) },
 			"count64": func(value int64) string { return formatCount(int(value)) },
 			// Times show in the pilot's zone. Earning days are dates already.
-			"time": func(value time.Time) string { return value.In(location).Format("02/01/2006 15:04") },
-			"day":  func(value time.Time) string { return value.Format("02/01/2006") },
+			"time":     func(value time.Time) string { return value.In(location).Format("02/01/2006 15:04") },
+			"day":      func(value time.Time) string { return value.Format("02/01/2006") },
+			"kmh":      formatSpeed,
+			"percent":  formatShare,
+			"perstep":  formatPerStep,
+			"minutes":  formatMinutes,
+			"measured": formatMeasured,
 		}).ParseFS(templateFiles, "templates/layout.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, fmt.Errorf("parse admin page %s: %w", name, err)
