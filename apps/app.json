@@ -8,7 +8,10 @@
     "scheme": "w2e",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "infoPlist": {
+        "NSPhotoLibraryAddUsageDescription": "Walk & Earn lưu ảnh buổi tập vào Ảnh khi bạn chọn Lưu hình ảnh."
+      }
     },
     "android": {
       "adaptiveIcon": {
