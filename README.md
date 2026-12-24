@@ -241,6 +241,22 @@ Both rates allow 5 extra minutes for clock differences and batched steps. A flag
 day keeps its steps and points; the flag only asks an operator to look. Each rule is
 recorded once per user and day. The app is not told about flags.
 
+Walks and runs that users record themselves add three GPS rules. Each API process
+checks them hourly, so a flag can take up to an hour to appear. They are evidence
+for review only, and most users never record:
+
+| Rule | Broken when |
+| --- | --- |
+| `gps_speed` | A recording's average moving speed (distance over moving time) is over 3 m/s for a walk or 6 m/s for a run. Judged after 60 seconds of moving. |
+| `gps_errors` | Over 30% of a recording's points were dropped as GPS errors: inaccurate fixes and impossible jumps, not standing still. Judged from 20 points. |
+| `gps_distance` | A day's recorded distance is over 1.5 m per step of that day. Judged from 500 m, on days with steps, once the day is over and the phone has synced its steps since. |
+
+The review covers recordings uploaded in the last 7 days and days in the last 7
+days. A GPS flag stores the day's steps when it was raised, and `measured`: meters a
+second, the share rejected, or meters a step. `gps_speed` and `gps_errors` also
+store `recording_id`, which becomes `null` if the user deletes the recording. The
+operator's user page shows the latest recordings and days with these values.
+
 Operators use these endpoints under `/api/v1/admin`:
 
 | Endpoint | Request | Result |
@@ -260,6 +276,9 @@ Operators use these endpoints under `/api/v1/admin`:
   "review": null
 }
 ```
+
+A GPS flag adds `"recording_id"` (for `gps_speed` and `gps_errors`) and
+`"measured"`, for example `"rule": "gps_speed", "measured": 9.8`.
 
 Reviews are an append-only audit trail. A changed decision adds a review, and the
 latest one applies. Reviews do not change points. Deleting an account removes its
