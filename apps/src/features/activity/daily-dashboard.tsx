@@ -1,5 +1,5 @@
 import { Link, useRouter } from 'expo-router';
-import { ActivityIndicator, Alert, Pressable, type StyleProp, type TextStyle, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, type StyleProp, type TextStyle, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { controlStyles, textStyles } from '@/styles/components';
@@ -18,6 +18,13 @@ const timeFormat = new Intl.DateTimeFormat('vi-VN', {
   timeZone: 'Asia/Ho_Chi_Minh',
 });
 
+// iOS never says that the user refused access, so an empty day has to mention it.
+const noStepsHint = Platform.select({
+  ios: 'Nếu bạn đã đi bộ, hãy mở ứng dụng Sức khỏe và kiểm tra Walk & Earn được phép đọc Bước.',
+  android: 'Nếu bạn đã đi bộ, hãy kiểm tra ứng dụng đếm bước của bạn đã chia sẻ dữ liệu với Health Connect.',
+  default: 'Kéo xuống để đồng bộ lại sau khi bạn đi bộ.',
+});
+
 type Props = { feed: DailyActivityFeed; goal: number | null };
 
 export function DailyDashboard({ feed, goal }: Props) {
@@ -34,7 +41,7 @@ export function DailyDashboard({ feed, goal }: Props) {
     case 'unavailable':
       return (
         <>
-          <Message title="Chưa có dữ liệu bước chân" body="Tính năng đồng bộ bước chân chưa sẵn sàng trong phiên bản này." />
+          <Message title="Chưa có dữ liệu bước chân" body="Thiết bị hoặc phiên bản ứng dụng này chưa hỗ trợ đọc số bước." />
           <GoalCard goal={goal} />
         </>
       );
@@ -43,8 +50,24 @@ export function DailyDashboard({ feed, goal }: Props) {
         <>
           <Message
             title="Bước chân của bạn có giá trị."
-            body="Kết nối dữ liệu bước chân để Walk & Earn ghi nhận các buổi đi bộ của bạn mỗi ngày."
-            action="Kết nối dữ liệu sức khỏe"
+            body={state.settings
+              ? 'Bạn đã từ chối quyền đọc số bước. Hãy mở Health Connect và cho phép Walk & Earn đọc Bước.'
+              : 'Kết nối dữ liệu bước chân để Walk & Earn ghi nhận các buổi đi bộ của bạn mỗi ngày.'}
+            action={refreshing ? 'Đang kết nối…' : state.settings ? 'Mở Health Connect' : 'Kết nối dữ liệu sức khỏe'}
+            busy={refreshing}
+            onPress={connect}
+          />
+          <GoalCard goal={goal} />
+        </>
+      );
+    case 'install':
+      return (
+        <>
+          <Message
+            title="Cần Health Connect"
+            body="Hãy cài đặt hoặc cập nhật Health Connect để Walk & Earn đọc được số bước của bạn."
+            action="Mở Google Play"
+            busy={refreshing}
             onPress={connect}
           />
           <GoalCard goal={goal} />
@@ -67,7 +90,7 @@ export function DailyDashboard({ feed, goal }: Props) {
         <>
           <Message
             title="Chưa có số bước hôm nay"
-            body="Kéo xuống để đồng bộ lại sau khi bạn đi bộ."
+            body={noStepsHint}
             action={refreshing ? 'Đang đồng bộ…' : 'Đồng bộ ngay'}
             busy={refreshing}
             onPress={refresh}

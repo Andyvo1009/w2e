@@ -10,7 +10,8 @@ import { notifyWalletChanged } from '@/features/wallet/wallet-changes';
 
 import { fetchDashboard, fetchWallet, syncSteps } from './api';
 import { getDeviceID } from './device-id';
-import { readDailySteps } from './step-source';
+import { connectStepSource, readDailySteps } from './step-source';
+import { recentVietnamDays } from './vietnam-days';
 
 export type NextReward = {
   title: string;
@@ -33,7 +34,10 @@ export type DailyActivity = {
 export type DailyActivityState =
   | { status: 'loading' }
   | { status: 'unavailable' }
-  | { status: 'permission' }
+  // `settings` means connecting opens the system settings instead of a dialog.
+  | { status: 'permission'; settings: boolean }
+  // The phone's health app must be installed or updated first.
+  | { status: 'install' }
   // The user has not granted, or has withdrawn, consent to share steps.
   | { status: 'consent' }
   | { status: 'error' }
@@ -52,12 +56,6 @@ export type DailyActivityFeed = {
 
 // The API accepts today and the 7 days before it.
 const syncDays = 8;
-const vietnamOffset = 7 * 60 * 60 * 1000;
-
-function recentDays(now: Date) {
-  return Array.from({ length: syncDays }, (_, index) =>
-    new Date(now.getTime() + vietnamOffset - index * 24 * 60 * 60 * 1000).toISOString().slice(0, 10));
-}
 
 // Syncs on open, when the app returns to the foreground and on refresh.
 export function useDailyActivity(): DailyActivityFeed {
@@ -86,10 +84,10 @@ export function useDailyActivity(): DailyActivityFeed {
           return;
         }
         const now = new Date();
-        const days = recentDays(now);
+        const days = recentVietnamDays(now, syncDays);
         const result = await readDailySteps(days, now);
         if (result.status !== 'ready') {
-          setState({ status: result.status });
+          setState(result);
           return;
         }
         const deviceID = await getDeviceID();
@@ -165,5 +163,14 @@ export function useDailyActivity(): DailyActivityFeed {
   const refresh = useCallback(() => {
     if (sync()) setRefreshing(true);
   }, [sync]);
-  return { state, refreshing, refresh, connect: refresh };
+
+  const connect = useCallback(async () => {
+    setRefreshing(true);
+    // A failure leaves access unchanged, and the sync below shows the current state.
+    await connectStepSource().catch(() => undefined);
+    // Closing the system dialog can start a sync that began before access changed.
+    await running.current;
+    if (!sync()) setRefreshing(false);
+  }, [sync]);
+  return { state, refreshing, refresh, connect: () => { void connect(); } };
 }
