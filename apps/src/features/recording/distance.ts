@@ -1,10 +1,11 @@
 import type { TrackPoint } from './types';
 
 const earthRadius = 6_371_000;
-// Fixes worse than this cannot place someone on a street.
+// Keep these limits the same as the server's in backend/internal/recording/process.go, so the
+// distance on screen matches the saved one. Fixes worse than this cannot place someone on a street.
 export const usableAccuracy = 50;
 const smallestMove = 5;
-// Faster than any runner, so a move this fast is a GPS jump. The server uses the same limit.
+// Faster than any runner, so a move this fast is a GPS jump.
 const maxMetersPerSecond = 12;
 
 function metersBetween(a: TrackPoint, b: TrackPoint) {
@@ -25,10 +26,11 @@ function startPath(point: TrackPoint): Path {
 }
 
 // Adds the point to the path and returns true, or returns false when reaching it would be a jump.
-// A move counts once it is larger than the error of the fix, so standing still adds no distance.
+// A move counts once it is larger than the errors of both fixes, so drift while standing still adds
+// little distance.
 function extend(path: Path, point: TrackPoint) {
   const meters = metersBetween(path.moved, point);
-  if (meters >= Math.max(smallestMove, point.accuracy ?? 0)) {
+  if (meters >= Math.max(smallestMove, (path.moved.accuracy ?? 0) + (point.accuracy ?? 0))) {
     // Measured from the newest fix: after standing still, a jump would look slow from the last move.
     const seconds = (point.recordedAt - path.latest.recordedAt) / 1000;
     if (metersBetween(path.latest, point) > maxMetersPerSecond * seconds) return false;
