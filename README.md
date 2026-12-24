@@ -550,12 +550,14 @@ whatever happens during a pause adds no distance.
 
 The server sorts the points by segment and time and keeps those that form a plausible
 route. Within a segment it drops repeated times, fixes with a reported accuracy worse
-than 50 m, jumps faster than 12 m/s, and points within 3 m of the last kept point, which
-is how standing still looks. When the rejected jumps agree with each other and
-more fixes agree with them than with the points kept so far in the segment, standing
-still included, as after a wrong first fix, the earlier points are dropped instead. Gaps over 30 seconds count as stops in `moving_seconds`.
-Distance is measured by PostGIS on the kept lines. These rules only shape the route;
-they never change points or flags.
+than 50 m and jumps faster than 12 m/s, measured from the newest good fix. A move counts
+once it is at least 5 m and longer than the reported errors of both fixes added together,
+so GPS drift while standing still adds little. When rejected jumps agree with each other
+and more fixes agree with them than with the points kept so far in the segment, standing
+still included, as after a wrong first fix, the earlier points are dropped instead. A gap
+between kept points counts as a stop in `moving_seconds` when it is over 30 seconds and
+slower than 0.5 m/s. Distance is measured by PostGIS on the kept lines. These rules only
+shape the route; they never change points or flags.
 
 ```json
 {
