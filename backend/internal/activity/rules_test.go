@@ -140,25 +140,25 @@ func TestFlagReviews(t *testing.T) {
 	}
 
 	review := Review{OperatorID: operator, Decision: DecisionConfirmed, Note: "same total every day"}
-	first, err := repo.SaveReview(ctx, flagIDs[1], review)
+	first, err := repo.SaveReview(ctx, flagIDs[1], "", review)
 	require.NoError(t, err)
 	var wg sync.WaitGroup
 	for range 10 {
 		wg.Go(func() {
-			again, err := repo.SaveReview(ctx, flagIDs[1], review)
+			again, err := repo.SaveReview(ctx, flagIDs[1], "", review)
 			assert.NoError(t, err)
 			assert.True(t, again.CreatedAt.Equal(first.CreatedAt), "a retry should return the first review")
 		})
 	}
 	wg.Wait()
-	_, err = repo.SaveReview(ctx, flagIDs[1], Review{OperatorID: operator, Decision: DecisionCleared, Note: "charity walk"})
+	_, err = repo.SaveReview(ctx, flagIDs[1], "", Review{OperatorID: operator, Decision: DecisionCleared, Note: "charity walk"})
 	require.NoError(t, err)
 	count := func() (n int) {
 		require.NoError(t, pool.QueryRow(ctx, "SELECT COUNT(*) FROM step_flag_reviews WHERE flag_id = ANY($1)", flagIDs).Scan(&n))
 		return n
 	}
 	assert.Equal(t, 2, count(), "a changed decision should keep the earlier one")
-	_, err = repo.SaveReview(ctx, 1<<62, review)
+	_, err = repo.SaveReview(ctx, 1<<62, "", review)
 	assert.ErrorIs(t, err, ErrFlagNotFound)
 
 	type page struct {

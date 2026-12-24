@@ -37,3 +37,10 @@ type HealthConsent struct {
 	PolicyVersion *int       `json:"policy_version"`
 	UpdatedAt     *time.Time `json:"updated_at"`
 }
+
+// Account is a user as operators see it.
+type Account struct {
+	User
+	Role      Role
+	CreatedAt time.Time
+}

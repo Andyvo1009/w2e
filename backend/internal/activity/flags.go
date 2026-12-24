@@ -8,7 +8,10 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-var ErrFlagNotFound = errors.New("step flag not found")
+var (
+	ErrFlagNotFound  = errors.New("step flag not found")
+	ErrInvalidReview = errors.New("a review needs a known decision and a note of at most 500 characters")
+)
 
 // Decision is an operator's verdict on a flag.
 type Decision string
@@ -53,23 +56,48 @@ func (r *PostgresRepo) Flags(ctx context.Context, reviewed bool, before int64, l
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Flag, error) {
-		var flag Flag
-		var operatorID, note *string
-		var decision *Decision
-		var reviewedAt *time.Time
-		err := row.Scan(&flag.ID, &flag.UserID, &flag.Day, &flag.Rule, &flag.Steps, &flag.CreatedAt,
-			&operatorID, &decision, &note, &reviewedAt)
-		if err == nil && decision != nil {
-			flag.Review = &Review{OperatorID: *operatorID, Decision: *decision, Note: *note, CreatedAt: *reviewedAt}
-		}
-		return flag, err
-	})
+	return pgx.CollectRows(rows, scanFlag)
+}
+
+// scanFlag reads a flag followed by its latest review's columns, which are NULL
+// when it has none.
+func scanFlag(row pgx.CollectableRow) (Flag, error) {
+	var flag Flag
+	var operatorID, note *string
+	var decision *Decision
+	var reviewedAt *time.Time
+	err := row.Scan(&flag.ID, &flag.UserID, &flag.Day, &flag.Rule, &flag.Steps, &flag.CreatedAt,
+		&operatorID, &decision, &note, &reviewedAt)
+	if err == nil && decision != nil {
+		flag.Review = &Review{OperatorID: *operatorID, Decision: *decision, Note: *note, CreatedAt: *reviewedAt}
+	}
+	return flag, err
+}
+
+// UserFlags returns up to limit of the user's flags with their latest reviews,
+// newest first.
+func (r *PostgresRepo) UserFlags(ctx context.Context, userID string, limit int) ([]Flag, error) {
+	rows, err := r.db.Query(ctx, `
+		SELECT f.id, f.user_id::text, f.day, f.rule, f.steps, f.created_at,
+			v.operator_id::text, v.decision, v.note, v.created_at
+		FROM step_flags f
+		LEFT JOIN LATERAL (
+			SELECT * FROM step_flag_reviews WHERE flag_id = f.id ORDER BY id DESC LIMIT 1
+		) v ON TRUE
+		WHERE f.user_id = $1
+		ORDER BY f.day DESC, f.id DESC
+		LIMIT $2
+	`, userID, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, scanFlag)
 }
 
 // SaveReview adds a review to the flag's audit trail. Repeating the latest review
-// returns it instead of adding another, so a retry is safe.
-func (r *PostgresRepo) SaveReview(ctx context.Context, flagID int64, review Review) (Review, error) {
+// returns it instead of adding another, so a retry is safe. A non-empty userID
+// must own the flag, or the flag counts as not found.
+func (r *PostgresRepo) SaveReview(ctx context.Context, flagID int64, userID string, review Review) (Review, error) {
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
 		return Review{}, err
@@ -77,7 +105,7 @@ func (r *PostgresRepo) SaveReview(ctx context.Context, flagID int64, review Revi
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	// The lock makes reviews of one flag run one at a time.
-	err = tx.QueryRow(ctx, "SELECT id FROM step_flags WHERE id = $1 FOR UPDATE", flagID).Scan(new(int64))
+	err = tx.QueryRow(ctx, "SELECT id FROM step_flags WHERE id = $1 AND ($2 = '' OR user_id::text = $2) FOR UPDATE", flagID, userID).Scan(new(int64))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Review{}, ErrFlagNotFound
 	}
