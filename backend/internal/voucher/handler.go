@@ -34,6 +34,8 @@ func (h *Handler) Register(r chi.Router) {
 	r.Get("/vouchers", h.list)
 	r.Get("/vouchers/{id}", h.get)
 	r.With(ratelimit.PerUser(10, time.Minute)).Post("/redemptions", h.redeem)
+	r.Get("/redemptions", h.redemptions)
+	r.Get("/redemptions/{id}", h.redemption)
 }
 
 type voucherResponse struct {

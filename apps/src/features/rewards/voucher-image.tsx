@@ -16,7 +16,7 @@ const defaultIcon: SymbolViewProps['name'] = { ios: 'ticket', android: 'local_ac
 
 // Shows the partner's photo over a category icon, which stays visible when there is
 // no photo or it cannot load.
-export function VoucherImage({ voucher, style }: { voucher: Voucher; style: StyleProp<ViewStyle> }) {
+export function VoucherImage({ voucher, style }: { voucher: Pick<Voucher, 'category' | 'image_url'>; style: StyleProp<ViewStyle> }) {
   return (
     <View style={[style, rewardStyles.noImage]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <SymbolView name={icons[voucher.category] ?? defaultIcon} size={40} tintColor={palette.secondaryText} />

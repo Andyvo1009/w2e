@@ -327,6 +327,44 @@ To add sample vouchers to a local database, run this after `make migrate`:
 docker compose exec -T postgres psql -U postgres -d walkearn < backend/seeds/dev_vouchers.sql
 ```
 
+### My vouchers
+
+`GET /api/v1/redemptions` requires a bearer access token and lists only that
+account's redemptions, newest first, with the assigned codes. Vouchers stay listed
+after their campaign ends. `limit` is 1 to 50 and defaults to 20. Pass
+`next_cursor` back as `cursor` for the next page; it is `null` on the last page.
+
+```json
+{
+  "redemptions": [
+    {
+      "id": "5b7f6c1e-2f43-4c55-8a39-7f1d8a0e6b11",
+      "voucher": {
+        "id": "00000000-0000-4000-8000-000000000011",
+        "partner": "Sample Coffee",
+        "title": "Free iced coffee",
+        "category": "coffee",
+        "terms": "One drink per code.",
+        "image_url": null
+      },
+      "code": "SAMPLE-1",
+      "points_price": 1000,
+      "redeemed_at": "2026-12-23T12:30:00Z",
+      "expires_at": "2027-01-22T12:30:00Z",
+      "status": "active"
+    }
+  ],
+  "next_cursor": null
+}
+```
+
+`status` is `active` until `expires_at`, then `expired`. An invalid `limit` or
+`cursor` returns 400 `invalid_request`.
+
+`GET /api/v1/redemptions/{id}` returns one redemption in the same shape. It returns
+404 `redemption_not_found` when the redemption does not exist or belongs to another
+account.
+
 ### Step sync
 
 `POST /api/v1/health/sync` saves daily step totals from one device, for today and up

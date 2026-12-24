@@ -3,6 +3,7 @@ package voucher
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -66,4 +67,52 @@ func (r *PostgresRepo) assignCode(ctx context.Context, tx pgx.Tx, userID string,
 		RETURNING id::text, redeemed_at, expires_at
 	`, userID, codeID, key, voucher.PointsPrice, voucher.ValidDays).Scan(&redemption.ID, &redemption.RedeemedAt, &redemption.ExpiresAt)
 	return redemption, err
+}
+
+// selectOwned reads a user's redemptions with the voucher each was for, whether or
+// not its campaign is still visible.
+const selectOwned = `
+	SELECT r.id::text, c.campaign_id::text, c.code, r.points_price, r.redeemed_at, r.expires_at,
+		p.name, v.title, v.category, v.terms, v.image_url, r.expires_at <= NOW()
+	FROM voucher_redemptions r
+	JOIN voucher_codes c ON c.id = r.code_id
+	JOIN voucher_campaigns v ON v.id = c.campaign_id
+	JOIN partners p ON p.id = v.partner_id
+	WHERE r.user_id = $1
+`
+
+func scanOwned(row pgx.CollectableRow) (OwnedRedemption, error) {
+	var owned OwnedRedemption
+	err := row.Scan(&owned.ID, &owned.VoucherID, &owned.Code, &owned.PointsPrice, &owned.RedeemedAt, &owned.ExpiresAt,
+		&owned.Partner, &owned.Title, &owned.Category, &owned.Terms, &owned.ImageURL, &owned.Expired)
+	return owned, err
+}
+
+func (r *PostgresRepo) ownedRedemptions(ctx context.Context, userID string, before *RedemptionPosition, limit int) ([]OwnedRedemption, error) {
+	var redeemedAt *time.Time
+	var id *string
+	if before != nil {
+		redeemedAt, id = &before.RedeemedAt, &before.ID
+	}
+	rows, err := r.db.Query(ctx, selectOwned+`
+		AND ($2::timestamptz IS NULL OR (r.redeemed_at, r.id) < ($2, $3::uuid))
+		ORDER BY r.redeemed_at DESC, r.id DESC
+		LIMIT $4
+	`, userID, redeemedAt, id, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, scanOwned)
+}
+
+func (r *PostgresRepo) ownedRedemption(ctx context.Context, userID, id string) (OwnedRedemption, error) {
+	rows, err := r.db.Query(ctx, selectOwned+" AND r.id = $2", userID, id)
+	if err != nil {
+		return OwnedRedemption{}, err
+	}
+	owned, err := pgx.CollectExactlyOneRow(rows, scanOwned)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return OwnedRedemption{}, ErrRedemptionNotFound
+	}
+	return owned, err
 }

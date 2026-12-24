@@ -39,3 +39,29 @@ export function fetchVouchers(accessToken: string, { category, cursor, limit, si
 export function fetchVoucher(accessToken: string, id: string, signal?: AbortSignal) {
   return apiRequest<Voucher>(`vouchers/${encodeURIComponent(id)}`, { accessToken, signal });
 }
+
+// A voucher the user redeemed. Only its owner can read it, and it stays readable
+// after the campaign ends.
+export type OwnedVoucher = {
+  id: string;
+  voucher: Pick<Voucher, 'id' | 'partner' | 'title' | 'category' | 'terms' | 'image_url'>;
+  code: string;
+  points_price: number;
+  redeemed_at: string;
+  expires_at: string;
+  status: 'active' | 'expired' | (string & {});
+};
+
+export type OwnedVoucherPage = {
+  redemptions: OwnedVoucher[];
+  next_cursor: string | null;
+};
+
+export function fetchMyVouchers(accessToken: string, { cursor, limit, signal }: { cursor?: string; limit: number; signal?: AbortSignal }) {
+  const query = [`limit=${limit}`, ...(cursor ? [`cursor=${encodeURIComponent(cursor)}`] : [])].join('&');
+  return apiRequest<OwnedVoucherPage>(`redemptions?${query}`, { accessToken, signal });
+}
+
+export function fetchMyVoucher(accessToken: string, id: string, signal?: AbortSignal) {
+  return apiRequest<OwnedVoucher>(`redemptions/${encodeURIComponent(id)}`, { accessToken, signal });
+}

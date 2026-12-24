@@ -1,10 +1,11 @@
 import { useRouter } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { controlStyles, textStyles } from '@/styles/components';
 import { screenStyles } from '@/styles/screens';
-import { palette } from '@/styles/tokens';
+import { palette, size } from '@/styles/tokens';
 
 import { categories, type Category, type Voucher } from './api';
 import { categoryLabels, formatPoints } from './format';
@@ -45,6 +46,7 @@ export function VoucherCatalog() {
             </View>
             <ThemedText type="small" style={textStyles.secondary}>Ưu đãi cà phê, ăn uống và đời sống quanh bạn</ThemedText>
           </View>
+          <MyVouchersLink />
           <CategoryFilter selected={category} onSelect={choose} />
           {state.status === 'ready' && state.stale && (
             <ThemedText accessibilityRole="alert" type="small" style={textStyles.error}>
@@ -125,6 +127,21 @@ function VoucherTile({ voucher }: { voucher: Voucher }) {
         {label ? `${label} · ${voucher.partner}` : voucher.partner}
       </ThemedText>
       <ThemedText type="smallBold">{formatPoints(voucher.points_price)}</ThemedText>
+    </Pressable>
+  );
+}
+
+function MyVouchersLink() {
+  const router = useRouter();
+
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityHint="Xem mã ưu đãi bạn đã đổi"
+      onPress={() => router.push('/explore/my-vouchers')}
+      style={({ pressed }) => [rewardStyles.link, pressed && controlStyles.pressed]}>
+      <SymbolView name={{ ios: 'ticket', android: 'local_activity', web: 'local_activity' }} size={size.tabIcon} tintColor={palette.forest} />
+      <ThemedText type="smallBold">Ưu đãi của tôi</ThemedText>
     </Pressable>
   );
 }
