@@ -19,6 +19,7 @@ import (
 	"github.com/Andyvo1009/w2e/backend/internal/auth/repository"
 	"github.com/Andyvo1009/w2e/backend/internal/auth/service"
 	"github.com/Andyvo1009/w2e/backend/internal/earning"
+	"github.com/Andyvo1009/w2e/backend/internal/recording"
 	"github.com/Andyvo1009/w2e/backend/internal/voucher"
 	"github.com/Andyvo1009/w2e/backend/internal/wallet"
 	"github.com/go-chi/chi/v5"
@@ -28,12 +29,13 @@ import (
 )
 
 type site struct {
-	t        *testing.T
-	pool     *pgxpool.Pool
-	router   http.Handler
-	vouchers *voucher.Service
-	subject  string // the Google account that the test verifier accepts
-	cookie   *http.Cookie
+	t          *testing.T
+	pool       *pgxpool.Pool
+	router     http.Handler
+	vouchers   *voucher.Service
+	recordings *recording.Service
+	subject    string // the Google account that the test verifier accepts
+	cookie     *http.Cookie
 }
 
 func newSite(t *testing.T) *site {
@@ -60,9 +62,10 @@ func newSite(t *testing.T) *site {
 	require.NoError(t, err)
 	analyticsService, err := analytics.NewService(analytics.NewPostgresRepo(pool))
 	require.NoError(t, err)
+	s.recordings = recording.NewService(recording.NewPostgresRepo(pool), activityService)
 	handler, err := NewHandler(Services{
 		Auth: auth, Vouchers: s.vouchers, Activity: activityService, Wallet: walletService, Earning: earningService,
-		Analytics: analyticsService,
+		Analytics: analyticsService, Recordings: s.recordings,
 	}, "client-id")
 	require.NoError(t, err)
 	router := chi.NewRouter()

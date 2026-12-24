@@ -26,12 +26,13 @@ const (
 )
 
 type Service struct {
-	repo *PostgresRepo
-	now  func() time.Time
+	repo  *PostgresRepo
+	flags FlagRecorder // nil turns the GPS review off
+	now   func() time.Time
 }
 
-func NewService(repo *PostgresRepo) *Service {
-	return &Service{repo: repo, now: time.Now}
+func NewService(repo *PostgresRepo, flags FlagRecorder) *Service {
+	return &Service{repo: repo, flags: flags, now: time.Now}
 }
 
 // Save validates, cleans and stores a finished recording. Uploading the same ID
@@ -80,8 +81,8 @@ func (s *Service) Purge(ctx context.Context) (int, error) {
 	}
 }
 
-// PurgeEvery runs Purge now and then at each interval until ctx ends.
-func (s *Service) PurgeEvery(ctx context.Context, interval time.Duration) {
+// MaintainEvery runs Purge and Review now and then at each interval until ctx ends.
+func (s *Service) MaintainEvery(ctx context.Context, interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for {
@@ -89,6 +90,9 @@ func (s *Service) PurgeEvery(ctx context.Context, interval time.Duration) {
 			log.Printf("purge expired routes: %v", err)
 		} else if cleared > 0 {
 			log.Printf("purged %d expired routes", cleared)
+		}
+		if err := s.Review(ctx); err != nil && ctx.Err() == nil {
+			log.Printf("review gps signals: %v", err)
 		}
 		select {
 		case <-ctx.Done():

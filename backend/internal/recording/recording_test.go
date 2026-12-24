@@ -62,7 +62,7 @@ func shift(points []Point, started time.Time) []Point {
 func TestSaveAndRead(t *testing.T) {
 	ctx := t.Context()
 	pool := testPool(t)
-	service := NewService(NewPostgresRepo(pool))
+	service := NewService(NewPostgresRepo(pool), nil)
 	walker, other := createUser(t, pool), createUser(t, pool)
 	started := time.Now().Add(-2 * time.Hour).UTC().Truncate(time.Second)
 
@@ -141,7 +141,7 @@ func TestSaveAndRead(t *testing.T) {
 func TestPurgeDeletesRoutesAfterRetention(t *testing.T) {
 	ctx := t.Context()
 	pool := testPool(t)
-	service := NewService(NewPostgresRepo(pool))
+	service := NewService(NewPostgresRepo(pool), nil)
 	walker := createUser(t, pool)
 	started := time.Now().Add(-2 * time.Hour).UTC().Truncate(time.Second)
 
@@ -181,7 +181,7 @@ func TestPurgeDeletesRoutesAfterRetention(t *testing.T) {
 
 func TestHandlerRejectsInvalidRequests(t *testing.T) {
 	router := chi.NewRouter()
-	NewHandler(NewService(nil)).Register(router)
+	NewHandler(NewService(nil, nil)).Register(router)
 	const id = "00000000-0000-4000-8000-000000000011"
 	head := `{"id":"` + id + `","kind":"walk","started_at":"2026-12-24T00:00:00Z","ended_at":"2026-12-24T01:00:00Z"`
 	for name, body := range map[string]string{
@@ -216,7 +216,7 @@ func TestHandlerRejectsInvalidRequests(t *testing.T) {
 func TestPauseIsNotPartOfTheRoute(t *testing.T) {
 	ctx := t.Context()
 	pool := testPool(t)
-	service := NewService(NewPostgresRepo(pool))
+	service := NewService(NewPostgresRepo(pool), nil)
 	walker := createUser(t, pool)
 	started := time.Now().Add(-2 * time.Hour).UTC().Truncate(time.Second)
 
@@ -262,7 +262,7 @@ func TestPauseIsNotPartOfTheRoute(t *testing.T) {
 func TestWrongFirstFixDoesNotAddDistance(t *testing.T) {
 	ctx := t.Context()
 	pool := testPool(t)
-	service := NewService(NewPostgresRepo(pool))
+	service := NewService(NewPostgresRepo(pool), nil)
 	walker := createUser(t, pool)
 	started := time.Now().Add(-2 * time.Hour).UTC().Truncate(time.Second)
 

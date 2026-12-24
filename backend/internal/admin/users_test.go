@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	"github.com/Andyvo1009/w2e/backend/internal/earning"
+	"github.com/Andyvo1009/w2e/backend/internal/recording"
 	"github.com/Andyvo1009/w2e/backend/internal/wallet"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -147,4 +148,37 @@ func TestReviewUser(t *testing.T) {
 	s.get("/admin/users/00000000-0000-4000-8000-000000000099", http.StatusNotFound)
 	s.get("/admin/users/not-an-id", http.StatusNotFound)
 	s.post("/admin/users/00000000-0000-4000-8000-000000000099/earning", url.Values{"suspended": {"true"}, "note": {"x"}}, http.StatusNotFound)
+}
+
+func TestUserPageShowsGPSEvidence(t *testing.T) {
+	s := newSite(t)
+	s.signInOperator()
+	ctx := t.Context()
+	w := s.createWalker("gps")
+
+	// A "walk" at 10 m/s for two minutes: a ride.
+	started := time.Now().Add(-2 * time.Hour).UTC().Truncate(time.Second)
+	points := make([]recording.Point, 41)
+	for i := range points {
+		points[i] = recording.Point{RecordedAt: started.Add(time.Duration(i) * 3 * time.Second),
+			Latitude: 10.7769 + float64(i)*30/111_195, Longitude: 106.7009, AccuracyMeters: 8, Segment: 1}
+	}
+	_, err := s.recordings.Save(ctx, w.id, recording.Upload{ID: uuid.New().String(), Kind: recording.KindWalk,
+		StartedAt: started, EndedAt: started.Add(3 * time.Minute), Points: points})
+	require.NoError(t, err)
+	require.NoError(t, s.recordings.Review(ctx))
+
+	page := s.get("/admin/users/"+w.id, http.StatusOK)
+	assert.Contains(t, page, "Dấu hiệu GPS")
+	assert.Contains(t, page, "Quá nhanh")
+	assert.Contains(t, page, "35,8 km/h", "about 10 m/s, as PostGIS measures it")
+	assert.Contains(t, page, "GPS: nhanh hơn đi bộ, chạy bộ", "the review raised a flag")
+	assert.Contains(t, page, "10,8 km/h", "the walking limit is shown")
+}
+
+func TestUserPageWithoutRecordings(t *testing.T) {
+	s := newSite(t)
+	s.signInOperator()
+	w := s.createWalker("no-gps")
+	assert.Contains(t, s.get("/admin/users/"+w.id, http.StatusOK), "Người dùng chưa ghi buổi nào.")
 }
