@@ -13,6 +13,7 @@ import (
 
 	"github.com/Andyvo1009/w2e/backend/internal/activity"
 	"github.com/Andyvo1009/w2e/backend/internal/admin"
+	"github.com/Andyvo1009/w2e/backend/internal/analytics"
 	authhandler "github.com/Andyvo1009/w2e/backend/internal/auth/handler"
 	authrepo "github.com/Andyvo1009/w2e/backend/internal/auth/repository"
 	authservice "github.com/Andyvo1009/w2e/backend/internal/auth/service"
@@ -60,11 +61,14 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	activityService, err := activity.NewService(activity.NewPostgresRepo(pool), authService, earningService)
 	require.NoError(t, err)
 	voucherService := voucher.NewService(voucher.NewPostgresRepo(pool), walletService)
+	analyticsService, err := analytics.NewService(analytics.NewPostgresRepo(pool))
+	require.NoError(t, err)
 	adminHandler, err := admin.NewHandler(admin.Services{
 		Auth: authService, Vouchers: voucherService, Activity: activityService, Wallet: walletService, Earning: earningService,
+		Analytics: analyticsService,
 	}, "")
 	require.NoError(t, err)
-	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService), voucher.NewHandler(voucherService), adminHandler)
+	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService), voucher.NewHandler(voucherService), adminHandler, analyticsService)
 	call := func(method, path, body, token string, status int) string {
 		t.Helper()
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -124,6 +128,11 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 
 	walker, other := signIn(), signIn()
 	call(http.MethodGet, "/api/v1/vouchers", "", walker, http.StatusOK)
+	var activeToday bool
+	require.NoError(t, pool.QueryRow(t.Context(), `
+		SELECT EXISTS (SELECT 1 FROM user_active_days WHERE user_id = $1 AND day = (NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date)
+	`, users[walker]).Scan(&activeToday))
+	assert.True(t, activeToday, "a signed-in request should mark the account active today")
 	assert.Equal(t, day{}, dashboard(walker), "the dashboard should have no steps or points before the first sync")
 	assert.Zero(t, balance(walker), "a new user should have an empty wallet")
 	const consentPath = "/api/v1/me/health-consent"
@@ -271,11 +280,14 @@ func TestAdminRoutesRequireOperator(t *testing.T) {
 	activityService, err := activity.NewService(activity.NewPostgresRepo(pool), authService, earningService)
 	require.NoError(t, err)
 	voucherService := voucher.NewService(voucher.NewPostgresRepo(pool), walletService)
+	analyticsService, err := analytics.NewService(analytics.NewPostgresRepo(pool))
+	require.NoError(t, err)
 	adminHandler, err := admin.NewHandler(admin.Services{
 		Auth: authService, Vouchers: voucherService, Activity: activityService, Wallet: walletService, Earning: earningService,
+		Analytics: analyticsService,
 	}, "")
 	require.NoError(t, err)
-	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService), voucher.NewHandler(voucherService), adminHandler)
+	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService), voucher.NewHandler(voucherService), adminHandler, analyticsService)
 
 	var userID, sessionID string
 	require.NoError(t, pool.QueryRow(t.Context(),

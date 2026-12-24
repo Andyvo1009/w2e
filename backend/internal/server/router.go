@@ -5,6 +5,7 @@ import (
 
 	"github.com/Andyvo1009/w2e/backend/internal/activity"
 	"github.com/Andyvo1009/w2e/backend/internal/admin"
+	"github.com/Andyvo1009/w2e/backend/internal/analytics"
 	authhandler "github.com/Andyvo1009/w2e/backend/internal/auth/handler"
 	"github.com/Andyvo1009/w2e/backend/internal/voucher"
 	"github.com/Andyvo1009/w2e/backend/internal/wallet"
@@ -12,7 +13,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 )
 
-func NewRouter(authHandler *authhandler.Handler, activityHandler *activity.Handler, walletHandler *wallet.Handler, voucherHandler *voucher.Handler, adminHandler *admin.Handler) http.Handler {
+func NewRouter(authHandler *authhandler.Handler, activityHandler *activity.Handler, walletHandler *wallet.Handler, voucherHandler *voucher.Handler, adminHandler *admin.Handler, analyticsService *analytics.Service) http.Handler {
 	r := chi.NewRouter()
 
 	r.Use(middleware.RequestID)
@@ -27,7 +28,8 @@ func NewRouter(authHandler *authhandler.Handler, activityHandler *activity.Handl
 		r.Route("/api/v1", func(r chi.Router) {
 			authHandler.Register(r)
 			authHandler.RegisterAdmin(r, activityHandler.RegisterAdmin)
-			authenticated := r.With(authHandler.RequireAuth)
+			// Signed-in app requests mark the account active for retention reporting.
+			authenticated := r.With(authHandler.RequireAuth, analyticsService.RecordActivity)
 			activityHandler.Register(authenticated)
 			walletHandler.Register(authenticated)
 			voucherHandler.Register(authenticated)

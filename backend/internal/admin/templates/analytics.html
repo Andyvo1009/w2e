@@ -1,0 +1,44 @@
+{{define "metrics"}}
+<div class="table">
+<table>
+  <tbody>
+    {{range .}}
+    <tr><th scope="row">{{.Label}}</th><td class="number">{{.Value}}</td><td class="number muted">{{.Detail}}</td></tr>
+    {{end}}
+  </tbody>
+</table>
+</div>
+{{end}}
+{{define "content"}}
+{{$d := .Data}}
+<h1>Báo cáo thử nghiệm</h1>
+<form class="inline" method="get" action="/admin/analytics">
+  <label for="from">Đăng ký từ ngày</label>
+  <input id="from" name="from" type="date" value="{{$d.From}}">
+  <label for="to">đến ngày</label>
+  <input id="to" name="to" type="date" value="{{$d.To}}">
+  <button>Xem</button>
+  {{with $d.Error}}<p class="error" role="alert">{{.}}</p>{{end}}
+</form>
+{{if not $d.Error}}
+<p class="muted">Gồm người dùng đăng ký {{if or $d.From $d.To}}trong khoảng đã chọn{{else}}từ trước đến nay{{end}}, không tính tài khoản vận hành. Ngày theo giờ Việt Nam. Số liệu chỉ là tổng hợp, không có dữ liệu sức khỏe hay vị trí.</p>
+<section>
+  <h2>Chuyển đổi</h2>
+  {{template "metrics" $d.Funnel}}
+</section>
+<section>
+  <h2>Giữ chân</h2>
+  {{template "metrics" $d.Retention}}
+  <p class="muted">Một người được tính khi ngày thứ 1 hoặc thứ 7 sau ngày đăng ký đã kết thúc, và quay lại nếu mở ứng dụng trong ngày đó.</p>
+</section>
+<section>
+  <h2>Hoạt động</h2>
+  {{template "metrics" $d.Activity}}
+</section>
+<section>
+  <h2>Chi phí thưởng</h2>
+  {{template "metrics" $d.Cost}}
+  {{if $d.Uncosted}}<p class="notice" role="status">{{count64 $d.Uncosted}} lượt đổi thuộc chiến dịch chưa có chi phí mỗi mã, nên chưa được tính. Hãy nhập chi phí trong trang chiến dịch.</p>{{end}}
+</section>
+{{end}}
+{{end}}

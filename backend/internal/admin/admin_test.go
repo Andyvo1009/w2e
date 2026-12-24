@@ -15,6 +15,7 @@ import (
 	"uuid"
 
 	"github.com/Andyvo1009/w2e/backend/internal/activity"
+	"github.com/Andyvo1009/w2e/backend/internal/analytics"
 	"github.com/Andyvo1009/w2e/backend/internal/auth/repository"
 	"github.com/Andyvo1009/w2e/backend/internal/auth/service"
 	"github.com/Andyvo1009/w2e/backend/internal/earning"
@@ -57,8 +58,11 @@ func newSite(t *testing.T) *site {
 	earningService := earning.NewService(earning.NewPostgresRepo(pool), walletService)
 	activityService, err := activity.NewService(activity.NewPostgresRepo(pool), auth, earningService)
 	require.NoError(t, err)
+	analyticsService, err := analytics.NewService(analytics.NewPostgresRepo(pool))
+	require.NoError(t, err)
 	handler, err := NewHandler(Services{
 		Auth: auth, Vouchers: s.vouchers, Activity: activityService, Wallet: walletService, Earning: earningService,
+		Analytics: analyticsService,
 	}, "client-id")
 	require.NoError(t, err)
 	router := chi.NewRouter()
@@ -212,13 +216,16 @@ func TestManageInventory(t *testing.T) {
 	form := url.Values{
 		"id": {id}, "partner_id": {partnerID}, "title": {"Giảm 30.000đ"}, "category": {"coffee"}, "points_price": {"abc"},
 		"terms": {"Một đồ uống"}, "valid_days": {"30"}, "starts_at": {"2026-12-01T08:00"}, "ends_at": {"not a date"},
+		"unit_cost_vnd": {"20 nghìn"},
 	}
 	rejected := s.post("/admin/campaigns", form, http.StatusUnprocessableEntity).Body.String()
 	assert.Contains(t, rejected, fieldErrors[voucher.FieldPointsPrice])
 	assert.Contains(t, rejected, fieldErrors[voucher.FieldEndsAt])
+	assert.Contains(t, rejected, fieldErrors[voucher.FieldUnitCost])
 	assert.Contains(t, rejected, `value="Giảm 30.000đ"`, "a rejected form should keep its values")
 
 	form.Set("points_price", "1000")
+	form.Set("unit_cost_vnd", "20.000")
 	form.Del("ends_at")
 	path := "/admin/campaigns/" + id
 	created := s.post("/admin/campaigns", form, http.StatusSeeOther)
@@ -226,6 +233,8 @@ func TestManageInventory(t *testing.T) {
 	campaign, err := s.vouchers.Campaign(ctx, id)
 	require.NoError(t, err)
 	assert.True(t, campaign.StartsAt.Equal(time.Date(2026, 12, 1, 1, 0, 0, 0, time.UTC)), "times should be read as Vietnam time")
+	require.NotNil(t, campaign.UnitCostVND)
+	assert.EqualValues(t, 20_000, *campaign.UnitCostVND, "thousands separators should be accepted")
 	assert.Contains(t, s.get(path, http.StatusOK), `value="2026-12-01T08:00"`)
 
 	upload := func(pasted, file string, status int) *httptest.ResponseRecorder {
@@ -262,6 +271,12 @@ func TestManageInventory(t *testing.T) {
 	s.post(path, form, http.StatusSeeOther)
 	page = s.get("/admin/campaigns", http.StatusOK)
 	assert.Contains(t, page, "1.500")
+	assert.Contains(t, s.get(path, http.StatusOK), `name="unit_cost_vnd" inputmode="numeric" maxlength="20" value="20000"`)
+	form.Set("unit_cost_vnd", "")
+	s.post(path, form, http.StatusSeeOther)
+	campaign, err = s.vouchers.Campaign(ctx, id)
+	require.NoError(t, err)
+	assert.Nil(t, campaign.UnitCostVND, "an empty cost should clear it")
 	s.post(path+"/active", url.Values{"active": {"false"}}, http.StatusSeeOther)
 	_, err = s.vouchers.Get(ctx, id)
 	assert.ErrorIs(t, err, voucher.ErrNotFound)

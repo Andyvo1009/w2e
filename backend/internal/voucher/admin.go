@@ -15,6 +15,7 @@ const (
 	maxCodeLength     = 100
 	maxPointsPrice    = 1_000_000
 	maxValidDays      = 3650
+	maxUnitCostVND    = 100_000_000
 )
 
 var (
@@ -39,6 +40,7 @@ const (
 	FieldImageURL    Field = "image_url"
 	FieldStartsAt    Field = "starts_at"
 	FieldEndsAt      Field = "ends_at"
+	FieldUnitCost    Field = "unit_cost_vnd"
 )
 
 // InvalidFieldsError lists the inputs that were not accepted. Nothing was saved.
@@ -69,6 +71,8 @@ type CampaignDetails struct {
 	ImageURL    *string
 	StartsAt    time.Time
 	EndsAt      *time.Time
+	// UnitCostVND is what the pilot pays for each redeemed code; nil when unknown.
+	UnitCostVND *int64
 }
 
 // Campaign is a campaign as operators see it, whether or not users can.
@@ -209,6 +213,7 @@ func (d *CampaignDetails) clean() (invalid InvalidFieldsError) {
 	check(FieldImageURL, d.ImageURL == nil || validImageURL(*d.ImageURL))
 	check(FieldStartsAt, !d.StartsAt.IsZero())
 	check(FieldEndsAt, d.EndsAt == nil || d.EndsAt.After(d.StartsAt))
+	check(FieldUnitCost, d.UnitCostVND == nil || (*d.UnitCostVND >= 0 && *d.UnitCostVND <= maxUnitCostVND))
 	return invalid
 }
 

@@ -34,6 +34,7 @@ var fieldErrors = map[voucher.Field]string{
 	voucher.FieldImageURL:    "Nhập địa chỉ ảnh bắt đầu bằng https://.",
 	voucher.FieldStartsAt:    "Nhập ngày giờ bắt đầu hợp lệ.",
 	voucher.FieldEndsAt:      "Ngày kết thúc phải sau ngày bắt đầu.",
+	voucher.FieldUnitCost:    "Nhập số nguyên từ 0 đến 100.000.000, hoặc để trống.",
 }
 
 type option struct{ Value, Label string }
@@ -103,6 +104,7 @@ type campaignForm struct {
 	ImageURL    string
 	StartsAt    string
 	EndsAt      string
+	UnitCost    string
 }
 
 type campaignData struct {
@@ -360,6 +362,7 @@ func (h *Handler) readCampaign(w http.ResponseWriter, r *http.Request) (campaign
 		Description: get(voucher.FieldDescription), Category: get(voucher.FieldCategory),
 		PointsPrice: get(voucher.FieldPointsPrice), Terms: get(voucher.FieldTerms), ValidDays: get(voucher.FieldValidDays),
 		ImageURL: get(voucher.FieldImageURL), StartsAt: get(voucher.FieldStartsAt), EndsAt: get(voucher.FieldEndsAt),
+		UnitCost: get(voucher.FieldUnitCost),
 	}
 	details := voucher.CampaignDetails{
 		Title: form.Title, Description: form.Description, Category: voucher.Category(form.Category), Terms: form.Terms,
@@ -367,6 +370,15 @@ func (h *Handler) readCampaign(w http.ResponseWriter, r *http.Request) (campaign
 	}
 	if form.ImageURL != "" {
 		details.ImageURL = &form.ImageURL
+	}
+	if form.UnitCost != "" {
+		// Dots and commas group thousands, as operators often type them. An
+		// unreadable cost becomes -1, which the service rejects.
+		cost, err := strconv.ParseInt(strings.NewReplacer(".", "", ",", "", " ", "").Replace(form.UnitCost), 10, 64)
+		if err != nil {
+			cost = -1
+		}
+		details.UnitCostVND = &cost
 	}
 	details.StartsAt, _ = time.ParseInLocation(inputTime, form.StartsAt, h.location)
 	if form.EndsAt != "" {
@@ -396,6 +408,9 @@ func (h *Handler) formOf(c voucher.Campaign) campaignForm {
 	}
 	if c.EndsAt != nil {
 		form.EndsAt = c.EndsAt.In(h.location).Format(inputTime)
+	}
+	if c.UnitCostVND != nil {
+		form.UnitCost = strconv.FormatInt(*c.UnitCostVND, 10)
 	}
 	return form
 }
