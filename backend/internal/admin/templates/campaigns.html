@@ -1,0 +1,35 @@
+{{define "content"}}
+<div class="heading">
+  <h1>Chiến dịch</h1>
+  <a class="button" href="/admin/campaigns/new">Tạo chiến dịch</a>
+</div>
+{{if .Data.Campaigns}}
+<div class="table">
+<table>
+  <thead>
+    <tr><th>Ưu đãi</th><th>Đối tác</th><th>Trạng thái</th><th class="number">Điểm</th><th class="number">Mã còn lại</th><th class="number">Mã đã đổi</th></tr>
+  </thead>
+  <tbody>
+    {{range .Data.Campaigns}}
+    <tr>
+      <td><a href="/admin/campaigns/{{.ID}}">{{.Title}}</a></td>
+      <td>{{.Partner}}</td>
+      <td><span class="status {{.Status.Style}}">{{.Status.Label}}</span></td>
+      <td class="number">{{points .PointsPrice}}</td>
+      <td class="number">{{count .CodesLeft}}</td>
+      <td class="number">{{count .CodesAssigned}}</td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+</div>
+{{else}}
+<p>Chưa có chiến dịch nào. Hãy <a href="/admin/partners">thêm đối tác</a> trước, rồi tạo chiến dịch.</p>
+{{end}}
+{{if or .Data.Previous .Data.Next}}
+<nav class="pages" aria-label="Phân trang">
+  {{with .Data.Previous}}<a href="/admin/campaigns?page={{.}}">Trang trước</a>{{end}}
+  {{with .Data.Next}}<a href="/admin/campaigns?page={{.}}">Trang sau</a>{{end}}
+</nav>
+{{end}}
+{{end}}

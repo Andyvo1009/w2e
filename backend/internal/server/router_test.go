@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Andyvo1009/w2e/backend/internal/activity"
+	"github.com/Andyvo1009/w2e/backend/internal/admin"
 	authhandler "github.com/Andyvo1009/w2e/backend/internal/auth/handler"
 	authrepo "github.com/Andyvo1009/w2e/backend/internal/auth/repository"
 	authservice "github.com/Andyvo1009/w2e/backend/internal/auth/service"
@@ -57,7 +58,10 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	walletService := wallet.NewService(wallet.NewPostgresRepo(pool))
 	activityService, err := activity.NewService(activity.NewPostgresRepo(pool), authService, earning.NewService(earning.NewPostgresRepo(pool), walletService))
 	require.NoError(t, err)
-	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService), voucher.NewHandler(voucher.NewService(voucher.NewPostgresRepo(pool), walletService)))
+	voucherService := voucher.NewService(voucher.NewPostgresRepo(pool), walletService)
+	adminHandler, err := admin.NewHandler(authService, voucherService, "")
+	require.NoError(t, err)
+	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService), voucher.NewHandler(voucherService), adminHandler)
 	call := func(method, path, body, token string, status int) string {
 		t.Helper()
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -242,7 +246,10 @@ func TestAdminRoutesRequireOperator(t *testing.T) {
 	walletService := wallet.NewService(wallet.NewPostgresRepo(pool))
 	activityService, err := activity.NewService(activity.NewPostgresRepo(pool), authService, earning.NewService(earning.NewPostgresRepo(pool), walletService))
 	require.NoError(t, err)
-	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService), voucher.NewHandler(voucher.NewService(voucher.NewPostgresRepo(pool), walletService)))
+	voucherService := voucher.NewService(voucher.NewPostgresRepo(pool), walletService)
+	adminHandler, err := admin.NewHandler(authService, voucherService, "")
+	require.NoError(t, err)
+	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService), voucher.NewHandler(voucherService), adminHandler)
 
 	var userID, sessionID string
 	require.NoError(t, pool.QueryRow(t.Context(),
@@ -302,6 +309,7 @@ func TestAdminRoutesRequireOperator(t *testing.T) {
 	}
 
 	setRole("operator")
+	assert.Equal(t, http.StatusSeeOther, get("/admin/campaigns", token).Code, "the pages should only accept their own cookie")
 	profile := get("/api/v1/me", token)
 	require.Equal(t, http.StatusOK, profile.Code)
 	assert.NotContains(t, profile.Body.String(), "role", "the customer profile should not expose the role")

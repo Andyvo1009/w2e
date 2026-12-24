@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Andyvo1009/w2e/backend/internal/activity"
+	"github.com/Andyvo1009/w2e/backend/internal/admin"
 	authhandler "github.com/Andyvo1009/w2e/backend/internal/auth/handler"
 	authrepo "github.com/Andyvo1009/w2e/backend/internal/auth/repository"
 	authservice "github.com/Andyvo1009/w2e/backend/internal/auth/service"
@@ -52,6 +53,7 @@ func run(ctx context.Context) error {
 	var activityHandler *activity.Handler
 	var walletHandler *wallet.Handler
 	var voucherHandler *voucher.Handler
+	var adminHandler *admin.Handler
 	if authConfig.JWTSecret != "" {
 		verifier := authservice.NewGoogleVerifier(authConfig.GoogleClientID)
 		auth := authservice.New(authrepo.New(db), authConfig.JWTSecret, verifier)
@@ -73,12 +75,17 @@ func run(ctx context.Context) error {
 		}
 		activityHandler = activity.NewHandler(activityService)
 		walletHandler = wallet.NewHandler(walletService)
-		voucherHandler = voucher.NewHandler(voucher.NewService(voucher.NewPostgresRepo(db), walletService))
+		voucherService := voucher.NewService(voucher.NewPostgresRepo(db), walletService)
+		voucherHandler = voucher.NewHandler(voucherService)
+		adminHandler, err = admin.NewHandler(auth, voucherService, authConfig.GoogleClientID)
+		if err != nil {
+			return fmt.Errorf("set up admin pages: %w", err)
+		}
 	}
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           server.NewRouter(authHandler, activityHandler, walletHandler, voucherHandler),
+		Handler:           server.NewRouter(authHandler, activityHandler, walletHandler, voucherHandler, adminHandler),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

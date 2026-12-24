@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{{.Title}} · Walk &amp; Earn</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/admin/assets/admin.css">
+  {{block "head" .}}{{end}}
+</head>
+<body>
+  {{if .Operator}}
+  <header class="bar">
+    <strong>Walk &amp; Earn</strong>
+    <nav aria-label="Trang quản trị">
+      <a href="/admin/campaigns">Chiến dịch</a>
+      <a href="/admin/partners">Đối tác</a>
+    </nav>
+    <form method="post" action="/admin/logout">
+      <span class="who">{{.Operator}}</span>
+      <button class="link">Đăng xuất</button>
+    </form>
+  </header>
+  {{end}}
+  <main>
+    {{with .Notice}}<p class="notice" role="status">{{.}}</p>{{end}}
+    {{block "content" .}}{{end}}
+  </main>
+</body>
+</html>
