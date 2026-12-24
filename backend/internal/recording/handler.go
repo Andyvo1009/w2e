@@ -45,6 +45,8 @@ type pointRequest struct {
 	AccuracyMeters *float64  `json:"accuracy_meters"`
 	AltitudeMeters *float64  `json:"altitude_meters"`
 	SpeedMPS       *float64  `json:"speed_mps"`
+	// Segment numbers the stretches between pauses, from 1; omitted means 1.
+	Segment *int `json:"segment"`
 }
 
 type uploadRequest struct {
@@ -60,7 +62,8 @@ type summaryResponse struct {
 	Kind            Kind      `json:"kind"`
 	StartedAt       time.Time `json:"started_at"`
 	EndedAt         time.Time `json:"ended_at"`
-	DurationSeconds int64     `json:"duration_seconds"`
+	DurationSeconds int64     `json:"duration_seconds"` // from started_at to ended_at, pauses included
+	ActiveSeconds   int32     `json:"active_seconds"`   // each segment's first to last point, pauses left out
 	MovingSeconds   int32     `json:"moving_seconds"`
 	DistanceMeters  int32     `json:"distance_meters"`
 	Quality         Quality   `json:"quality"`
@@ -73,7 +76,7 @@ type summaryResponse struct {
 
 type recordingResponse struct {
 	summaryResponse
-	Route json.RawMessage `json:"route"` // GeoJSON LineString, or null
+	Route json.RawMessage `json:"route"` // GeoJSON MultiLineString, one line per segment, or null
 }
 
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
@@ -88,9 +91,14 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 			httpjson.WriteError(w, http.StatusBadRequest, "invalid_request")
 			return
 		}
+		segment := 1
+		if p.Segment != nil {
+			segment = *p.Segment
+		}
 		upload.Points = append(upload.Points, Point{
 			RecordedAt: p.RecordedAt, Latitude: *p.Latitude, Longitude: *p.Longitude,
 			AccuracyMeters: *p.AccuracyMeters, AltitudeMeters: p.AltitudeMeters, SpeedMPS: p.SpeedMPS,
+			Segment: segment,
 		})
 	}
 	user, _ := authhandler.UserFromContext(r.Context())
@@ -206,6 +214,7 @@ func toSummaryResponse(s Summary) summaryResponse {
 	return summaryResponse{
 		ID: s.ID, Kind: s.Kind, StartedAt: s.StartedAt.UTC(), EndedAt: s.EndedAt.UTC(),
 		DurationSeconds: int64(s.EndedAt.Sub(s.StartedAt) / time.Second),
+		ActiveSeconds:   s.ActiveSeconds,
 		MovingSeconds:   s.MovingSeconds, DistanceMeters: s.DistanceMeters, Quality: s.Quality,
 		PointsReceived: s.PointsReceived, PointsKept: s.PointsKept,
 		RouteStatus: status, RouteExpiresAt: s.RouteExpiresAt.UTC(),

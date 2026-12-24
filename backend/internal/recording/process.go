@@ -26,60 +26,124 @@ const earthRadius = 6_371_008.8 // meters, the mean radius
 
 // processed is the outcome of cleaning a recording's points.
 type processed struct {
-	points        []Point // sorted by time
+	points        []Point // sorted by segment, then time
 	kept          []bool  // per point: used for the route
 	keptCount     int
+	lines         int // segments with at least two kept points, each one line of the route
+	activeSeconds int
 	movingSeconds int
 	quality       Quality
 }
 
-// process sorts the points by time and keeps those that form a plausible route.
-// It drops repeated times, fixes worse than maxAccuracy, jumps faster than
-// maxSpeed, and points within minStep of the last kept point.
+// process sorts the points by segment and time and keeps those that form a
+// plausible route. Within a segment it drops repeated times, fixes worse than
+// maxAccuracy, jumps faster than maxSpeed, and points within minStep of the last
+// kept point. Points in different segments are never joined, so nothing covered
+// during a pause counts.
+//
+// A jump may mean the kept points are wrong rather than the new one, as when the
+// first fix of a segment is far off. Rejected jumps that agree with each other
+// form a candidate track; once it has more points than the track kept so far in
+// the segment, the kept points are dropped and the candidate is kept instead.
 func process(points []Point) processed {
 	sorted := slices.Clone(points)
-	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].RecordedAt.Before(sorted[j].RecordedAt) })
+	sort.SliceStable(sorted, func(i, j int) bool {
+		if sorted[i].Segment != sorted[j].Segment {
+			return sorted[i].Segment < sorted[j].Segment
+		}
+		return sorted[i].RecordedAt.Before(sorted[j].RecordedAt)
+	})
 	result := processed{points: sorted, kept: make([]bool, len(sorted))}
 
-	rejected, last := 0, -1
-	var moving time.Duration
-	for i, p := range sorted {
-		switch {
-		case i > 0 && p.RecordedAt.Equal(sorted[i-1].RecordedAt), p.AccuracyMeters > maxAccuracy:
-			rejected++
-			continue
-		case last < 0:
-			result.kept[i], last = true, i
-			continue
+	var rejected int
+	var moving, active time.Duration
+	// The kept track and the candidate track of the current segment, with the
+	// moving time each adds.
+	var track, candidate []int
+	var trackMoving, candidateMoving time.Duration
+	first := 0
+	endSegment := func(end int) {
+		if end > first {
+			active += sorted[end-1].RecordedAt.Sub(sorted[first].RecordedAt)
 		}
-		step := distance(sorted[last], p)
-		elapsed := p.RecordedAt.Sub(sorted[last].RecordedAt)
-		if step > maxSpeed*elapsed.Seconds() {
-			rejected++
-			continue
+		if len(track) >= 2 {
+			result.lines++
 		}
-		if step < minStep {
-			continue
+		for _, k := range track {
+			result.kept[k] = true
 		}
-		if elapsed <= maxMovingGap {
-			moving += elapsed
-		}
-		result.kept[i], last = true, i
+		moving += trackMoving
+		rejected += len(candidate)
+		track, candidate, trackMoving, candidateMoving, first = nil, nil, 0, 0, end
 	}
+	for i, p := range sorted {
+		if i > 0 && p.Segment != sorted[i-1].Segment {
+			endSegment(i)
+		}
+		if (i > first && p.RecordedAt.Equal(sorted[i-1].RecordedAt)) || p.AccuracyMeters > maxAccuracy {
+			rejected++
+			continue
+		}
+		if len(track) == 0 {
+			track = append(track, i)
+			continue
+		}
+		last := sorted[track[len(track)-1]]
+		step, elapsed := distance(last, p), p.RecordedAt.Sub(last.RecordedAt)
+		if step <= maxSpeed*elapsed.Seconds() {
+			// The point continues the kept track, so any candidate was a glitch.
+			rejected += len(candidate)
+			candidate, candidateMoving = nil, 0
+			if step < minStep {
+				continue
+			}
+			if elapsed <= maxMovingGap {
+				trackMoving += elapsed
+			}
+			track = append(track, i)
+			continue
+		}
+		// A jump: start or extend a candidate track.
+		if len(candidate) == 0 {
+			candidate = append(candidate, i)
+		} else {
+			prev := sorted[candidate[len(candidate)-1]]
+			step, elapsed := distance(prev, p), p.RecordedAt.Sub(prev.RecordedAt)
+			switch {
+			case step > maxSpeed*elapsed.Seconds():
+				rejected += len(candidate)
+				candidate, candidateMoving = []int{i}, 0
+			case step < minStep:
+				continue
+			default:
+				if elapsed <= maxMovingGap {
+					candidateMoving += elapsed
+				}
+				candidate = append(candidate, i)
+			}
+		}
+		if len(candidate) > len(track) {
+			rejected += len(track)
+			track, trackMoving = candidate, candidateMoving
+			candidate, candidateMoving = nil, 0
+		}
+	}
+	endSegment(len(sorted))
 	for _, kept := range result.kept {
 		if kept {
 			result.keptCount++
 		}
 	}
+	result.activeSeconds = int(active / time.Second)
 	result.movingSeconds = int(moving / time.Second)
-	result.quality = quality(sorted, result.keptCount, rejected)
+	result.quality = quality(sorted, result.lines, rejected)
 	return result
 }
 
 // quality grades how well the points describe the route: by the share of points
 // dropped as errors and by the median reported accuracy.
-func quality(points []Point, kept, rejected int) Quality {
-	if kept < 2 {
+func quality(points []Point, lines, rejected int) Quality {
+	if lines == 0 {
 		return QualityNone
 	}
 	accuracies := make([]float64, len(points))

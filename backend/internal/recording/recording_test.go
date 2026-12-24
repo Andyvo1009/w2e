@@ -93,13 +93,14 @@ func TestSaveAndRead(t *testing.T) {
 	recording, err := service.Recording(ctx, walker, saved.ID)
 	require.NoError(t, err)
 	var route struct {
-		Type        string       `json:"type"`
-		Coordinates [][2]float64 `json:"coordinates"`
+		Type        string         `json:"type"`
+		Coordinates [][][2]float64 `json:"coordinates"`
 	}
 	require.NoError(t, json.Unmarshal(recording.Route, &route))
-	assert.Equal(t, "LineString", route.Type)
-	require.Len(t, route.Coordinates, 19)
-	assert.Equal(t, [2]float64{106.7009, 10.7769}, route.Coordinates[0], "GeoJSON lists longitude first")
+	assert.Equal(t, "MultiLineString", route.Type)
+	require.Len(t, route.Coordinates, 1)
+	require.Len(t, route.Coordinates[0], 19)
+	assert.Equal(t, [2]float64{106.7009, 10.7769}, route.Coordinates[0][0], "GeoJSON lists longitude first")
 	_, err = service.Recording(ctx, other, saved.ID)
 	assert.ErrorIs(t, err, ErrNotFound, "another account should not see the route")
 
@@ -210,4 +211,67 @@ func TestHandlerRejectsInvalidRequests(t *testing.T) {
 		assert.Equal(t, http.StatusNotFound, res.Code)
 		assert.JSONEq(t, `{"code":"recording_not_found"}`, res.Body.String())
 	}
+}
+
+func TestPauseIsNotPartOfTheRoute(t *testing.T) {
+	ctx := t.Context()
+	pool := testPool(t)
+	service := NewService(NewPostgresRepo(pool))
+	walker := createUser(t, pool)
+	started := time.Now().Add(-2 * time.Hour).UTC().Truncate(time.Second)
+
+	// 10 steps north, a 10-minute pause while moving about 2 km east, 10 more steps.
+	points := shift(walk(22), started)
+	for i := 11; i < 22; i++ {
+		points[i].Segment = 2
+		points[i].RecordedAt = points[i].RecordedAt.Add(10 * time.Minute)
+		points[i].Longitude += 0.02
+	}
+	saved, err := service.Save(ctx, walker, upload(points, started))
+	require.NoError(t, err)
+	assert.InDelta(t, 220, float64(saved.DistanceMeters), 3, "only the 20 steps count, not the 2 km pause")
+	assert.EqualValues(t, 100, saved.ActiveSeconds)
+	assert.EqualValues(t, 22, saved.PointsKept)
+
+	recording, err := service.Recording(ctx, walker, saved.ID)
+	require.NoError(t, err)
+	var route struct {
+		Type        string         `json:"type"`
+		Coordinates [][][2]float64 `json:"coordinates"`
+	}
+	require.NoError(t, json.Unmarshal(recording.Route, &route))
+	assert.Equal(t, "MultiLineString", route.Type)
+	require.Len(t, route.Coordinates, 2, "one line per segment")
+	assert.Len(t, route.Coordinates[0], 11)
+	assert.Len(t, route.Coordinates[1], 11)
+
+	var segments []int32
+	rows, err := pool.Query(ctx, "SELECT segment FROM recording_points WHERE recording_id = $1 ORDER BY seq", saved.ID)
+	require.NoError(t, err)
+	for rows.Next() {
+		var segment int32
+		require.NoError(t, rows.Scan(&segment))
+		segments = append(segments, segment)
+	}
+	require.NoError(t, rows.Err())
+	require.Len(t, segments, 22)
+	assert.EqualValues(t, 1, segments[10])
+	assert.EqualValues(t, 2, segments[11])
+}
+
+func TestWrongFirstFixDoesNotAddDistance(t *testing.T) {
+	ctx := t.Context()
+	pool := testPool(t)
+	service := NewService(NewPostgresRepo(pool))
+	walker := createUser(t, pool)
+	started := time.Now().Add(-2 * time.Hour).UTC().Truncate(time.Second)
+
+	points := shift(walk(40), started)
+	points[0].Longitude += 0.02
+	points[0].AccuracyMeters = 40
+	saved, err := service.Save(ctx, walker, upload(points, started))
+	require.NoError(t, err)
+	assert.InDelta(t, 38*11.06, float64(saved.DistanceMeters), 3, "the 2 km first fix should not count")
+	assert.EqualValues(t, 39, saved.PointsKept)
+	assert.Equal(t, QualityGood, saved.Quality)
 }

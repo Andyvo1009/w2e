@@ -18,54 +18,59 @@ func NewPostgresRepo(db *pgxpool.Pool) *PostgresRepo {
 }
 
 const summaryColumns = `
-	r.id::text, r.kind, r.started_at, r.ended_at, r.moving_seconds, r.distance_meters, r.quality,
+	r.id::text, r.kind, r.started_at, r.ended_at, r.active_seconds, r.moving_seconds, r.distance_meters, r.quality,
 	r.points_received, r.points_kept, r.route_expires_at, r.route_deleted_at IS NOT NULL
 `
 
 func scanSummary(row pgx.CollectableRow) (Summary, error) {
 	var s Summary
-	err := row.Scan(&s.ID, &s.Kind, &s.StartedAt, &s.EndedAt, &s.MovingSeconds, &s.DistanceMeters, &s.Quality,
+	err := row.Scan(&s.ID, &s.Kind, &s.StartedAt, &s.EndedAt, &s.ActiveSeconds, &s.MovingSeconds, &s.DistanceMeters, &s.Quality,
 		&s.PointsReceived, &s.PointsKept, &s.RouteExpiresAt, &s.RouteDeleted)
 	return s, err
 }
 
-// save stores the recording, its route from the kept points and every point, in
+// save stores the recording, its route of one line per segment and every point, in
 // one transaction. If the ID is already stored for the user it changes nothing and
 // returns the stored summary; for another user it returns ErrIDConflict.
 func (r *PostgresRepo) save(ctx context.Context, userID string, upload Upload, p processed, expiresAt time.Time) (Summary, error) {
 	n := len(p.points)
 	times := make([]time.Time, n)
 	lngs, lats, accuracies := make([]float64, n), make([]float64, n), make([]float64, n)
-	altitudes, speeds := make([]*float64, n), make([]*float64, n)
+	altitudes, speeds, segments := make([]*float64, n), make([]*float64, n), make([]int32, n)
 	var routeLngs, routeLats []float64
+	var routeSegments []int32
 	for i, point := range p.points {
 		times[i], lngs[i], lats[i], accuracies[i] = point.RecordedAt, point.Longitude, point.Latitude, point.AccuracyMeters
-		altitudes[i], speeds[i] = point.AltitudeMeters, point.SpeedMPS
+		altitudes[i], speeds[i], segments[i] = point.AltitudeMeters, point.SpeedMPS, int32(point.Segment)
 		if p.kept[i] {
 			routeLngs, routeLats = append(routeLngs, point.Longitude), append(routeLats, point.Latitude)
+			routeSegments = append(routeSegments, int32(point.Segment))
 		}
 	}
 
 	var summary Summary
 	err := pgx.BeginFunc(ctx, r.db, func(tx pgx.Tx) error {
-		// The distance is measured on the stored line, so the two always agree.
+		// One line per segment with two or more kept points, never joined across a
+		// pause. The distance is measured on the stored route, so the two agree.
 		rows, err := tx.Query(ctx, `
-			WITH line AS (
-				SELECT CASE WHEN cardinality($9::float8[]) >= 2 THEN ST_SetSRID(ST_MakeLine(ARRAY(
-					SELECT ST_MakePoint(p.lng, p.lat)
-					FROM unnest($9::float8[], $10::float8[]) WITH ORDINALITY AS p(lng, lat, n)
-					ORDER BY p.n
-				)), 4326)::geography END AS route
+			WITH kept AS (
+				SELECT p.lng, p.lat, p.segment, p.n
+				FROM unnest($9::float8[], $10::float8[], $13::integer[]) WITH ORDINALITY AS p(lng, lat, segment, n)
+			), lines AS (
+				SELECT segment, ST_MakeLine(ST_MakePoint(lng, lat) ORDER BY n) AS line
+				FROM kept GROUP BY segment HAVING COUNT(*) >= 2
+			), route AS (
+				SELECT ST_SetSRID(ST_Multi(ST_Collect(line ORDER BY segment)), 4326)::geography AS route FROM lines
 			)
-			INSERT INTO recordings AS r (id, user_id, kind, started_at, ended_at, moving_seconds, distance_meters,
-				quality, points_received, points_kept, route, route_expires_at)
-			SELECT $1, $2, $3, $4, $5, $6, COALESCE(ROUND(ST_Length(line.route)), 0)::integer,
-				$7, $8, $11, line.route, $12
-			FROM line
+			INSERT INTO recordings AS r (id, user_id, kind, started_at, ended_at, active_seconds, moving_seconds,
+				distance_meters, quality, points_received, points_kept, route, route_expires_at)
+			SELECT $1, $2, $3, $4, $5, $14, $6, COALESCE(ROUND(ST_Length(route.route)), 0)::integer,
+				$7, $8, $11, route.route, $12
+			FROM route
 			ON CONFLICT (id) DO NOTHING
 			RETURNING `+summaryColumns,
 			upload.ID, userID, string(upload.Kind), upload.StartedAt, upload.EndedAt, p.movingSeconds,
-			string(p.quality), n, routeLngs, routeLats, p.keptCount, expiresAt)
+			string(p.quality), n, routeLngs, routeLats, p.keptCount, expiresAt, routeSegments, p.activeSeconds)
 		if err != nil {
 			return err
 		}
@@ -82,12 +87,12 @@ func (r *PostgresRepo) save(ctx context.Context, userID string, upload Upload, p
 			return err
 		}
 		_, err = tx.Exec(ctx, `
-			INSERT INTO recording_points (recording_id, seq, recorded_at, location, accuracy_meters, altitude_meters, speed_mps, kept)
-			SELECT $1, p.n - 1, p.recorded_at, ST_SetSRID(ST_MakePoint(p.lng, p.lat), 4326)::geography,
+			INSERT INTO recording_points (recording_id, seq, segment, recorded_at, location, accuracy_meters, altitude_meters, speed_mps, kept)
+			SELECT $1, p.n - 1, p.segment, p.recorded_at, ST_SetSRID(ST_MakePoint(p.lng, p.lat), 4326)::geography,
 				p.accuracy, p.altitude, p.speed, p.kept
-			FROM unnest($2::timestamptz[], $3::float8[], $4::float8[], $5::float8[], $6::float8[], $7::float8[], $8::boolean[])
-				WITH ORDINALITY AS p(recorded_at, lng, lat, accuracy, altitude, speed, kept, n)
-		`, upload.ID, times, lngs, lats, accuracies, altitudes, speeds, p.kept)
+			FROM unnest($2::timestamptz[], $3::float8[], $4::float8[], $5::float8[], $6::float8[], $7::float8[], $8::boolean[], $9::integer[])
+				WITH ORDINALITY AS p(recorded_at, lng, lat, accuracy, altitude, speed, kept, segment, n)
+		`, upload.ID, times, lngs, lats, accuracies, altitudes, speeds, p.kept, segments)
 		return err
 	})
 	return summary, err
@@ -119,7 +124,7 @@ func (r *PostgresRepo) recording(ctx context.Context, userID, id string) (Record
 	recording, err := pgx.CollectExactlyOneRow(rows, func(row pgx.CollectableRow) (Recording, error) {
 		var rec Recording
 		var route *string
-		err := row.Scan(&rec.ID, &rec.Kind, &rec.StartedAt, &rec.EndedAt, &rec.MovingSeconds, &rec.DistanceMeters, &rec.Quality,
+		err := row.Scan(&rec.ID, &rec.Kind, &rec.StartedAt, &rec.EndedAt, &rec.ActiveSeconds, &rec.MovingSeconds, &rec.DistanceMeters, &rec.Quality,
 			&rec.PointsReceived, &rec.PointsKept, &rec.RouteExpiresAt, &rec.RouteDeleted, &route)
 		if route != nil {
 			rec.Route = []byte(*route)

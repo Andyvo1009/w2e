@@ -19,8 +19,10 @@ const (
 	// route is not stored only to be deleted soon after.
 	maxUploadDelay = 30 * 24 * time.Hour
 	// clockSkew allows for device clocks that run a little fast or slow.
-	clockSkew  = 5 * time.Minute
-	purgeBatch = 500
+	clockSkew = 5 * time.Minute
+	// maxSegments bounds how many times one recording can be paused and resumed.
+	maxSegments = 1_000
+	purgeBatch  = 500
 )
 
 type Service struct {
@@ -115,6 +117,7 @@ func (s *Service) validate(u Upload) error {
 	for _, p := range u.Points {
 		if !finite(p.Latitude) || math.Abs(p.Latitude) > 90 || !finite(p.Longitude) || math.Abs(p.Longitude) > 180 ||
 			!finite(p.AccuracyMeters) || p.AccuracyMeters <= 0 || p.AccuracyMeters > 10_000 ||
+			p.Segment < 1 || p.Segment > maxSegments ||
 			p.RecordedAt.Before(u.StartedAt.Add(-time.Minute)) || p.RecordedAt.After(u.EndedAt.Add(time.Minute)) ||
 			(p.AltitudeMeters != nil && (!finite(*p.AltitudeMeters) || math.Abs(*p.AltitudeMeters) > 10_000)) ||
 			(p.SpeedMPS != nil && (!finite(*p.SpeedMPS) || *p.SpeedMPS < 0 || *p.SpeedMPS > 100)) {

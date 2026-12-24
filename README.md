@@ -538,16 +538,24 @@ stored recording unchanged. Uploads are limited to 10 a minute.
   "ended_at": "2026-12-24T00:42:10Z",
   "points": [
     {"recorded_at": "2026-12-24T00:00:05Z", "latitude": 10.7769, "longitude": 106.7009,
-     "accuracy_meters": 8, "altitude_meters": null, "speed_mps": 1.4}
+     "accuracy_meters": 8, "altitude_meters": null, "speed_mps": 1.4, "segment": 1}
   ]
 }
 ```
 
-The server sorts the points by time and keeps those that form a plausible route. It
-drops repeated times, fixes with a reported accuracy worse than 50 m, jumps faster than
-12 m/s, and points within 3 m of the last kept point, which is how standing still
-looks. Gaps over 30 seconds count as pauses. Distance is measured by PostGIS on the
-kept line. These rules only shape the route; they never change points or flags.
+`segment` numbers the stretches between pauses, from 1 (omitted means 1, at most 1,000).
+The app starts a new segment whenever it resumes after a pause, after being closed, or
+after location access returns. Points in different segments are never joined, so
+whatever happens during a pause adds no distance.
+
+The server sorts the points by segment and time and keeps those that form a plausible
+route. Within a segment it drops repeated times, fixes with a reported accuracy worse
+than 50 m, jumps faster than 12 m/s, and points within 3 m of the last kept point, which
+is how standing still looks. When the rejected jumps agree with each other and
+outnumber the points kept so far in the segment, as after a wrong first fix, the earlier
+points are dropped instead. Gaps over 30 seconds count as stops in `moving_seconds`.
+Distance is measured by PostGIS on the kept lines. These rules only shape the route;
+they never change points or flags.
 
 ```json
 {
@@ -556,6 +564,7 @@ kept line. These rules only shape the route; they never change points or flags.
   "started_at": "2026-12-24T00:00:00Z",
   "ended_at": "2026-12-24T00:42:10Z",
   "duration_seconds": 2530,
+  "active_seconds": 2410,
   "moving_seconds": 2390,
   "distance_meters": 3120,
   "quality": "good",
@@ -569,11 +578,14 @@ kept line. These rules only shape the route; they never change points or flags.
 `quality` is `good` when at most 10% of points were dropped as errors and the median
 accuracy is 15 m or better, `poor` when over 30% were dropped or the median is worse
 than 30 m, `fair` otherwise, and `none` with fewer than two usable points. `route_status`
-is `stored`, `none` (no route) or `deleted`.
+is `stored`, `none` (no route) or `deleted`. `duration_seconds` runs from `started_at` to
+`ended_at`, pauses included; `active_seconds` adds up each segment from its first point
+to its last, so it leaves pauses out like the app's timer.
 
 `GET /api/v1/recordings` lists recordings newest first, with `limit` 1 to 50 (default
 20) and `cursor` from `next_cursor`. `GET /api/v1/recordings/{id}` adds `route`, a
-GeoJSON `LineString` of the kept points with longitude first, or `null`.
+GeoJSON `MultiLineString` with one line per segment of two or more kept points, longitude
+first, or `null`.
 `DELETE /api/v1/recordings/{id}` deletes the recording, its route and its points, and
 returns 204. Another account's recording returns 404 `recording_not_found`; an `id` used
 by another account returns 409 `idempotency_conflict`.

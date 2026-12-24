@@ -21,6 +21,7 @@ func walk(n int) []Point {
 			Latitude:       10.7769 + float64(i)*0.0001,
 			Longitude:      106.7009,
 			AccuracyMeters: 8,
+			Segment:        1,
 		}
 	}
 	return points
@@ -37,6 +38,8 @@ func TestProcess(t *testing.T) {
 	t.Run("a clean walk keeps every point", func(t *testing.T) {
 		p := process(walk(13))
 		assert.Equal(t, 13, p.keptCount)
+		assert.Equal(t, 1, p.lines)
+		assert.Equal(t, 60, p.activeSeconds)
 		assert.Equal(t, 60, p.movingSeconds)
 		assert.Equal(t, QualityGood, p.quality)
 	})
@@ -82,6 +85,77 @@ func TestProcess(t *testing.T) {
 		assert.Equal(t, 10, p.movingSeconds, "a 155 s stop should count as a pause")
 	})
 
+	t.Run("a pause starts a new line and its time is left out", func(t *testing.T) {
+		// Walk 5 points, pause 10 minutes while moving about 500 m, walk 5 more.
+		points := walk(10)
+		for i := 5; i < 10; i++ {
+			points[i].Segment = 2
+			points[i].RecordedAt = points[i].RecordedAt.Add(10 * time.Minute)
+			points[i].Latitude += 0.0045
+		}
+		p := process(points)
+		assert.Equal(t, 10, p.keptCount, "the first point after the pause is no GPS jump")
+		assert.Equal(t, 2, p.lines)
+		assert.Equal(t, 40, p.activeSeconds, "two segments of 20 s each")
+		assert.Equal(t, 40, p.movingSeconds)
+		assert.Equal(t, QualityGood, p.quality)
+	})
+
+	t.Run("segments are ordered by number, then time", func(t *testing.T) {
+		points := walk(4)
+		points[0].Segment, points[1].Segment = 2, 2
+		points[0].RecordedAt, points[1].RecordedAt = start.Add(time.Hour), start.Add(time.Hour+5*time.Second)
+		p := process(points)
+		require.Len(t, p.points, 4)
+		assert.Equal(t, []int{1, 1, 2, 2}, []int{p.points[0].Segment, p.points[1].Segment, p.points[2].Segment, p.points[3].Segment})
+	})
+
+	t.Run("a segment of one point adds no line", func(t *testing.T) {
+		points := walk(4)
+		points[3].Segment = 2
+		p := process(points)
+		assert.Equal(t, 1, p.lines)
+		assert.Equal(t, 10, p.activeSeconds)
+	})
+
+	t.Run("a wrong first fix is dropped, not the walk after it", func(t *testing.T) {
+		points := walk(40)
+		points[0].Longitude += 0.02 // about 2 km off
+		points[0].AccuracyMeters = 40
+		p := process(points)
+		assert.False(t, p.kept[0])
+		assert.Equal(t, 39, p.keptCount)
+		assert.Equal(t, 190, p.movingSeconds)
+		assert.Equal(t, QualityGood, p.quality)
+	})
+
+	t.Run("a wrong first fix of a later segment is dropped too", func(t *testing.T) {
+		points := walk(20)
+		for i := 10; i < 20; i++ {
+			points[i].Segment = 2
+		}
+		points[10].Latitude += 0.02
+		points[11].Latitude += 0.02 // two bad fixes that agree, then good ones
+		p := process(points)
+		assert.False(t, p.kept[10])
+		assert.False(t, p.kept[11])
+		assert.Equal(t, 18, p.keptCount)
+		assert.Equal(t, 2, p.lines)
+	})
+
+	t.Run("a glitch mid-walk does not replace the walk", func(t *testing.T) {
+		points := walk(30)
+		for i := 10; i < 13; i++ {
+			points[i].Longitude += 0.01 // three agreeing fixes 1 km off
+		}
+		p := process(points)
+		assert.Equal(t, 27, p.keptCount)
+		for i := 10; i < 13; i++ {
+			assert.False(t, p.kept[i])
+		}
+		assert.True(t, p.kept[29])
+	})
+
 	t.Run("quality", func(t *testing.T) {
 		assert.Equal(t, QualityNone, process(nil).quality)
 		assert.Equal(t, QualityNone, process(walk(1)).quality)
@@ -124,6 +198,8 @@ func TestValidate(t *testing.T) {
 		"accuracy":            func(u *Upload) { u.Points[0].AccuracyMeters = 0 },
 		"point before start":  func(u *Upload) { u.Points[0].RecordedAt = start.Add(-2 * time.Minute) },
 		"point after the end": func(u *Upload) { u.Points[0].RecordedAt = start.Add(time.Hour + 2*time.Minute) },
+		"segment zero":        func(u *Upload) { u.Points[0].Segment = 0 },
+		"too many segments":   func(u *Upload) { u.Points[0].Segment = maxSegments + 1 },
 		"altitude":            func(u *Upload) { u.Points[0].AltitudeMeters = &nan },
 		"speed":               func(u *Upload) { u.Points[0].SpeedMPS = &negative },
 	} {

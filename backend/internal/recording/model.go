@@ -40,6 +40,9 @@ type Point struct {
 	AccuracyMeters float64  // horizontal, as the device reports it
 	AltitudeMeters *float64 // nil when unknown
 	SpeedMPS       *float64 // nil when unknown
+	// Segment numbers the stretches between pauses, from 1. Points in different
+	// segments are never joined.
+	Segment int
 }
 
 // Upload is a finished recording as the app sends it.
@@ -57,6 +60,7 @@ type Summary struct {
 	Kind           Kind
 	StartedAt      time.Time
 	EndedAt        time.Time
+	ActiveSeconds  int32
 	MovingSeconds  int32
 	DistanceMeters int32
 	Quality        Quality
@@ -66,8 +70,8 @@ type Summary struct {
 	RouteDeleted   bool // the retention period passed and the route and points are gone
 }
 
-// Recording is a summary with its route as a GeoJSON LineString, which is nil
-// when there is no route.
+// Recording is a summary with its route as a GeoJSON MultiLineString, one line
+// per segment, which is nil when there is no route.
 type Recording struct {
 	Summary
 	Route json.RawMessage
