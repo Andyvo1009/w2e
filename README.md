@@ -405,6 +405,22 @@ in development.
 - Android: Health Connect is built in from Android 14 and is a Google Play app before
   that. Another app has to share steps with it.
 
+### Recording a walk or run
+
+The app records a route only after the user taps **Bắt đầu** on the recording screen, and
+turns location off when they pause or finish. It asks for location access while using the
+app, not all the time. iOS shows the location indicator and Android shows a notification
+while a recording continues in the background.
+
+- Recordings stay in a SQLite database on the phone. The app does not upload them yet.
+  Signing out finishes the current one, and deleting the account deletes that account's
+  recordings from the phone.
+- If the app is closed during a recording, the recording is paused at its last location
+  and the user can continue or finish it. The app does not record while it is closed.
+- The distance on screen is an estimate. Recording does not change the points a user earns.
+- Recording needs a native build. In the iOS simulator, choose a moving location under
+  **Features > Location**, or run `xcrun simctl location booted start`.
+
 ### Step sync
 
 `POST /api/v1/health/sync` saves daily step totals from one device, for today and up

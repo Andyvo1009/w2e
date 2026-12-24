@@ -18,7 +18,8 @@
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
-        "android.permission.health.READ_STEPS"
+        "android.permission.health.READ_STEPS",
+        "android.permission.POST_NOTIFICATIONS"
       ]
     },
     "web": {
@@ -51,7 +52,19 @@
           "background": false
         }
       ],
-      "react-native-health-connect"
+      "react-native-health-connect",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Walk & Earn ghi lại quãng đường khi bạn bắt đầu một buổi đi bộ hoặc chạy bộ, và dừng khi bạn tạm dừng hoặc kết thúc.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "motionUsagePermission": false,
+          "locationFullAccuracyPermission": false,
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
