@@ -171,8 +171,33 @@ make revoke-operator EMAIL=ops@example.com
 The address matches regardless of case. If you signed in with both Google and
 email using that address, both accounts change. The command prints the changed
 accounts, or `UPDATE 0` when none match. `GET /api/v1/admin/me` returns
-`{"id":"...","email":"...","role":"operator"}` for an operator. Admin pages
-(#18) will add a browser sign-in that uses the same role check.
+`{"id":"...","email":"...","role":"operator"}` for an operator.
+
+### Admin pages
+
+Operators manage partners, campaigns and voucher codes at `/admin` on the API's
+address, for example `http://localhost:8080/admin`. The pages use the same role check
+as the admin endpoints, and a sign-in lasts 12 hours. Changing a password or revoking
+operator access ends it.
+
+Operators sign in with email and password. The Google button also appears when
+`GOOGLE_CLIENT_ID` is set. It works only after you add these to that OAuth web client
+in the Google Cloud console, for each address the pages run on:
+
+| Setting | Value |
+| --- | --- |
+| Authorized JavaScript origins | `https://<api host>` |
+| Authorized redirect URIs | `https://<api host>/admin/login/google` |
+
+- **Campaigns:** a new campaign is hidden until an operator turns it on. Edits apply to
+  later redemptions; codes already redeemed keep their price and expiry. A campaign's
+  partner cannot change.
+- **Codes:** paste codes or upload a `.txt` or `.csv` file with one code per line, up to
+  10,000 at a time. One bad line rejects the whole import. Codes the partner already
+  has, in this or another campaign, are skipped, so an import can be repeated.
+- **Stock:** pages show how many codes are left and redeemed, never the saved codes.
+
+Dates are in Vietnam time. Outside `localhost` and `127.0.0.1` the pages need HTTPS.
 
 ### Abuse limits and step review
 

@@ -1,0 +1,116 @@
+{{define "error"}}{{with .}}<p class="error" role="alert">{{.}}</p>{{end}}{{end}}
+{{define "content"}}
+{{$form := .Data.Form}}{{$errors := .Data.Errors}}{{$saved := .Data.Saved}}
+<p><a href="/admin/campaigns">← Chiến dịch</a></p>
+<div class="heading">
+  <h1>{{.Title}}</h1>
+  {{with $saved}}<span class="status {{.Status.Style}}">{{.Status.Label}}</span>{{end}}
+</div>
+
+{{with $saved}}
+<section>
+  <h2>Kho mã</h2>
+  <dl class="stock">
+    <div><dt>Còn lại</dt><dd>{{count .CodesLeft}}</dd></div>
+    <div><dt>Đã đổi</dt><dd>{{count .CodesAssigned}}</dd></div>
+  </dl>
+  {{with $.Data.ImportNote}}<p class="notice" role="status">{{.}}</p>{{end}}
+  <form method="post" action="/admin/campaigns/{{.ID}}/codes" enctype="multipart/form-data">
+    <label for="codes">Dán mã, mỗi dòng một mã</label>
+    <textarea id="codes" name="codes" rows="5" spellcheck="false" autocomplete="off">{{$.Data.Codes}}</textarea>
+    <label for="file">Hoặc chọn tệp .txt hay .csv chỉ có một cột mã</label>
+    <input id="file" name="file" type="file" accept=".txt,.csv,text/plain,text/csv">
+    <p class="muted">Tối đa {{count $.Data.MaxCodes}} mã mỗi lần. Mã trùng sẽ được bỏ qua.</p>
+    {{template "error" $.Data.ImportError}}
+    <button>Nhập mã</button>
+  </form>
+</section>
+
+<section>
+  <h2>{{if .Active}}Tắt chiến dịch{{else}}Bật chiến dịch{{end}}</h2>
+  <form method="post" action="/admin/campaigns/{{.ID}}/active">
+    {{if .Active}}
+    <p>Người dùng sẽ không còn thấy và không đổi được ưu đãi này. Mã đã đổi vẫn dùng được.</p>
+    <button class="danger" name="active" value="false">Tắt chiến dịch</button>
+    {{else}}
+    <p>{{if .CodesLeft}}Người dùng sẽ thấy ưu đãi này trong thời gian diễn ra.{{else}}Chiến dịch chưa có mã nào còn lại, nên người dùng sẽ thấy ưu đãi đã hết.{{end}}</p>
+    <button name="active" value="true">Bật chiến dịch</button>
+    {{end}}
+  </form>
+</section>
+{{end}}
+
+<section>
+  <h2>Thông tin ưu đãi</h2>
+  {{if $errors}}<p class="error" role="alert">Chưa lưu. Hãy sửa các mục được đánh dấu.</p>{{end}}
+  {{if and (not $saved) (not .Data.Partners)}}
+  <p>Hãy <a href="/admin/partners">thêm đối tác</a> trước khi tạo chiến dịch.</p>
+  {{else}}
+  <form method="post" action="/admin/campaigns{{with $saved}}/{{.ID}}{{end}}">
+    {{if $saved}}
+    <p>Đối tác: <strong>{{$saved.Partner}}</strong></p>
+    <p class="muted">Thay đổi chỉ áp dụng cho lượt đổi mới. Mã đã đổi giữ nguyên số điểm và hạn dùng.</p>
+    {{else}}
+    <input type="hidden" name="id" value="{{$form.ID}}">
+    <label for="partner_id">Đối tác</label>
+    <select id="partner_id" name="partner_id" required>
+      <option value="">Chọn đối tác</option>
+      {{range .Data.Partners}}<option value="{{.ID}}"{{if eq .ID $form.PartnerID}} selected{{end}}>{{.Name}}</option>{{end}}
+    </select>
+    {{template "error" index $errors "partner_id"}}
+    {{end}}
+
+    <label for="title">Tên ưu đãi</label>
+    <input id="title" name="title" required maxlength="100" value="{{$form.Title}}">
+    {{template "error" index $errors "title"}}
+
+    <label for="description">Mô tả (không bắt buộc)</label>
+    <textarea id="description" name="description" rows="3">{{$form.Description}}</textarea>
+    {{template "error" index $errors "description"}}
+
+    <div class="columns">
+      <div>
+        <label for="category">Danh mục</label>
+        <select id="category" name="category" required>
+          <option value="">Chọn danh mục</option>
+          {{range .Data.Categories}}<option value="{{.Value}}"{{if eq .Value $form.Category}} selected{{end}}>{{.Label}}</option>{{end}}
+        </select>
+        {{template "error" index $errors "category"}}
+      </div>
+      <div>
+        <label for="points_price">Giá (điểm)</label>
+        <input id="points_price" name="points_price" type="number" min="1" max="1000000" step="1" required value="{{$form.PointsPrice}}">
+        {{template "error" index $errors "points_price"}}
+      </div>
+      <div>
+        <label for="valid_days">Hạn dùng sau khi đổi (ngày)</label>
+        <input id="valid_days" name="valid_days" type="number" min="1" max="3650" step="1" required value="{{$form.ValidDays}}">
+        {{template "error" index $errors "valid_days"}}
+      </div>
+    </div>
+
+    <label for="terms">Điều kiện sử dụng</label>
+    <textarea id="terms" name="terms" rows="4" required>{{$form.Terms}}</textarea>
+    {{template "error" index $errors "terms"}}
+
+    <label for="image_url">Địa chỉ ảnh (không bắt buộc)</label>
+    <input id="image_url" name="image_url" type="url" placeholder="https://" value="{{$form.ImageURL}}">
+    {{template "error" index $errors "image_url"}}
+
+    <div class="columns">
+      <div>
+        <label for="starts_at">Bắt đầu (giờ Việt Nam)</label>
+        <input id="starts_at" name="starts_at" type="datetime-local" required value="{{$form.StartsAt}}">
+        {{template "error" index $errors "starts_at"}}
+      </div>
+      <div>
+        <label for="ends_at">Kết thúc (để trống nếu không có)</label>
+        <input id="ends_at" name="ends_at" type="datetime-local" value="{{$form.EndsAt}}">
+        {{template "error" index $errors "ends_at"}}
+      </div>
+    </div>
+    <button>{{if $saved}}Lưu thay đổi{{else}}Tạo chiến dịch{{end}}</button>
+  </form>
+  {{end}}
+</section>
+{{end}}

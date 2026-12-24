@@ -1,0 +1,20 @@
+{{define "head"}}{{if .Data.GoogleClientID}}<script src="https://accounts.google.com/gsi/client" async></script>{{end}}{{end}}
+{{define "content"}}
+<div class="login">
+  <h1>Trang vận hành</h1>
+  <p class="muted">Chỉ dành cho nhân viên vận hành Walk &amp; Earn.</p>
+  {{with .Data.Error}}<p class="error" role="alert">{{.}}</p>{{end}}
+  {{if .Data.GoogleClientID}}
+  <div id="g_id_onload" data-client_id="{{.Data.GoogleClientID}}" data-login_uri="{{.Data.GoogleLoginURL}}" data-ux_mode="redirect" data-auto_prompt="false"></div>
+  <div class="g_id_signin" data-type="standard" data-size="large" data-text="signin_with" data-locale="vi"></div>
+  <p class="muted">Hoặc dùng email và mật khẩu:</p>
+  {{end}}
+  <form method="post" action="/admin/login">
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" autocomplete="username" required value="{{.Data.Email}}">
+    <label for="password">Mật khẩu</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <button>Đăng nhập</button>
+  </form>
+</div>
+{{end}}

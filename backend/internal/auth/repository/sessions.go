@@ -102,3 +102,29 @@ func (r *Postgres) RevokeSession(ctx context.Context, hash []byte) error {
 	_, err := r.db.Exec(ctx, `DELETE FROM auth_sessions WHERE refresh_hash = $1`, hash)
 	return err
 }
+
+// SessionByHash reads a session and its user's current role without rotating it.
+func (r *Postgres) SessionByHash(ctx context.Context, hash []byte) (service.SessionRecord, error) {
+	var session service.SessionRecord
+	err := r.db.QueryRow(ctx, `
+		SELECT s.id::text, u.id::text, COALESCE(u.email, ''), COALESCE(u.full_name, ''), u.daily_step_goal, u.role
+		FROM auth_sessions s JOIN users u ON u.id = s.user_id
+		WHERE s.refresh_hash = $1 AND s.expires_at > NOW()
+	`, hash).Scan(&session.ID, &session.User.ID, &session.User.Email, &session.User.FullName, &session.User.DailyStepGoal, &session.Role)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return service.SessionRecord{}, service.ErrInvalidSession
+	}
+	return session, err
+}
+
+// ReplaceSession gives a session a new token and expiry. The previous token stops working.
+func (r *Postgres) ReplaceSession(ctx context.Context, previous, next []byte, expiresAt time.Time) error {
+	tag, err := r.db.Exec(ctx, `
+		UPDATE auth_sessions SET refresh_hash = $2, expires_at = $3
+		WHERE refresh_hash = $1 AND expires_at > NOW()
+	`, previous, next, expiresAt)
+	if err == nil && tag.RowsAffected() == 0 {
+		return service.ErrInvalidSession
+	}
+	return err
+}

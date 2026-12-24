@@ -12,6 +12,8 @@ type Store interface {
 	RotateSession(ctx context.Context, previous, next []byte) (SessionRecord, error)
 	SessionUser(ctx context.Context, sessionID, userID string) (User, Role, error)
 	RevokeSession(ctx context.Context, hash []byte) error
+	SessionByHash(ctx context.Context, hash []byte) (SessionRecord, error)
+	ReplaceSession(ctx context.Context, previous, next []byte, expiresAt time.Time) error
 
 	SaveEmailCode(ctx context.Context, email, purpose string, hash []byte, ttl, cooldown time.Duration) error
 	ConsumeEmailCode(ctx context.Context, email, purpose string, hash []byte) error
