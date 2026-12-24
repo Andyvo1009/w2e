@@ -93,6 +93,11 @@
     <textarea id="terms" name="terms" rows="4" required>{{$form.Terms}}</textarea>
     {{template "error" index $errors "terms"}}
 
+    <label for="unit_cost_vnd">Chi phí mỗi mã đã đổi (VND, không bắt buộc)</label>
+    <input id="unit_cost_vnd" name="unit_cost_vnd" inputmode="numeric" maxlength="20" value="{{$form.UnitCost}}" aria-describedby="unit_cost_hint">
+    <p class="muted" id="unit_cost_hint">Số tiền trả đối tác cho mỗi mã người dùng đổi. Dùng để tính chi phí thưởng trong báo cáo.</p>
+    {{template "error" index $errors "unit_cost_vnd"}}
+
     <label for="image_url">Địa chỉ ảnh (không bắt buộc)</label>
     <input id="image_url" name="image_url" type="url" placeholder="https://" value="{{$form.ImageURL}}">
     {{template "error" index $errors "image_url"}}

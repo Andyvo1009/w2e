@@ -17,6 +17,7 @@ import (
 	_ "time/tzdata" // minimal server images may lack time zone data
 
 	"github.com/Andyvo1009/w2e/backend/internal/activity"
+	"github.com/Andyvo1009/w2e/backend/internal/analytics"
 	"github.com/Andyvo1009/w2e/backend/internal/auth/service"
 	"github.com/Andyvo1009/w2e/backend/internal/earning"
 	"github.com/Andyvo1009/w2e/backend/internal/voucher"
@@ -37,11 +38,12 @@ var stylesheet []byte
 
 // Services are the features whose data the operator pages show and change.
 type Services struct {
-	Auth     *service.Service
-	Vouchers *voucher.Service
-	Activity *activity.Service
-	Wallet   *wallet.Service
-	Earning  *earning.Service
+	Auth      *service.Service
+	Vouchers  *voucher.Service
+	Activity  *activity.Service
+	Wallet    *wallet.Service
+	Earning   *earning.Service
+	Analytics *analytics.Service
 }
 
 type Handler struct {
@@ -50,6 +52,7 @@ type Handler struct {
 	activity       *activity.Service
 	wallet         *wallet.Service
 	earning        *earning.Service
+	analytics      *analytics.Service
 	googleClientID string
 	location       *time.Location
 	pages          map[string]*template.Template
@@ -63,15 +66,16 @@ func NewHandler(services Services, googleClientID string) (*Handler, error) {
 	}
 	h := &Handler{
 		auth: services.Auth, vouchers: services.Vouchers, activity: services.Activity,
-		wallet: services.Wallet, earning: services.Earning,
+		wallet: services.Wallet, earning: services.Earning, analytics: services.Analytics,
 		googleClientID: googleClientID, location: location, pages: map[string]*template.Template{},
 	}
-	for _, name := range []string{"login", "campaigns", "campaign", "partners", "users", "user", "error"} {
+	for _, name := range []string{"login", "campaigns", "campaign", "partners", "users", "user", "analytics", "error"} {
 		page, err := template.New("layout.html").Funcs(template.FuncMap{
-			"count":  formatCount,
-			"points": func(value int32) string { return formatCount(int(value)) },
-			"signed": formatSigned,
-			"held":   func(value int64) string { return formatCount(int(value)) },
+			"count":   formatCount,
+			"points":  func(value int32) string { return formatCount(int(value)) },
+			"signed":  formatSigned,
+			"held":    func(value int64) string { return formatCount(int(value)) },
+			"count64": func(value int64) string { return formatCount(int(value)) },
 			// Times show in the pilot's zone. Earning days are dates already.
 			"time": func(value time.Time) string { return value.In(location).Format("02/01/2006 15:04") },
 			"day":  func(value time.Time) string { return value.Format("02/01/2006") },
@@ -118,6 +122,7 @@ func (h *Handler) Register(r chi.Router) {
 			r.Get("/partners", h.partnerList)
 			r.Post("/partners", h.createPartner)
 			r.Post("/partners/{id}", h.renamePartner)
+			r.Get("/analytics", h.analyticsPage)
 			r.Get("/users", h.userList)
 			r.Get("/users/{id}", h.userPage)
 			r.Post("/users/{id}/earning", h.setEarning)

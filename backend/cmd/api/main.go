@@ -12,6 +12,7 @@ import (
 
 	"github.com/Andyvo1009/w2e/backend/internal/activity"
 	"github.com/Andyvo1009/w2e/backend/internal/admin"
+	"github.com/Andyvo1009/w2e/backend/internal/analytics"
 	authhandler "github.com/Andyvo1009/w2e/backend/internal/auth/handler"
 	authrepo "github.com/Andyvo1009/w2e/backend/internal/auth/repository"
 	authservice "github.com/Andyvo1009/w2e/backend/internal/auth/service"
@@ -54,6 +55,7 @@ func run(ctx context.Context) error {
 	var walletHandler *wallet.Handler
 	var voucherHandler *voucher.Handler
 	var adminHandler *admin.Handler
+	var analyticsService *analytics.Service
 	if authConfig.JWTSecret != "" {
 		verifier := authservice.NewGoogleVerifier(authConfig.GoogleClientID)
 		auth := authservice.New(authrepo.New(db), authConfig.JWTSecret, verifier)
@@ -77,8 +79,13 @@ func run(ctx context.Context) error {
 		walletHandler = wallet.NewHandler(walletService)
 		voucherService := voucher.NewService(voucher.NewPostgresRepo(db), walletService)
 		voucherHandler = voucher.NewHandler(voucherService)
+		analyticsService, err = analytics.NewService(analytics.NewPostgresRepo(db))
+		if err != nil {
+			return fmt.Errorf("set up analytics: %w", err)
+		}
 		adminHandler, err = admin.NewHandler(admin.Services{
 			Auth: auth, Vouchers: voucherService, Activity: activityService, Wallet: walletService, Earning: earningService,
+			Analytics: analyticsService,
 		}, authConfig.GoogleClientID)
 		if err != nil {
 			return fmt.Errorf("set up admin pages: %w", err)
@@ -87,7 +94,7 @@ func run(ctx context.Context) error {
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           server.NewRouter(authHandler, activityHandler, walletHandler, voucherHandler, adminHandler),
+		Handler:           server.NewRouter(authHandler, activityHandler, walletHandler, voucherHandler, adminHandler, analyticsService),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
