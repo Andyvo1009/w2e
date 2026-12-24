@@ -16,23 +16,26 @@ function metersBetween(a: TrackPoint, b: TrackPoint) {
   return 2 * earthRadius * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-// A run of fixes that agree with each other. Fixes counts all of them, standing still included.
-type Path = { last: TrackPoint; meters: number; fixes: number };
+// A run of fixes that agree with each other. Moved is where the last counted move ended, latest is
+// the newest fix, and fixes counts all of them, standing still included.
+type Path = { moved: TrackPoint; latest: TrackPoint; meters: number; fixes: number };
 
 function startPath(point: TrackPoint): Path {
-  return { last: point, meters: 0, fixes: 1 };
+  return { moved: point, latest: point, meters: 0, fixes: 1 };
 }
 
 // Adds the point to the path and returns true, or returns false when reaching it would be a jump.
 // A move counts once it is larger than the error of the fix, so standing still adds no distance.
 function extend(path: Path, point: TrackPoint) {
-  const moved = metersBetween(path.last, point);
-  if (moved >= Math.max(smallestMove, point.accuracy ?? 0)) {
-    const seconds = (point.recordedAt - path.last.recordedAt) / 1000;
-    if (moved > maxMetersPerSecond * seconds) return false;
-    path.meters += moved;
-    path.last = point;
+  const meters = metersBetween(path.moved, point);
+  if (meters >= Math.max(smallestMove, point.accuracy ?? 0)) {
+    // Measured from the newest fix: after standing still, a jump would look slow from the last move.
+    const seconds = (point.recordedAt - path.latest.recordedAt) / 1000;
+    if (metersBetween(path.latest, point) > maxMetersPerSecond * seconds) return false;
+    path.meters += meters;
+    path.moved = point;
   }
+  path.latest = point;
   path.fixes += 1;
   return true;
 }
@@ -45,7 +48,7 @@ export function estimateDistance(points: TrackPoint[]) {
   let other: Path | null = null;
   for (const point of points) {
     if (point.accuracy === null || point.accuracy > usableAccuracy) continue;
-    if (path === null || path.last.segment !== point.segment) {
+    if (path === null || path.latest.segment !== point.segment) {
       total += path?.meters ?? 0;
       path = startPath(point);
       other = null;
