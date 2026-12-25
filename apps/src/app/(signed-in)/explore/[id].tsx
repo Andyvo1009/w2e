@@ -12,7 +12,11 @@ export default function VoucherScreen() {
   return (
     <SafeAreaView style={screenStyles.screen} edges={['top', 'left', 'right']}>
       <StatusBar style="dark" />
-      <VoucherDetail id={id} onBack={() => router.dismissTo('/explore')} />
+      <VoucherDetail
+        id={id}
+        onBack={() => router.dismissTo('/explore')}
+        onRedeemed={(redemptionID) => router.replace({ pathname: '/explore/my-vouchers/[id]', params: { id: redemptionID } })}
+      />
     </SafeAreaView>
   );
 }

@@ -65,3 +65,15 @@ export function fetchMyVouchers(accessToken: string, { cursor, limit, signal }: 
 export function fetchMyVoucher(accessToken: string, id: string, signal?: AbortSignal) {
   return apiRequest<OwnedVoucher>(`redemptions/${encodeURIComponent(id)}`, { accessToken, signal });
 }
+
+type Redemption = { id: string };
+
+// `key` identifies one confirmed redemption. Sending the same request again returns the
+// original redemption, so it is safe after a timeout or a lost response.
+export function redeemVoucher(accessToken: string, voucherID: string, price: number, key: string) {
+  return apiRequest<Redemption>('redemptions', {
+    method: 'POST',
+    accessToken,
+    body: { voucher_id: voucherID, points_price: price, idempotency_key: key },
+  });
+}

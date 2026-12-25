@@ -53,6 +53,7 @@ export const rewardStyles = StyleSheet.create({
   factValue: { fontFamily: font.bold },
   track: { height: spacing.sm, borderRadius: radius.pill, backgroundColor: palette.divider, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: radius.pill, backgroundColor: palette.forest },
+  redeem: { gap: spacing.md },
   eyebrow: { letterSpacing: 1 },
   link: {
     flexDirection: 'row',

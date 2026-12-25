@@ -9,12 +9,17 @@ import { palette, size } from '@/styles/tokens';
 import type { Voucher } from './api';
 import { formatDate, formatPoints } from './format';
 import { Message } from './message';
+import { RedeemAction } from './redeem-action';
 import { rewardStyles } from './styles';
+import { type Redeem, useRedeem } from './use-redeem';
 import { useVoucher } from './use-voucher';
 import { VoucherImage } from './voucher-image';
 
-export function VoucherDetail({ id, onBack }: { id: string; onBack: () => void }) {
-  const { state, retry } = useVoucher(id);
+type Props = { id: string; onBack: () => void; onRedeemed: (redemptionID: string) => void };
+
+export function VoucherDetail({ id, onBack, onRedeemed }: Props) {
+  const { state, retry, reload } = useVoucher(id);
+  const redeem = useRedeem(id, { onRedeemed, onRefused: reload });
 
   return (
     <ScrollView contentContainerStyle={screenStyles.content}>
@@ -43,12 +48,12 @@ export function VoucherDetail({ id, onBack }: { id: string; onBack: () => void }
       {state.status === 'gone' && (
         <Message title="Ưu đãi không còn hiệu lực" body="Hãy xem các ưu đãi khác nhé." action="Xem ưu đãi khác" onPress={onBack} />
       )}
-      {state.status === 'ready' && <Details voucher={state.voucher} balance={state.balance} />}
+      {state.status === 'ready' && <Details voucher={state.voucher} balance={state.balance} redeem={redeem} />}
     </ScrollView>
   );
 }
 
-function Details({ voucher, balance }: { voucher: Voucher; balance: number | null }) {
+function Details({ voucher, balance, redeem }: { voucher: Voucher; balance: number | null; redeem: Redeem }) {
   return (
     <>
       <VoucherImage voucher={voucher} style={rewardStyles.detailImage} />
@@ -70,6 +75,7 @@ function Details({ voucher, balance }: { voucher: Voucher; balance: number | nul
         <Fact label="Hạn sử dụng" value={`${voucher.valid_days} ngày sau khi đổi`} />
       </View>
       {balance !== null && <PointsProgress balance={balance} price={voucher.points_price} />}
+      <RedeemAction voucher={voucher} balance={balance} redeem={redeem} />
       <View>
         <ThemedText accessibilityRole="header" type="caption" style={[textStyles.secondary, rewardStyles.eyebrow]}>ĐIỀU KIỆN</ThemedText>
         <ThemedText type="small">{voucher.terms}</ThemedText>

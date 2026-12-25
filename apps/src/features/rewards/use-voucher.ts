@@ -45,5 +45,5 @@ export function useVoucher(id: string) {
     setState({ status: 'loading' });
     void load();
   }, [load]);
-  return { state, retry };
+  return { state, retry, reload: load };
 }
