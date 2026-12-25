@@ -36,6 +36,19 @@ func (h *Handler) updateProfile(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (h *Handler) completeOnboarding(w http.ResponseWriter, r *http.Request) {
+	user, _ := UserFromContext(r.Context())
+	saved, err := h.auth.CompleteOnboarding(r.Context(), user.ID)
+	switch {
+	case errors.Is(err, service.ErrInvalidSession):
+		httpjson.WriteError(w, http.StatusUnauthorized, "invalid_session")
+	case err != nil:
+		httpjson.WriteError(w, http.StatusInternalServerError, "internal_error")
+	default:
+		httpjson.Write(w, http.StatusOK, saved)
+	}
+}
+
 func (h *Handler) healthConsent(w http.ResponseWriter, r *http.Request) {
 	user, _ := UserFromContext(r.Context())
 	consent, err := h.auth.HealthConsent(r.Context(), user.ID)

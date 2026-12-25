@@ -28,6 +28,8 @@ const navigationTheme = {
 function Routes() {
   const { session, loading } = useAuth();
   const signedIn = session !== null;
+  // Only null counts: the value is missing in a profile saved before this setup existed.
+  const onboarding = session?.user.onboarded_at === null;
   const reducedMotion = useReducedMotion();
   useRecordingSync(session?.user.id ?? null);
   // The splash covers the app until the saved session is checked, so sign-in never flashes before Home.
@@ -40,7 +42,10 @@ function Routes() {
         <Stack.Screen name="sign-in" />
         <Stack.Screen name="email-sign-in" />
       </Stack.Protected>
-      <Stack.Protected guard={signedIn && !loading}>
+      <Stack.Protected guard={signedIn && onboarding && !loading}>
+        <Stack.Screen name="onboarding" />
+      </Stack.Protected>
+      <Stack.Protected guard={signedIn && !onboarding && !loading}>
         <Stack.Screen name="(signed-in)" />
         <Stack.Screen name="record" />
         <Stack.Screen name="activities/index" />

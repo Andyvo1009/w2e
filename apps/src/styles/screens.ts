@@ -16,6 +16,8 @@ export const screenStyles = StyleSheet.create({
   bottom: { flexGrow: 1, justifyContent: 'flex-end', gap: spacing.sm },
   // Actions that stay above the keyboard.
   footer: { alignSelf: 'center', width: '100%', maxWidth: size.contentWidth, paddingHorizontal: spacing.lg, paddingBottom: spacing.lg },
+  // Several actions below a list that scrolls behind them.
+  actions: { paddingTop: spacing.sm, gap: spacing.xs },
   flex: { flex: 1 },
   tight: { gap: spacing.xs },
   spaced: { gap: spacing.md },

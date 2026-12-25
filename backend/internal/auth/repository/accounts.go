@@ -9,13 +9,13 @@ import (
 )
 
 const selectAccount = `
-	SELECT id::text, COALESCE(email, ''), COALESCE(full_name, ''), daily_step_goal, role, created_at
+	SELECT id::text, COALESCE(email, ''), COALESCE(full_name, ''), daily_step_goal, onboarded_at, role, created_at
 	FROM users
 `
 
 func scanAccount(row pgx.CollectableRow) (service.Account, error) {
 	var account service.Account
-	err := row.Scan(&account.ID, &account.Email, &account.FullName, &account.DailyStepGoal, &account.Role, &account.CreatedAt)
+	err := row.Scan(&account.ID, &account.Email, &account.FullName, &account.DailyStepGoal, &account.OnboardedAt, &account.Role, &account.CreatedAt)
 	return account, err
 }
 

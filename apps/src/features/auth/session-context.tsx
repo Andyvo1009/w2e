@@ -5,7 +5,7 @@ import { ApiError, connectSession, refreshEarly } from '@/api/client';
 import { deleteUserRecordings, finishRecording } from '@/features/recording/recorder';
 import { writeRewardGoal } from '@/features/rewards/reward-goal-store';
 
-import { deleteCurrentAccount, exchangeEmailPassword, exchangeGoogleToken, refreshSession, revokeSession, saveProfile } from './api';
+import { deleteCurrentAccount, exchangeEmailPassword, exchangeGoogleToken, refreshSession, revokeSession, saveOnboarded, saveProfile } from './api';
 import type { AuthUser, ProfileUpdate, Session } from './dto';
 import { clearGoogleSignIn, getGoogleIDToken } from './google';
 import { notifyReconnected } from './session-changes';
@@ -26,6 +26,7 @@ type AuthContextValue = {
   signIn: () => Promise<void>;
   signInWithPassword: (email: string, password: string) => Promise<void>;
   updateProfile: (profile: ProfileUpdate) => Promise<AuthUser>;
+  completeOnboarding: () => Promise<AuthUser>;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;
 };
@@ -164,13 +165,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (sessionRef.current && isExpiring(sessionRef.current)) await refresh();
   }
 
-  async function updateProfile(profile: ProfileUpdate) {
+  // Runs a request that returns the changed user, and keeps the result.
+  async function changeUser(request: () => Promise<AuthUser>) {
     if (!session) throw new ApiError(401);
     if (changingAccount.current) throw new Error('An account operation is already running');
     changingAccount.current = true;
     try {
       await prepareRequest();
-      const user = await saveProfile(profile);
+      const user = await request();
       setSession((active) => active?.user.id === user.id ? { ...active, user } : active);
       // The next refresh saves the profile again if this fails.
       await readSavedSession().then((saved) => saved && writeSavedSession({ ...saved, user })).catch(() => undefined);
@@ -179,6 +181,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
       changingAccount.current = false;
     }
   }
+
+  const updateProfile = (profile: ProfileUpdate) => changeUser(() => saveProfile(profile));
+  const completeOnboarding = () => changeUser(saveOnboarded);
 
   const signOut = useCallback(async () => {
     if (changingAccount.current) return;
@@ -226,7 +231,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }
 
   return (
-    <AuthContext.Provider value={{ session, loading, recoveryMessage, accountDeleted, restore, signIn, signInWithPassword, updateProfile, signOut, deleteAccount }}>
+    <AuthContext.Provider value={{ session, loading, recoveryMessage, accountDeleted, restore, signIn, signInWithPassword, updateProfile, completeOnboarding, signOut, deleteAccount }}>
       {children}
     </AuthContext.Provider>
   );

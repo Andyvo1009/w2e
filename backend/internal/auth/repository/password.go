@@ -13,10 +13,10 @@ func (r *Postgres) EmailPassword(ctx context.Context, email string) (service.Use
 	var user service.User
 	var hash *string
 	err := r.db.QueryRow(ctx, `
-		SELECT u.id::text, COALESCE(u.email, ''), COALESCE(u.full_name, ''), u.daily_step_goal, u.password_hash
+		SELECT u.id::text, COALESCE(u.email, ''), COALESCE(u.full_name, ''), u.daily_step_goal, u.onboarded_at, u.password_hash
 		FROM auth_identities ai JOIN users u ON u.id = ai.user_id
 		WHERE ai.provider = 'email' AND ai.provider_user_id = $1
-	`, email).Scan(&user.ID, &user.Email, &user.FullName, &user.DailyStepGoal, &hash)
+	`, email).Scan(&user.ID, &user.Email, &user.FullName, &user.DailyStepGoal, &user.OnboardedAt, &hash)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return service.User{}, nil, nil
 	}

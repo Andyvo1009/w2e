@@ -105,8 +105,22 @@ func (r *Postgres) UpdateProfile(ctx context.Context, userID, fullName string, d
 	err := r.db.QueryRow(ctx, `
 		UPDATE users SET full_name = NULLIF($2, ''), daily_step_goal = $3
 		WHERE id = $1
-		RETURNING id::text, COALESCE(email, ''), COALESCE(full_name, ''), daily_step_goal
-	`, userID, fullName, dailyStepGoal).Scan(&user.ID, &user.Email, &user.FullName, &user.DailyStepGoal)
+		RETURNING id::text, COALESCE(email, ''), COALESCE(full_name, ''), daily_step_goal, onboarded_at
+	`, userID, fullName, dailyStepGoal).Scan(&user.ID, &user.Email, &user.FullName, &user.DailyStepGoal, &user.OnboardedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return service.User{}, service.ErrInvalidSession
+	}
+	return user, err
+}
+
+// CompleteOnboarding keeps the first completion time when it is called again.
+func (r *Postgres) CompleteOnboarding(ctx context.Context, userID string) (service.User, error) {
+	var user service.User
+	err := r.db.QueryRow(ctx, `
+		UPDATE users SET onboarded_at = COALESCE(onboarded_at, NOW())
+		WHERE id = $1
+		RETURNING id::text, COALESCE(email, ''), COALESCE(full_name, ''), daily_step_goal, onboarded_at
+	`, userID).Scan(&user.ID, &user.Email, &user.FullName, &user.DailyStepGoal, &user.OnboardedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return service.User{}, service.ErrInvalidSession
 	}

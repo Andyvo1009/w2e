@@ -30,9 +30,11 @@ type Props = {
   // After the choice is saved; `granted` asks to connect the health app next.
   onSaved: (granted: boolean) => void;
   onClose: () => void;
+  // Offers to decide later, which saves nothing, instead of refusing.
+  canPostpone?: boolean;
 };
 
-export function HealthConsentForm({ feed, onSaved, onClose }: Props) {
+export function HealthConsentForm({ feed, onSaved, onClose, canPostpone = false }: Props) {
   const { consent, sharing, error, saving, reload, save } = feed;
 
   const choose = async (granted: boolean) => {
@@ -69,7 +71,7 @@ export function HealthConsentForm({ feed, onSaved, onClose }: Props) {
           : <Button label="Đồng ý và kết nối" busy={saving} disabled={consent === null} onPress={() => void choose(true)} />}
         {consent?.status === 'granted' ? (
           <Button variant="destructive" label="Rút lại đồng ý" disabled={saving} onPress={() => void choose(false)} />
-        ) : consent?.status === 'not_set' ? (
+        ) : consent?.status === 'not_set' && !canPostpone ? (
           <Button variant="plain" label="Không đồng ý" disabled={saving} onPress={() => void choose(false)} />
         ) : (
           <Button variant="plain" label="Để sau" disabled={saving} onPress={onClose} />
