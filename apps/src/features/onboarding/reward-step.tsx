@@ -3,6 +3,7 @@ import { FlatList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, TextAction } from '@/components/button';
+import { haptics } from '@/components/haptics';
 import { Loading } from '@/components/loading';
 import { Message } from '@/components/message';
 import { ThemedText } from '@/components/themed-text';
@@ -39,6 +40,7 @@ export function RewardStep({ userID, header, selected, onSelect, pending, setPen
       if (selected !== null) await writeRewardGoal(userID, voucherID);
       await completeOnboarding();
     } catch {
+      haptics.failed();
       setError('Chưa thể hoàn tất. Hãy kiểm tra kết nối rồi thử lại.');
     } finally {
       setPending(false);

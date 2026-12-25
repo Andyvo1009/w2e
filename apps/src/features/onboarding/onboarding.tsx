@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BackButton } from '@/components/back-button';
 import { TextAction } from '@/components/button';
+import { haptics } from '@/components/haptics';
 import { Heading } from '@/components/heading';
 import { ProgressBar } from '@/components/progress-bar';
 import { ThemedText } from '@/components/themed-text';
@@ -54,6 +55,7 @@ export function Onboarding({ user }: { user: AuthUser }) {
     try {
       await signOut();
     } catch {
+      haptics.failed();
       setError('Chưa thể đăng xuất. Hãy thử lại.');
     } finally {
       setPending(false);

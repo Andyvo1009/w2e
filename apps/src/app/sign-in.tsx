@@ -6,6 +6,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { ApiError } from '@/api/client';
 import { Button, TextAction } from '@/components/button';
+import { haptics } from '@/components/haptics';
 import { PhotoStatusBar, usePhotoStatusBar } from '@/components/photo-status-bar';
 import { ThemedText } from '@/components/themed-text';
 import { AppleButton } from '@/features/auth/apple-button';
@@ -34,6 +35,7 @@ export default function SignInScreen() {
     try {
       await action();
     } catch (err) {
+      haptics.failed();
       setError(err instanceof ApiError && err.status === 404
         ? 'Máy chủ chưa bật phương thức đăng nhập này.'
         : 'Chưa thể đăng nhập. Hãy kiểm tra kết nối rồi thử lại.');

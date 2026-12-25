@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Linking, View } from 'react-native';
 
 import { TextAction } from '@/components/button';
+import { haptics } from '@/components/haptics';
 import { ThemedText } from '@/components/themed-text';
 import { textStyles } from '@/styles/components';
 
@@ -32,9 +33,13 @@ export function useAction() {
     setProblem(null);
     try {
       const result = await action();
-      if (result && result !== 'started') setProblem(result);
+      if (result && result !== 'started') {
+        setProblem(result);
+        haptics.failed();
+      }
     } catch {
       setProblem('failed');
+      haptics.failed();
     } finally {
       setBusy(false);
     }

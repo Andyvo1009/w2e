@@ -8,6 +8,7 @@ import { PhotoStatusBar, usePhotoStatusBar } from '@/components/photo-status-bar
 import { DailyDashboard } from '@/features/activity/daily-dashboard';
 import { TodayHero } from '@/features/activity/today-hero';
 import { useDailyActivity } from '@/features/activity/use-daily-activity';
+import { useGoalReached } from '@/features/activity/use-goal-reached';
 import { useAuth } from '@/features/auth/session-context';
 import { screenStyles } from '@/styles/screens';
 import { palette, size } from '@/styles/tokens';
@@ -21,6 +22,7 @@ export default function HomeScreen() {
   const { overPhoto, onScroll } = usePhotoStatusBar(heroHeight);
   const paddingBottom = useTabBarSpace();
   const goal = session?.user.daily_step_goal ?? null;
+  useGoalReached(feed.state, goal);
   const canRefresh = feed.state.status === 'ready' || feed.state.status === 'error' || feed.state.status === 'empty';
 
   // iOS reads the color from the native screen that holds the tabs.

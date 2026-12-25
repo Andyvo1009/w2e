@@ -590,6 +590,15 @@ bundle ID `<IOS_BUNDLE_IDENTIFIER>.widgets`. The app and this target share the a
 Without `IOS_BUNDLE_IDENTIFIER`, the project is generated without the target and the Live Activity
 stays off. Run `npx expo prebuild --clean` from `apps/` once to add it to an existing `ios/` folder.
 
+### Haptics
+
+Screens use the named effects in `apps/src/components/haptics.ts` and never call `expo-haptics`
+themselves. There is a firm tap when a recording starts, pauses, continues or finishes, and effects
+for success, a refused redemption, a failed action, and a new selection. Always show the same thing
+on screen, and do not add effects to navigation, scrolling or background work. The daily goal plays
+once a day per account, when the user sees it. The app has no setting: the phone's own vibration
+settings apply. Web and simulators do not vibrate. `expo-haptics` needs a new native build.
+
 ### Step sync
 
 `POST /api/v1/health/sync` saves daily step totals from one device, for today and up
