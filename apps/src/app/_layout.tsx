@@ -1,12 +1,10 @@
-import { BeVietnamPro_400Regular, BeVietnamPro_500Medium, BeVietnamPro_700Bold } from '@expo-google-fonts/be-vietnam-pro';
-import { useFonts } from 'expo-font';
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { Platform } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { useReducedMotion } from '@/components/use-reduced-motion';
-import { font, palette } from '@/styles/tokens';
+import { palette } from '@/styles/tokens';
 import { AuthProvider, useAuth } from '@/features/auth/session-context';
 // Defines the location task, which must exist as soon as the app loads.
 import '@/features/recording/recorder';
@@ -19,9 +17,9 @@ const navigationTheme = {
     ...DefaultTheme.colors,
     background: palette.canvas,
     card: palette.surface,
-    primary: palette.forest,
-    text: palette.forest,
-    border: palette.divider,
+    primary: palette.accent,
+    text: palette.ink,
+    border: palette.track,
     notification: palette.error,
   },
 };
@@ -52,13 +50,6 @@ function Routes() {
 }
 
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts({
-    [font.regular]: BeVietnamPro_400Regular,
-    [font.medium]: BeVietnamPro_500Medium,
-    [font.bold]: BeVietnamPro_700Bold,
-  });
-  if (Platform.OS !== 'web' && !fontsLoaded && !fontError) return null;
-
   return (
     <ThemeProvider value={navigationTheme}>
       <AuthProvider>

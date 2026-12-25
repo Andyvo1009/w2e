@@ -1,52 +1,81 @@
 import { StyleSheet } from 'react-native';
 
-import { floatingShadow, palette, radius, size, spacing } from './tokens';
+import { palette, radius, size, spacing } from './tokens';
 
+const mapEnd = {
+  width: spacing.lg + 2,
+  height: spacing.lg + 2,
+  borderRadius: radius.round,
+  borderWidth: 3,
+  borderColor: palette.surface,
+} as const;
+
+// Canva: Walk & Earn Vietnam — Mobile UI, pages 8 to 10.
 export const recordingStyles = StyleSheet.create({
-  loading: { flex: 1, justifyContent: 'center' },
-  overlay: { ...StyleSheet.absoluteFill, justifyContent: 'space-between', gap: spacing.lg, paddingHorizontal: spacing.lg },
-  topBar: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md },
-  floating: { backgroundColor: palette.surface, boxShadow: floatingShadow },
-  titlePill: { flexShrink: 1, minHeight: size.minTouch, justifyContent: 'center', paddingHorizontal: spacing.lg, borderRadius: radius.pill, overflow: 'hidden' },
-  signal: { width: size.minTouch, height: size.minTouch, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
-  panel: { flexShrink: 1, alignSelf: 'center', width: '100%', maxWidth: size.contentWidth, borderRadius: radius.card, overflow: 'hidden' },
-  // The panel clips instead, so old content is not cut off while the panel is still shrinking.
-  panelScroll: { overflow: 'visible' },
-  panelContent: { gap: spacing.lg, padding: spacing.lg },
-  kinds: { flexDirection: 'row', padding: spacing.xs, borderRadius: radius.pill, backgroundColor: palette.secondaryButton },
-  kind: {
-    flex: 1,
+  map: { height: size.map, borderRadius: radius.card, overflow: 'hidden', backgroundColor: palette.fill },
+  mapFill: { flex: 1 },
+  mapEmpty: { alignItems: 'center', justifyContent: 'center', padding: spacing.lg, gap: spacing.sm },
+  start: { ...mapEnd, backgroundColor: palette.secondary },
+  finish: { ...mapEnd, backgroundColor: palette.accent },
+  recenter: { position: 'absolute', right: spacing.lg },
+  // The map behind the controls during a recording.
+  liveScreen: { flex: 1, backgroundColor: palette.fill },
+  top: { position: 'absolute', left: spacing.lg, right: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  status: {
+    flexShrink: 1,
+    minHeight: size.minTouch,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
     gap: spacing.sm,
-    minHeight: size.minTouch,
+    paddingHorizontal: spacing.lg,
     borderRadius: radius.pill,
   },
-  kindTrack: { position: 'absolute', top: spacing.xs, right: spacing.xs, bottom: spacing.xs, left: spacing.xs },
-  kindHighlight: { position: 'absolute', top: 0, bottom: 0, left: 0, width: '50%', borderRadius: radius.pill, backgroundColor: palette.surface },
-  kindHighlightEnd: { left: '50%' },
+  dot: { width: 10, height: 10, borderRadius: radius.round, backgroundColor: palette.accent },
+  dotPaused: { backgroundColor: palette.secondary },
+  panel: {
+    position: 'absolute',
+    left: spacing.md,
+    right: spacing.md,
+    borderRadius: radius.pill,
+  },
+  panelContent: { padding: spacing.lg, gap: spacing.md },
+  stats: { flexDirection: 'row', gap: spacing.lg },
   // Side by side, or stacked when large text does not fit.
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   action: { flexGrow: 1, minWidth: '45%' },
-  map: { height: size.mapHeight, borderRadius: radius.card, overflow: 'hidden' },
-  liveMap: { ...StyleSheet.absoluteFill },
-  mapFill: { flex: 1 },
-  recenter: { position: 'absolute', right: spacing.lg },
-  noMap: { minHeight: size.mapHeight / 2, justifyContent: 'center' },
-  routeEnd: {
-    width: spacing.lg,
-    height: spacing.lg,
-    borderRadius: radius.pill,
-    borderWidth: spacing.xs,
-    borderColor: palette.surface,
+});
+
+// Page 11.
+export const shareStyles = StyleSheet.create({
+  frame: { borderRadius: radius.card, overflow: 'hidden' },
+  card: { backgroundColor: palette.accent, padding: spacing.xl, gap: spacing.xl },
+  route: { alignSelf: 'center' },
+  stroke: { position: 'absolute', borderRadius: radius.round },
+});
+
+// Page 12.
+export const historyStyles = StyleSheet.create({
+  week: { padding: spacing.xl - spacing.xs, gap: spacing.xs },
+  bars: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md, marginTop: spacing.md },
+  day: { flex: 1, maxWidth: 40, alignItems: 'center', gap: spacing.sm },
+  bar: { width: '100%', height: 64, borderRadius: spacing.sm, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: palette.canvas },
+  barFill: { borderRadius: spacing.sm, backgroundColor: palette.track },
+  barToday: { backgroundColor: palette.accent },
+  activity: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginBottom: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.card,
+    backgroundColor: palette.surface,
   },
-  start: { backgroundColor: palette.secondaryText },
-  finish: { backgroundColor: palette.forest },
-  stats: { flexDirection: 'row', gap: spacing.lg },
-  shareFrame: { borderRadius: radius.card, overflow: 'hidden' },
-  shareCard: { backgroundColor: palette.forest, padding: spacing.xl, gap: spacing.lg },
-  shareRoute: { width: size.shareRoute, height: size.shareRoute, alignSelf: 'center' },
-  shareStroke: { position: 'absolute', borderRadius: radius.pill, backgroundColor: palette.lime },
-  shareOption: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  route: {
+    width: size.thumbnail,
+    height: size.thumbnail,
+    borderRadius: radius.small,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: palette.fill,
+  },
 });

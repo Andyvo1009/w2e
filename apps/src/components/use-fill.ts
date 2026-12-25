@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
 import { Easing, ReduceMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
-import { useReducedMotion } from '@/components/use-reduced-motion';
 import { duration } from '@/styles/tokens';
+
+import { useReducedMotion } from './use-reduced-motion';
 
 const timing = { duration: duration.fill, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never };
 

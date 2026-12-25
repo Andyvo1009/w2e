@@ -25,10 +25,10 @@ export function RouteMap({ lines, label }: RouteMapProps) {
         style={recordingStyles.mapFill}>
         <RouteLines lines={lines} />
         <Marker coordinate={start} anchor={{ x: 0.5, y: 0.5 }}>
-          <View style={[recordingStyles.routeEnd, recordingStyles.start]} />
+          <View style={recordingStyles.start} />
         </Marker>
         <Marker coordinate={finish} anchor={{ x: 0.5, y: 0.5 }}>
-          <View style={[recordingStyles.routeEnd, recordingStyles.finish]} />
+          <View style={recordingStyles.finish} />
         </Marker>
       </MapView>
     </View>

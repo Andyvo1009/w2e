@@ -1,12 +1,18 @@
-import { Alert, Pressable, View } from 'react-native';
+import { useState } from 'react';
+import { View } from 'react-native';
 
+import { Button } from '@/components/button';
+import { Fact } from '@/components/fact';
+import { Sheet } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
-import { controlStyles, textStyles } from '@/styles/components';
+import { textStyles } from '@/styles/components';
 import { screenStyles } from '@/styles/screens';
 
 import type { Voucher } from './dto';
 import { formatPoints } from './format';
 import type { Redeem, RedeemState } from './use-redeem';
+import { useIsRewardGoal } from './use-reward-goal';
+import { VoucherImage } from './voucher-image';
 
 const refusalText: Record<string, string> = {
   price_changed: 'Điểm cần đổi vừa thay đổi. Hãy xem lại trước khi đổi. Bạn chưa bị trừ điểm.',
@@ -24,40 +30,97 @@ function problemText(state: RedeemState) {
 
 export function RedeemAction({ voucher, balance, redeem }: { voucher: Voucher; balance: number | null; redeem: Redeem }) {
   const { state, confirm, retry } = redeem;
+  const [confirming, setConfirming] = useState(false);
   const price = voucher.points_price;
-  const unconfirmed = state.status === 'unconfirmed';
   const busy = state.status === 'sending' || state.status === 'redeemed';
-  const short = balance !== null && balance < price;
-  // An unconfirmed redemption may have taken the last code or the points, so it can always be retried.
-  const disabled = busy || (!unconfirmed && (short || !voucher.available));
   const problem = problemText(state);
+  const short = balance !== null && balance < price;
 
-  const ask = () => Alert.alert(
-    'Đổi ưu đãi này?',
-    `Bạn sẽ dùng ${formatPoints(price)} để đổi “${voucher.title}”. Mã dùng được trong ${voucher.valid_days} ngày và không thể đổi lại thành điểm.`,
-    [
-      { text: 'Để sau', style: 'cancel' },
-      { text: 'Đổi ngay', onPress: () => confirm(price) },
-    ],
-  );
-
-  let label = 'Đổi ưu đãi';
-  if (busy) label = 'Đang đổi…';
-  else if (unconfirmed) label = 'Thử lại';
-  else if (!voucher.available) label = 'Tạm hết mã';
-  else if (short) label = 'Chưa đủ điểm';
+  let action;
+  if (busy) action = <Button busy label="Đang đổi…" />;
+  // An unconfirmed redemption may have taken the last code or the points, so it can always be retried.
+  else if (state.status === 'unconfirmed') action = <Button label="Thử lại" onPress={retry} />;
+  else if (!voucher.available) action = <Button disabled label="Tạm hết mã" />;
+  else if (short) action = <GoalButton voucherID={voucher.id} />;
+  else action = <Button label="Đổi ưu đãi" onPress={() => setConfirming(true)} />;
 
   return (
     <View style={screenStyles.spaced}>
       {problem && <ThemedText accessibilityRole="alert" type="small" style={textStyles.error}>{problem}</ThemedText>}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ disabled, busy }}
-        disabled={disabled}
-        onPress={unconfirmed ? retry : ask}
-        style={({ pressed }) => [controlStyles.button, controlStyles.primary, disabled && controlStyles.disabled, pressed && controlStyles.pressed]}>
-        <ThemedText type="smallBold" style={[controlStyles.buttonText, disabled && textStyles.secondary]}>{label}</ThemedText>
-      </Pressable>
+      {action}
+      <Sheet
+        visible={confirming}
+        title="Xác nhận đổi voucher"
+        subtitle="Điểm sẽ được trừ ngay sau khi bạn xác nhận."
+        onClose={() => setConfirming(false)}>
+        <Confirmation voucher={voucher} balance={balance} />
+        <View style={screenStyles.tight}>
+          <Button
+            label="Xác nhận đổi"
+            onPress={() => {
+              setConfirming(false);
+              confirm(price);
+            }}
+          />
+          <Button variant="plain" label="Hủy" onPress={() => setConfirming(false)} />
+        </View>
+      </Sheet>
     </View>
+  );
+}
+
+function Confirmation({ voucher, balance }: { voucher: Voucher; balance: number | null }) {
+  const price = voucher.points_price;
+
+  return (
+    <>
+      <View style={[screenStyles.card, screenStyles.spaced]}>
+        <View style={screenStyles.row}>
+          <VoucherImage voucher={voucher} style={screenStyles.thumbnail} />
+          <View style={screenStyles.flex}>
+            <ThemedText type="headline">{voucher.title}</ThemedText>
+            <ThemedText type="small" style={textStyles.secondary}>{voucher.partner}</ThemedText>
+          </View>
+        </View>
+        <View style={screenStyles.divider} />
+        <Fact compact label="Điểm đổi" value={formatPoints(price)} />
+        {balance !== null && (
+          <>
+            <Fact compact label="Điểm hiện có" value={formatPoints(balance)} />
+            <Fact compact label="Điểm còn lại" value={formatPoints(balance - price)} />
+          </>
+        )}
+      </View>
+      <ThemedText type="small" style={textStyles.secondary}>
+        {`Mã dùng được trong ${voucher.valid_days} ngày và không thể đổi lại thành điểm.`}
+      </ThemedText>
+    </>
+  );
+}
+
+// Offered while the user has too few points: Hôm nay then shows how many are missing.
+function GoalButton({ voucherID }: { voucherID: string }) {
+  const { chosen, choose } = useIsRewardGoal(voucherID);
+  const [failed, setFailed] = useState(false);
+
+  const change = (next: boolean) => {
+    setFailed(false);
+    choose(next).catch(() => setFailed(true));
+  };
+
+  return (
+    <>
+      {failed && <ThemedText accessibilityRole="alert" type="small" style={textStyles.error}>Chưa thể lưu mục tiêu. Hãy thử lại.</ThemedText>}
+      {chosen ? (
+        <>
+          <ThemedText accessibilityLiveRegion="polite" type="small" style={[textStyles.center, textStyles.secondary]}>
+            Đang theo dõi trên màn hình Hôm nay.
+          </ThemedText>
+          <Button variant="secondary" label="Bỏ mục tiêu" onPress={() => change(false)} />
+        </>
+      ) : (
+        <Button disabled={chosen === null} label="Chọn làm mục tiêu" onPress={() => change(true)} />
+      )}
+    </>
   );
 }

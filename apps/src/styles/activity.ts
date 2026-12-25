@@ -1,40 +1,39 @@
 import { StyleSheet } from 'react-native';
 
-import { font, palette, spacing } from './tokens';
+import { palette, radius, size, spacing } from './tokens';
 
-// Canva: Walk & Earn Vietnam — Mobile UI, page 3.
-const ringSize = 112;
-const ringHalf = ringSize / 2;
-
+// Canva: Walk & Earn Vietnam — Mobile UI, page 7.
 export const dashboardStyles = StyleSheet.create({
-  stepsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  stepsValue: { color: palette.surface, fontSize: 52, lineHeight: 64 },
-  ring: { width: ringSize, height: ringSize, alignItems: 'center', justifyContent: 'center' },
-  ringCircle: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    width: ringSize,
-    height: ringSize,
-    borderRadius: ringHalf,
-    borderWidth: 9,
+  hero: { justifyContent: 'flex-end', backgroundColor: palette.ink },
+  heroImage: { ...StyleSheet.absoluteFill },
+  heroContent: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: size.contentWidth,
+    paddingHorizontal: spacing.xl,
+    paddingBottom: spacing.lg,
+    gap: spacing.xs,
   },
-  ringTrack: { borderColor: palette.forestTrack },
-  ringFill: { borderColor: palette.lime },
-  ringHalf: { position: 'absolute', top: 0, width: ringHalf, height: ringSize, overflow: 'hidden' },
-  ringLeft: { left: 0 },
-  ringRight: { left: ringHalf },
-  ringBox: { position: 'absolute', top: 0, left: 0, width: ringSize, height: ringSize },
-  ringBoxRight: { left: -ringHalf },
-  ringValue: { color: palette.surface, fontSize: 26, lineHeight: 32 },
-  pointsRow: { flexDirection: 'row', gap: spacing.lg },
-  sync: { alignItems: 'center' },
-  refresh: { alignSelf: 'center' },
+  heroSteps: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: spacing.md },
+  steps: { flexShrink: 1 },
+  loading: { alignSelf: 'flex-start', height: size.tabBar },
+  syncRetry: { alignSelf: 'center' },
+  points: { flexDirection: 'row', gap: spacing.lg },
   reward: { gap: spacing.sm },
-  rewardHeader: { flexDirection: 'row', gap: spacing.lg },
-  rewardTitle: { flex: 1, gap: spacing.xs },
-  rewardName: { fontFamily: font.bold, fontSize: 18 },
-  rewardImage: { width: 72, height: 64 },
-  rewardTrack: { marginTop: spacing.sm },
-  rewardPoints: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: spacing.md },
+  rewardHeader: { flexDirection: 'row', gap: spacing.md },
+});
+
+// The step goal picker on pages 4 and 22.
+export const goalStyles = StyleSheet.create({
+  picker: { gap: spacing.lg },
+  amount: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  step: { width: size.control, height: size.control, backgroundColor: palette.surface },
+  ruler: { marginHorizontal: -spacing.lg, height: 72 },
+  marks: { alignItems: 'flex-start', paddingTop: spacing.sm },
+  mark: { width: size.rulerStep, alignItems: 'center' },
+  line: { width: 2, height: 20, borderRadius: radius.round, backgroundColor: palette.track },
+  majorLine: { height: 36, backgroundColor: palette.secondary },
+  // Wider than its mark, so the number fits on one line.
+  label: { position: 'absolute', top: 40, width: 72, textAlign: 'center' },
+  pointer: { position: 'absolute', top: 0, alignSelf: 'center', width: 4, height: 52, borderRadius: radius.round, backgroundColor: palette.accent },
 });

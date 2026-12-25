@@ -8,5 +8,5 @@ type ThemedTextProps = TextProps & {
 };
 
 export function ThemedText({ style, type = 'default', ...props }: ThemedTextProps) {
-  return <Text style={[textStyles.forest, textStyles[type], style]} {...props} />;
+  return <Text style={[textStyles.ink, textStyles[type], style]} {...props} />;
 }

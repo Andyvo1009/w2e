@@ -1,14 +1,16 @@
 import { useRef, useState } from 'react';
 import { type HostInstance, Switch, View } from 'react-native';
 
+import { Button } from '@/components/button';
+import { Heading } from '@/components/heading';
+import { Loading } from '@/components/loading';
 import { ThemedText } from '@/components/themed-text';
 import { textStyles } from '@/styles/components';
-import { recordingStyles } from '@/styles/recording';
 import { screenStyles } from '@/styles/screens';
 import { palette } from '@/styles/tokens';
 
-import { Action, Heading, ProblemMessage, useAction } from './controls';
-import { Failed, Loading, SavedActivity } from './saved-activity';
+import { ProblemMessage, useAction } from './controls';
+import { Failed, SavedActivity } from './saved-activity';
 import { ShareCard } from './share-card';
 import { shareImage } from './share-image';
 import { hiddenRadius, hideEnds } from './share-route';
@@ -18,7 +20,7 @@ import { type Track, useTrack } from './use-track';
 export function ShareActivity({ userID, id }: { userID: string; id: string }) {
   return (
     <>
-      <Heading title="Chia sẻ buổi tập" />
+      <Heading title="Chia sẻ buổi tập" subtitle="Ảnh không có bản đồ đường phố hay giờ tập." />
       <SavedActivity userID={userID} id={id}>{(activity) => <LoadedActivity activity={activity} />}</SavedActivity>
     </>
   );
@@ -27,7 +29,7 @@ export function ShareActivity({ userID, id }: { userID: string; id: string }) {
 function LoadedActivity({ activity }: { activity: Recording }) {
   const { state, reload } = useTrack(activity);
 
-  if (state.status === 'loading') return <Loading />;
+  if (state.status === 'loading') return <Loading label="Đang tải buổi tập" />;
   if (state.status === 'error') return <Failed onRetry={reload} />;
   if (state.track.lines.length === 0) return <ThemedText>Buổi tập này không có quãng đường để chia sẻ.</ThemedText>;
   return <Preview activity={activity} track={state.track} />;
@@ -47,9 +49,9 @@ function Preview({ activity, track }: { activity: Recording; track: Track }) {
   return (
     <>
       <ShareCard ref={card} activity={activity} track={track} lines={lines} />
-      <View style={[screenStyles.card, recordingStyles.shareOption]}>
+      <View style={screenStyles.row}>
         <View style={screenStyles.flex}>
-          <ThemedText type="smallBold">Ẩn điểm bắt đầu và kết thúc</ThemedText>
+          <ThemedText type="headline">Ẩn điểm bắt đầu và kết thúc</ThemedText>
           <ThemedText type="small" accessibilityLiveRegion="polite" style={textStyles.secondary}>
             {!endsHidden
               ? 'Người xem có thể đoán được nơi bạn ở hoặc hay lui tới.'
@@ -63,11 +65,13 @@ function Preview({ activity, track }: { activity: Recording; track: Track }) {
           disabled={busy}
           value={endsHidden}
           onValueChange={setEndsHidden}
-          trackColor={{ true: palette.forest }}
+          trackColor={{ true: palette.accent }}
         />
       </View>
       {problem && <ProblemMessage problem={problem} />}
-      <Action primary busy={busy} label="Chia sẻ" onPress={() => void share()} />
+      <View style={screenStyles.bottom}>
+        <Button busy={busy} label="Chia sẻ ảnh" onPress={() => void share()} />
+      </View>
     </>
   );
 }

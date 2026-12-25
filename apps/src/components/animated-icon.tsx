@@ -20,8 +20,8 @@ export function AnimatedSplashOverlay() {
       <View style={screenStyles.splashContent} onLayout={() => {
         void SplashScreen.hideAsync().finally(() => setNativeVisible(false));
       }}>
-        <ThemedText type="title">walk &amp; earn.</ThemedText>
-        <ActivityIndicator accessibilityLabel="Đang mở ứng dụng" color={palette.forest} />
+        <ThemedText type="title">Walk &amp; Earn</ThemedText>
+        <ActivityIndicator accessibilityLabel="Đang mở ứng dụng" color={palette.accent} />
       </View>
     </Animated.View>
   );

@@ -1,48 +1,57 @@
 import { useRouter } from 'expo-router';
-import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
+import { SymbolView } from 'expo-symbols';
+import { FlatList, Pressable, View } from 'react-native';
 
 import { BackButton } from '@/components/back-button';
+import { Chevron } from '@/components/chevron';
+import { Heading } from '@/components/heading';
+import { Loading } from '@/components/loading';
+import { Message } from '@/components/message';
 import { ThemedText } from '@/components/themed-text';
 import { controlStyles, textStyles } from '@/styles/components';
+import { historyStyles } from '@/styles/recording';
 import { screenStyles } from '@/styles/screens';
-import { palette } from '@/styles/tokens';
+import { palette, size } from '@/styles/tokens';
 
-import { Action, Heading } from './controls';
-import { activityTitle, formatDistance, formatDuration, formatStart, spokenDuration } from './format';
+import { activityTitle, formatDistance, formatDuration, formatWeekday, spokenDuration } from './format';
+import { RouteShape } from './route-shape';
 import type { Recording } from './types';
 import { useActivities } from './use-activities';
-import { useTrack } from './use-track';
+import { hasRoute, useTrack } from './use-track';
+import { useWeek } from './use-week';
+import { WeekCard } from './week-card';
 
 export function ActivityList({ userID }: { userID: string }) {
   const { state, reload } = useActivities(userID);
+  const activities = state.status === 'ready' ? state.activities : null;
+  const week = useWeek(activities);
+  const filled = activities !== null && activities.length > 0;
 
   return (
     <FlatList
-      data={state.status === 'ready' ? state.activities : []}
+      data={activities ?? []}
       keyExtractor={(activity) => activity.id}
       renderItem={({ item }) => <ActivityRow activity={item} />}
       contentContainerStyle={[screenStyles.content, screenStyles.list]}
+      ListHeaderComponentStyle={!filled && screenStyles.emptyListHeader}
       ListHeaderComponent={
         <View style={screenStyles.listHeader}>
           <BackButton />
-          <Heading title="Buổi tập đã ghi" />
+          <Heading title="Lịch sử buổi tập" />
+          {filled && week && <WeekCard week={week} />}
+          {filled && <ThemedText accessibilityRole="header" type="section">Hoạt động gần đây</ThemedText>}
         </View>
       }
       ListEmptyComponent={
         state.status === 'loading' ? (
-          <ActivityIndicator accessibilityLabel="Đang tải các buổi tập" color={palette.forest} />
+          <Loading label="Đang tải các buổi tập" />
         ) : state.status === 'error' ? (
-          <View style={[screenStyles.card, screenStyles.spaced]}>
-            <ThemedText accessibilityRole="alert" style={textStyles.error}>Chưa thể mở các buổi tập trên điện thoại này.</ThemedText>
-            <Action primary label="Thử lại" onPress={reload} />
-          </View>
+          <Message alert title="Chưa thể mở các buổi tập trên điện thoại này." action="Thử lại" onPress={reload} />
         ) : (
-          <View style={[screenStyles.card, screenStyles.spaced]}>
-            <ThemedText>Chưa có buổi tập nào</ThemedText>
-            <ThemedText type="small" style={textStyles.secondary}>
-              Các buổi đi bộ và chạy bộ bạn ghi sẽ xuất hiện ở đây. Bản ghi chỉ được lưu trên điện thoại này.
-            </ThemedText>
-          </View>
+          <Message
+            title="Chưa có buổi tập nào"
+            body="Các buổi đi bộ và chạy bộ bạn ghi sẽ xuất hiện ở đây. Bản ghi chỉ được lưu trên điện thoại này."
+          />
         )
       }
     />
@@ -52,25 +61,35 @@ export function ActivityList({ userID }: { userID: string }) {
 function ActivityRow({ activity }: { activity: Recording }) {
   const router = useRouter();
   const { state } = useTrack(activity);
-  const track = state.status === 'ready' ? state.track : null;
-  const distance = track === null || track.lines.length === 0 ? null : formatDistance(track.meters);
-  const start = formatStart(activity.startedAt);
-  const title = activityTitle[activity.kind];
+  const track = state.status === 'ready' && hasRoute(state.track) ? state.track : null;
+  const distance = track && formatDistance(track.meters);
+  const title = `${activityTitle[activity.kind]} ${formatWeekday(activity.startedAt)}`;
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[title, start, distance, spokenDuration(activity.recordedMs)].filter(Boolean).join(', ')}
+      accessibilityLabel={[title, distance, spokenDuration(activity.recordedMs)].filter(Boolean).join(', ')}
       onPress={() => router.push({ pathname: '/activities/[id]', params: { id: activity.id } })}
-      style={({ pressed }) => [screenStyles.listRow, pressed && controlStyles.pressed]}>
+      style={({ pressed }) => [historyStyles.activity, pressed && controlStyles.pressed]}>
+      <View style={historyStyles.route}>
+        {track ? (
+          <RouteShape lines={track.lines} side={size.smallRoute} thickness={size.smallRouteLine} color={palette.accent} />
+        ) : (
+          <SymbolView
+            name={activity.kind === 'run'
+              ? { ios: 'figure.run', android: 'directions_run', web: 'directions_run' }
+              : { ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' }}
+            tintColor={palette.secondary}
+            size={size.icon}
+          />
+        )}
+      </View>
       <View style={screenStyles.flex}>
-        <ThemedText type="smallBold">{title}</ThemedText>
-        <ThemedText type="caption" style={textStyles.secondary}>{start}</ThemedText>
+        <ThemedText type="headline">{distance ?? '–'}</ThemedText>
+        <ThemedText type="small" style={textStyles.secondary}>{title}</ThemedText>
       </View>
-      <View style={screenStyles.rowEnd}>
-        <ThemedText type="emphasis">{distance ?? '–'}</ThemedText>
-        <ThemedText type="caption" style={textStyles.secondary}>{formatDuration(activity.recordedMs)}</ThemedText>
-      </View>
+      <ThemedText type="small" style={[textStyles.secondary, textStyles.tabular]}>{formatDuration(activity.recordedMs)}</ThemedText>
+      <Chevron />
     </Pressable>
   );
 }

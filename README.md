@@ -130,7 +130,7 @@ which must also check device access before reading steps.
 
 Step sync requires a grant of the current consent version. The app checks
 consent before it reads any step data and shows a prompt on **Hôm nay** that
-links to **Cá nhân** until consent is granted. The server also rejects
+opens the consent sheet until consent is granted. The server also rejects
 `POST /api/v1/health/sync` with `403 consent_required` when consent is not
 set, declined, withdrawn, or granted for an older version. Withdrawing consent
 stops new syncs but keeps stored daily totals, and `GET /api/v1/dashboard`
@@ -442,7 +442,7 @@ while a recording continues in the background.
 - The recording screen shows the route on a map as the user moves. On Android it shows only the
   time and distance, for the reason below.
 - The distance on screen is an estimate. Recording does not change the points a user earns.
-- **Xem các buổi tập đã ghi** on the home screen lists the user's finished recordings. Each
+- **Lịch sử buổi tập** in **Cá nhân** lists the user's finished recordings and this week's total. Each
   one shows its route on a map with distance, time and average pace. The pace leaves out the
   parts without a GPS signal, and a recording with no route still shows its time.
 - **Chia sẻ buổi tập** previews an image with the route's shape, distance, time and pace, then

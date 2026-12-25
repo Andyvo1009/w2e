@@ -3,23 +3,28 @@ import { View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { textStyles } from '@/styles/components';
 import { screenStyles } from '@/styles/screens';
+import { walletStyles } from '@/styles/wallet';
 
 import type { WalletTransaction } from './dto';
 
 const numberFormat = new Intl.NumberFormat('vi-VN');
-const dateTimeFormat = new Intl.DateTimeFormat('vi-VN', {
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  timeZone: 'Asia/Ho_Chi_Minh',
-});
+const timeZone = 'Asia/Ho_Chi_Minh';
+const timeFormat = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone });
+const dateFormat = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', timeZone });
+const oldDateFormat = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone });
+const yearFormat = new Intl.DateTimeFormat('en', { year: 'numeric', timeZone });
+
+// The year only matters for earlier years.
+function formatDate(date: Date) {
+  const sameYear = yearFormat.format(date) === yearFormat.format(new Date());
+  // Without the year, vi-VN writes 26-12 instead of the usual 26/12.
+  return sameYear ? dateFormat.format(date).replace('-', '/') : oldDateFormat.format(date);
+}
 
 function title({ reason, day, amount }: WalletTransaction) {
   switch (reason) {
     case 'daily_award':
-      return day ? `Điểm đi bộ ngày ${day.split('-').reverse().join('/')}` : 'Điểm đi bộ';
+      return day ? `Đi bộ ngày ${formatDate(new Date(`${day}T00:00:00+07:00`))}` : 'Điểm đi bộ';
     case 'redemption':
       return amount < 0 ? 'Đổi ưu đãi' : 'Hoàn điểm đổi ưu đãi';
     case 'adjustment':
@@ -30,11 +35,10 @@ function title({ reason, day, amount }: WalletTransaction) {
 }
 
 export function TransactionRow({ transaction }: { transaction: WalletTransaction }) {
-  const { amount, balance_after: balanceAfter, created_at: createdAt, status } = transaction;
-  const time = dateTimeFormat.format(new Date(createdAt));
+  const { amount, balance_after: balanceAfter, created_at: createdAt } = transaction;
+  const created = new Date(createdAt);
+  const time = `${formatDate(created)}, ${timeFormat.format(created)}`;
   const points = numberFormat.format(Math.abs(amount));
-  const balance = numberFormat.format(balanceAfter);
-  const completed = status === 'completed' ? 'Hoàn tất' : null;
 
   return (
     <View
@@ -43,18 +47,14 @@ export function TransactionRow({ transaction }: { transaction: WalletTransaction
         title(transaction),
         `${amount < 0 ? 'Trừ' : 'Cộng'} ${points} điểm`,
         time,
-        completed,
-        `Số dư ${balance} điểm`,
-      ].filter(Boolean).join(', ')}
-      style={screenStyles.listRow}>
+        `Số dư ${numberFormat.format(balanceAfter)} điểm`,
+      ].join(', ')}
+      style={walletStyles.transaction}>
       <View style={screenStyles.flex}>
-        <ThemedText type="smallBold">{title(transaction)}</ThemedText>
-        <ThemedText type="caption" style={textStyles.secondary}>{completed ? `${time} · ${completed}` : time}</ThemedText>
+        <ThemedText type="headline">{title(transaction)}</ThemedText>
+        <ThemedText type="small" style={textStyles.secondary}>{time}</ThemedText>
       </View>
-      <View style={screenStyles.rowEnd}>
-        <ThemedText type="emphasis">{`${amount < 0 ? '−' : '+'}${points}`}</ThemedText>
-        <ThemedText type="caption" style={textStyles.secondary}>{`Số dư ${balance}`}</ThemedText>
-      </View>
+      <ThemedText type="headline">{`${amount < 0 ? '−' : '+'}${points} điểm`}</ThemedText>
     </View>
   );
 }

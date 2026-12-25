@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 
 import { ApiError, connectSession, refreshEarly } from '@/api/client';
 import { deleteUserRecordings, finishRecording } from '@/features/recording/recorder';
+import { writeRewardGoal } from '@/features/rewards/reward-goal-store';
 
 import { deleteCurrentAccount, exchangeEmailPassword, exchangeGoogleToken, refreshSession, revokeSession, saveProfile } from './api';
 import type { AuthUser, ProfileUpdate, Session } from './dto';
@@ -166,6 +167,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       await deleteCurrentAccount();
       await deleteRefreshToken().catch(() => undefined);
       await deleteUserRecordings(session.user.id).catch(() => undefined);
+      await writeRewardGoal(session.user.id, null).catch(() => undefined);
       setRecoveryMessage(null);
       setAccountDeleted(true);
       sessionRef.current = null;
