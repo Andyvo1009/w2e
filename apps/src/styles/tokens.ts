@@ -30,6 +30,16 @@ export const size = {
   shareRoute: 240,
 } as const;
 
+// Milliseconds.
+export const duration = {
+  fade: 150,
+  move: 250,
+  fill: 600,
+} as const;
+
+// Separates controls from the map under them.
+export const floatingShadow = '0 2px 10px rgba(21, 59, 44, 0.18)';
+
 const font = {
   regular: 'BeVietnamPro_400Regular',
   medium: 'BeVietnamPro_500Medium',

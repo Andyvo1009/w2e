@@ -1,10 +1,10 @@
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 
+import { CrossFade } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { controlStyles, textStyles } from '@/styles/components';
 
-import { recordingStyles } from './styles';
 import type { StartResult } from './types';
 
 type Problem = Exclude<StartResult, 'started'> | 'failed';
@@ -42,13 +42,8 @@ export function useAction() {
   return { busy, problem, run };
 }
 
-export function Heading({ title, children }: { title: string; children?: ReactNode }) {
-  return (
-    <View style={recordingStyles.heading}>
-      <ThemedText type="title" accessibilityRole="header" style={recordingStyles.headingText}>{title}</ThemedText>
-      {children}
-    </View>
-  );
+export function Heading({ title }: { title: string }) {
+  return <ThemedText type="title" accessibilityRole="header">{title}</ThemedText>;
 }
 
 export function ProblemMessage({ problem }: { problem: Problem }) {
@@ -65,12 +60,20 @@ export function ProblemMessage({ problem }: { problem: Problem }) {
   );
 }
 
-type ActionProps = { label: string; onPress: () => void; primary?: boolean; busy?: boolean };
+type ActionProps = {
+  label: string;
+  onPress: () => void;
+  primary?: boolean;
+  busy?: boolean;
+  // Fades to a new label, for a button that switches between two actions.
+  fadeLabel?: boolean;
+};
 
-export function Action({ label, onPress, primary = false, busy = false }: ActionProps) {
+export function Action({ label, onPress, primary = false, busy = false, fadeLabel = false }: ActionProps) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ busy, disabled: busy }}
       disabled={busy}
       onPress={onPress}
@@ -80,7 +83,9 @@ export function Action({ label, onPress, primary = false, busy = false }: Action
         busy && controlStyles.disabled,
         pressed && controlStyles.pressed,
       ]}>
-      <ThemedText type="smallBold" style={controlStyles.buttonText}>{label}</ThemedText>
+      <CrossFade id={fadeLabel ? label : 'label'} overlap={false}>
+        <ThemedText type="smallBold" style={controlStyles.buttonText}>{label}</ThemedText>
+      </CrossFade>
     </Pressable>
   );
 }
