@@ -60,4 +60,5 @@ export const screenStyles = StyleSheet.create({
     justifyContent: 'center',
     zIndex: 1,
   },
+  splashContent: { alignItems: 'center', gap: spacing.lg },
 });
