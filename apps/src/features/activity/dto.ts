@@ -13,6 +13,24 @@ export type Dashboard = DayTotal & {
   held_points: number;
 };
 
+export type GoalDay = {
+  date: string;
+  // Null when nothing was synced for the day.
+  steps: number | null;
+  // The goal that applied on the day.
+  goal: number;
+  reached: boolean;
+};
+
+export type Streak = {
+  // Ends today, or yesterday while today's goal is not reached yet.
+  current_streak: number;
+  longest_streak: number;
+  today_done: boolean;
+  // Today and the 6 days before it, oldest first.
+  days: GoalDay[];
+};
+
 export type StepSyncRequest = {
   source: StepSource;
   device_id: string;

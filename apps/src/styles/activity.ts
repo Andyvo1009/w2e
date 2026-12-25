@@ -23,6 +23,23 @@ export const dashboardStyles = StyleSheet.create({
   rewardHeader: { flexDirection: 'row', gap: spacing.md },
 });
 
+export const streakStyles = StyleSheet.create({
+  week: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
+  day: { flex: 1, maxWidth: 40, alignItems: 'center', gap: spacing.sm },
+  mark: {
+    width: '100%',
+    aspectRatio: 1,
+    borderRadius: radius.round,
+    borderWidth: 2,
+    borderColor: palette.fill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: palette.fill,
+  },
+  today: { borderColor: palette.accent, backgroundColor: palette.surface },
+  reached: { borderColor: palette.accent, backgroundColor: palette.accent },
+});
+
 // The step goal picker on pages 4 and 22.
 export const goalStyles = StyleSheet.create({
   picker: { gap: spacing.lg },
