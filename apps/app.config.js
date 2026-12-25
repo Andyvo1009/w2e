@@ -6,6 +6,7 @@ module.exports = ({ config }) => {
   const apiURL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '');
   const iosBundleIdentifier = process.env.IOS_BUNDLE_IDENTIFIER;
   const androidPackage = process.env.ANDROID_PACKAGE;
+  const appleSignIn = process.env.EXPO_PUBLIC_APPLE_SIGN_IN === 'true';
   const googleMapsKey = process.env.GOOGLE_MAPS_ANDROID_API_KEY;
 
   return {
@@ -37,6 +38,7 @@ module.exports = ({ config }) => {
             ],
           ]
         : []),
+      appleSignIn ? 'expo-apple-authentication' : './plugins/without-apple-sign-in',
     ],
   };
 };

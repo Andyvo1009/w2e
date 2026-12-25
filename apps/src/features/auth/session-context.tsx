@@ -5,7 +5,8 @@ import { ApiError, connectSession, refreshEarly } from '@/api/client';
 import { deleteUserRecordings, finishRecording } from '@/features/recording/recorder';
 import { writeRewardGoal } from '@/features/rewards/reward-goal-store';
 
-import { deleteCurrentAccount, exchangeEmailPassword, exchangeGoogleToken, refreshSession, revokeSession, saveOnboarded, saveProfile } from './api';
+import { deleteCurrentAccount, exchangeAppleCredential, exchangeEmailPassword, exchangeGoogleToken, refreshSession, revokeSession, saveOnboarded, saveProfile } from './api';
+import { getAppleCredential } from './apple';
 import type { AuthUser, ProfileUpdate, Session } from './dto';
 import { clearGoogleSignIn, getGoogleIDToken } from './google';
 import { notifyReconnected } from './session-changes';
@@ -24,6 +25,7 @@ type AuthContextValue = {
   accountDeleted: boolean;
   restore: () => Promise<void>;
   signIn: () => Promise<void>;
+  signInWithApple: () => Promise<void>;
   signInWithPassword: (email: string, password: string) => Promise<void>;
   updateProfile: (profile: ProfileUpdate) => Promise<AuthUser>;
   completeOnboarding: () => Promise<AuthUser>;
@@ -157,6 +159,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const token = await getGoogleIDToken();
     return token ? exchangeGoogleToken(token) : null;
   });
+  const signInWithApple = () => finishSignIn(async () => {
+    const credential = await getAppleCredential();
+    return credential && exchangeAppleCredential(credential);
+  });
   const signInWithPassword = (email: string, password: string) => finishSignIn(() => exchangeEmailPassword(email, password));
 
   // Requests cannot refresh the session while the account is changing, so this happens first.
@@ -231,7 +237,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }
 
   return (
-    <AuthContext.Provider value={{ session, loading, recoveryMessage, accountDeleted, restore, signIn, signInWithPassword, updateProfile, completeOnboarding, signOut, deleteAccount }}>
+    <AuthContext.Provider value={{ session, loading, recoveryMessage, accountDeleted, restore, signIn, signInWithApple, signInWithPassword, updateProfile, completeOnboarding, signOut, deleteAccount }}>
       {children}
     </AuthContext.Provider>
   );

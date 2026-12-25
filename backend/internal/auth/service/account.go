@@ -40,12 +40,20 @@ func (s *Service) DeleteAccount(ctx context.Context, userID, sessionID string) e
 }
 
 func (s *Service) UpdateProfile(ctx context.Context, userID, fullName string, dailyStepGoal *int32) (User, error) {
-	fullName = strings.TrimSpace(fullName)
-	if utf8.RuneCountInString(fullName) > 100 || strings.ContainsFunc(fullName, unicode.IsControl) ||
-		(dailyStepGoal != nil && *dailyStepGoal <= 0) {
+	fullName, valid := cleanFullName(fullName)
+	if !valid || (dailyStepGoal != nil && *dailyStepGoal <= 0) {
 		return User{}, ErrInvalidProfile
 	}
 	return s.store.UpdateProfile(ctx, userID, fullName, dailyStepGoal)
+}
+
+// cleanFullName trims a display name, or returns an empty one and false when it is not allowed.
+func cleanFullName(name string) (string, bool) {
+	name = strings.TrimSpace(name)
+	if utf8.RuneCountInString(name) > 100 || strings.ContainsFunc(name, unicode.IsControl) {
+		return "", false
+	}
+	return name, true
 }
 
 // CompleteOnboarding records that the user finished or skipped through the first-time setup.

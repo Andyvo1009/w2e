@@ -8,7 +8,7 @@ import (
 	"google.golang.org/api/idtoken"
 )
 
-var ErrInvalidIdentity = errors.New("invalid Google identity")
+var ErrInvalidIdentity = errors.New("invalid identity")
 
 type GoogleIdentity struct {
 	Subject string

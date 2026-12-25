@@ -20,6 +20,16 @@ type AuthConfig struct {
 	SMTPFrom       string
 	SMTPUsername   string
 	SMTPPassword   string
+	Apple          AppleConfig
+}
+
+// AppleConfig is checked when Apple sign-in is set up. A problem there leaves only Apple off.
+type AppleConfig struct {
+	ClientID   string
+	TeamID     string
+	KeyID      string
+	PrivateKey string
+	TokenKey   string
 }
 
 func LoadAuthConfig() (AuthConfig, error) {
@@ -30,6 +40,13 @@ func LoadAuthConfig() (AuthConfig, error) {
 		SMTPFrom:       os.Getenv("SMTP_FROM"),
 		SMTPUsername:   os.Getenv("SMTP_USERNAME"),
 		SMTPPassword:   os.Getenv("SMTP_PASSWORD"),
+		Apple: AppleConfig{
+			ClientID:   os.Getenv("APPLE_CLIENT_ID"),
+			TeamID:     os.Getenv("APPLE_TEAM_ID"),
+			KeyID:      os.Getenv("APPLE_KEY_ID"),
+			PrivateKey: os.Getenv("APPLE_PRIVATE_KEY"),
+			TokenKey:   os.Getenv("APPLE_TOKEN_KEY"),
+		},
 	}
 	if cfg.GoogleClientID == "" && cfg.SMTPAddress == "" && cfg.SMTPFrom == "" && cfg.SMTPUsername == "" && cfg.SMTPPassword == "" && cfg.JWTSecret == "" {
 		return AuthConfig{}, nil

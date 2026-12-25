@@ -37,6 +37,7 @@ export const controlStyles = StyleSheet.create({
   buttonText: { textAlign: 'center', flexShrink: 1 },
   // Lets a fading label wrap instead of pushing out of its button or title.
   shrink: { flexShrink: 1 },
+  appleButton: { height: size.control },
   googleIcon: { width: size.icon, height: size.icon },
   textAction: { justifyContent: 'center', minHeight: size.minTouch, alignSelf: 'flex-start' },
   round: {

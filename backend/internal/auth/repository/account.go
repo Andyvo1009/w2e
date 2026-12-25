@@ -89,6 +89,14 @@ func (r *Postgres) DeleteAccount(ctx context.Context, userID, sessionID string) 
 		}
 		return err
 	}
+	// Deleting the user removes the identity, so its Apple token is queued for revocation first.
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO apple_revocations (refresh_token)
+		SELECT apple_refresh_token FROM auth_identities
+		WHERE user_id = $1 AND apple_refresh_token IS NOT NULL
+	`, userID); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx, "DELETE FROM users WHERE id = $1", userID); err != nil {
 		return err
 	}

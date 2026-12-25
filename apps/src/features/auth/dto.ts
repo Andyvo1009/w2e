@@ -25,6 +25,15 @@ export type GoogleSignInRequest = {
   id_token: string;
 };
 
+export type AppleSignInRequest = {
+  identity_token: string;
+  authorization_code: string;
+  // The random value whose SHA-256 was given to Apple.
+  nonce: string;
+  // Apple shares the name only the first time.
+  full_name: string;
+};
+
 export type PasswordSignInRequest = {
   email: string;
   password: string;

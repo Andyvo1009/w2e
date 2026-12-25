@@ -8,6 +8,7 @@ import { ApiError } from '@/api/client';
 import { Button, TextAction } from '@/components/button';
 import { PhotoStatusBar, usePhotoStatusBar } from '@/components/photo-status-bar';
 import { ThemedText } from '@/components/themed-text';
+import { AppleButton } from '@/features/auth/apple-button';
 import { authUnavailableReason } from '@/features/auth/availability';
 import { googleUnavailableReason } from '@/features/auth/google';
 import { useAuth } from '@/features/auth/session-context';
@@ -17,7 +18,7 @@ import { screenStyles } from '@/styles/screens';
 import { size } from '@/styles/tokens';
 
 export default function SignInScreen() {
-  const { loading, recoveryMessage, accountDeleted, restore, signIn } = useAuth();
+  const { loading, recoveryMessage, accountDeleted, restore, signIn, signInWithApple } = useAuth();
   const [pending, setPending] = useState(false);
   const { top } = useSafeAreaInsets();
   const heroHeight = size.welcomeHero + top;
@@ -74,6 +75,13 @@ export default function SignInScreen() {
             </View>
           </View>
           <View style={screenStyles.spaced}>
+            <AppleButton
+              disabled={busy}
+              onPress={() => {
+                if (authUnavailableReason) setError(authUnavailableReason);
+                else void attempt(signInWithApple);
+              }}
+            />
             <Button
               variant="outline"
               label="Tiếp tục với Google"

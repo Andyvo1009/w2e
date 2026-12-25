@@ -75,7 +75,7 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	require.NoError(t, err)
 	legalHandler, err := legal.NewHandler("")
 	require.NoError(t, err)
-	router := NewRouter(legalHandler, authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService, earningService), voucher.NewHandler(voucherService), adminHandler, analyticsService, recording.NewHandler(recording.NewService(recording.NewPostgresRepo(pool), nil)))
+	router := NewRouter(legalHandler, authhandler.New(authService, false, nil, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService, earningService), voucher.NewHandler(voucherService), adminHandler, analyticsService, recording.NewHandler(recording.NewService(recording.NewPostgresRepo(pool), nil)))
 	call := func(method, path, body, token string, status int) string {
 		t.Helper()
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -346,7 +346,7 @@ func TestAdminRoutesRequireOperator(t *testing.T) {
 	require.NoError(t, err)
 	legalHandler, err := legal.NewHandler("")
 	require.NoError(t, err)
-	router := NewRouter(legalHandler, authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService, earningService), voucher.NewHandler(voucherService), adminHandler, analyticsService, recording.NewHandler(recording.NewService(recording.NewPostgresRepo(pool), nil)))
+	router := NewRouter(legalHandler, authhandler.New(authService, false, nil, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService, earningService), voucher.NewHandler(voucherService), adminHandler, analyticsService, recording.NewHandler(recording.NewService(recording.NewPostgresRepo(pool), nil)))
 
 	var userID, sessionID string
 	require.NoError(t, pool.QueryRow(t.Context(),
