@@ -95,6 +95,48 @@ func TestSaveReports(t *testing.T) {
 	assert.Nil(t, total, "a day without a sync should have no total")
 }
 
+func TestSimultaneousSyncsDoNotDeadlock(t *testing.T) {
+	ctx := t.Context()
+	pool := testPool(t)
+	userID := createUser(t, pool)
+	repo := NewPostgresRepo(pool)
+	reports := []Report{
+		{Day: date(20), Steps: 2000, ObservedAt: fixedNow},
+		{Day: date(21), Steps: 2100, ObservedAt: fixedNow},
+	}
+	_, _, err := repo.SaveReports(ctx, userID, "healthkit", phone, reports[1:], noRules)
+	require.NoError(t, err)
+
+	// The first sync has locked day 21, and day 20 had no row to lock. Then day 20 appears and a
+	// second sync starts, which could lock day 20 and wait for day 21.
+	second := make(chan error, 1)
+	var once sync.Once
+	_, _, err = repo.SaveReports(ctx, userID, "healthkit", phone, reports, func(Report, *Report) []Rule {
+		once.Do(func() {
+			_, err := pool.Exec(ctx, `
+				INSERT INTO step_reports (user_id, day, source, device_id, steps, observed_at)
+				VALUES ($1, $2, 'healthkit', $3, 1, $4)
+			`, userID, date(20), phone, fixedNow.Add(-time.Hour))
+			require.NoError(t, err)
+			go func() {
+				_, _, err := repo.SaveReports(ctx, userID, "healthkit", phone, reports, noRules)
+				second <- err
+			}()
+			require.Eventually(t, func() bool {
+				var waiting bool
+				err := pool.QueryRow(ctx, `
+					SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+						WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%FOR %UPDATE%')
+				`).Scan(&waiting)
+				return err == nil && waiting
+			}, 5*time.Second, 10*time.Millisecond, "the second sync should wait for the first")
+		})
+		return nil
+	})
+	require.NoError(t, err)
+	require.NoError(t, <-second)
+}
+
 func TestHandlerRejectsBadRequests(t *testing.T) {
 	router := testRouter(testService(t, nil, consentStub{allowed: true}))
 	const day = `{"date":"2026-12-21","steps":1,"observed_at":"2026-12-21T00:20:00+07:00"}`
