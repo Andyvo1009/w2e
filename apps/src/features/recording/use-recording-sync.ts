@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
 import { onReconnected } from '@/features/auth/session-changes';
+import { reportError } from '@/features/crash-reports/reporter';
 
 import { onSyncRequested } from './recording-changes';
 import { syncRecordings } from './sync';
@@ -21,7 +22,7 @@ export function useRecordingSync(userID: string | null) {
       running = true;
       while (again && !controller.signal.aborted) {
         again = false;
-        await syncRecordings(userID, controller.signal).catch(() => undefined);
+        await syncRecordings(userID, controller.signal).catch((error: unknown) => reportError(error, 'recording-sync'));
       }
       running = false;
     };

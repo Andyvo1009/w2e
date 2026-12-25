@@ -1,6 +1,6 @@
 import { answer, failure, type FakeRequest, offline, requests, requestsTo, silent } from '@/testing/fake-api';
 
-import { api, ApiError, connectSession, publicAPI } from '../client';
+import { api, ApiError, ConnectionError, connectSession, publicAPI } from '../client';
 
 type Active = { userID: string; accessToken: string; expiresAt: number };
 
@@ -70,10 +70,8 @@ test('sends nothing while an expired session cannot be confirmed', async () => {
   active = { userID: 'user-1', accessToken: '', expiresAt: 0 };
   refreshed = active;
 
-  const error = await api.get('wallet').catch((reason: unknown) => reason);
   // Not a 401, so screens treat it as a lost connection instead of signing out.
-  expect(error).toBeInstanceOf(Error);
-  expect(error).not.toBeInstanceOf(ApiError);
+  await expect(api.get('wallet')).rejects.toBeInstanceOf(ConnectionError);
   expect(requests).toHaveLength(0);
 });
 
@@ -86,7 +84,7 @@ test('sends nothing without a session', async () => {
 
 test('stops waiting for a server that does not answer', async () => {
   answer({ 'POST auth/refresh': silent });
-  const failed = expect(publicAPI.post('auth/refresh', {})).rejects.not.toBeInstanceOf(ApiError);
+  const failed = expect(publicAPI.post('auth/refresh', {})).rejects.toBeInstanceOf(ConnectionError);
 
   await jest.advanceTimersByTimeAsync(12_000);
   await failed;
@@ -95,6 +93,6 @@ test('stops waiting for a server that does not answer', async () => {
 test('does not repeat a request after a lost connection', async () => {
   answer({ 'POST redemptions': offline });
 
-  await expect(api.post('redemptions', {})).rejects.toThrow('Network request failed');
+  await expect(api.post('redemptions', {})).rejects.toBeInstanceOf(ConnectionError);
   expect(requestsTo('POST redemptions')).toHaveLength(1);
 });

@@ -1,3 +1,4 @@
+const sourceMaps = require('./scripts/source-maps');
 const palette = require('./src/styles/palette.json');
 
 // The native OAuth client must match the identifiers registered in Google Cloud.
@@ -38,6 +39,7 @@ module.exports = ({ config }) => {
             ],
           ]
         : []),
+      ...(sourceMaps ? [['@sentry/react-native', sourceMaps]] : []),
       // The recording on the iOS lock screen. Its extension needs a bundle ID and an app group of its own,
       // so a build without an iOS bundle ID leaves it out.
       ...(iosBundleIdentifier

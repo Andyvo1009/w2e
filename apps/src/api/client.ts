@@ -10,6 +10,13 @@ export class ApiError extends Error {
   }
 }
 
+// No answer arrived: there is no connection, the server is too slow, or the caller cancelled.
+export class ConnectionError extends Error {}
+
+function connectionLost(cause: unknown): never {
+  throw new ConnectionError('The API could not be reached', { cause });
+}
+
 // The signed-in session. AuthProvider connects it, so callers never handle access tokens.
 type SessionSource = {
   current: () => { userID: string; accessToken: string; expiresAt: number } | null;
@@ -72,7 +79,7 @@ async function sendSignedIn<Res>(method: Method, url: string, body?: unknown, si
   const active = session?.current();
   if (!active) throw new ApiError(401);
   // The session could not be refreshed, so callers handle this like any lost connection.
-  if (Date.now() >= active.expiresAt) throw new Error('The session could not be confirmed');
+  if (Date.now() >= active.expiresAt) throw new ConnectionError('The session could not be confirmed');
   try {
     return await send<Res>(method, url, { body, signal, timeout, accessToken: active.accessToken });
   } catch (error) {
@@ -109,13 +116,17 @@ async function send<Res>(
       },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
-    });
+    }).catch(connectionLost);
     if (!response.ok) {
       const error = await response.json().catch(() => null) as { code?: unknown } | null;
       throw new ApiError(response.status, typeof error?.code === 'string' ? error.code : undefined);
     }
     if (response.status === 204) return undefined as Res;
-    return (await response.json()) as Res;
+    // Only an answer that is not JSON is a mistake of the server.
+    return (await response.json().catch((error: unknown) => {
+      if (error instanceof SyntaxError) throw error;
+      return connectionLost(error);
+    })) as Res;
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener('abort', abort);
