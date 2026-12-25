@@ -2,6 +2,7 @@ import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { memo, useRef, useState } from 'react';
 import { type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollView, type ScrollViewInstance, View } from 'react-native';
 
+import { haptics } from '@/components/haptics';
 import { ThemedText } from '@/components/themed-text';
 import { useReducedMotion } from '@/components/use-reduced-motion';
 import { goalStyles } from '@/styles/activity';
@@ -27,18 +28,24 @@ export function GoalPicker({ goal, onChange, disabled = false }: Props) {
   const [start] = useState(() => ({ x: offsetOf(goal), y: 0 }));
   const reducedMotion = useReducedMotion();
 
+  function change(next: number) {
+    if (next === goal) return;
+    haptics.selection();
+    onChange(next);
+  }
+
   function move(direction: 1 | -1) {
     const next = nextGoal(goal, direction);
     dragging.current = false;
     ruler.current?.scrollTo({ x: offsetOf(next), animated: !reducedMotion });
-    onChange(next);
+    change(next);
   }
 
   function follow({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) {
     if (!dragging.current) return;
     const index = Math.round(nativeEvent.contentOffset.x / size.rulerStep);
     const next = marks[Math.min(marks.length - 1, Math.max(0, index))];
-    if (next !== goal) onChange(next);
+    change(next);
   }
 
   return (

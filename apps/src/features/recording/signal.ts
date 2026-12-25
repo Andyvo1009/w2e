@@ -1,7 +1,7 @@
 import { usableAccuracy } from './distance';
 import type { Position } from './types';
 
-const lostAfter = 15_000;
+export const lostAfter = 15_000;
 
 export type Signal = 'searching' | 'weak' | 'good';
 

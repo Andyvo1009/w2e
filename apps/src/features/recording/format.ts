@@ -1,7 +1,12 @@
-import type { RecordingKind } from './types';
+import type { Recording, RecordingKind } from './types';
 
 export const activityName: Record<RecordingKind, string> = { walk: 'buổi đi bộ', run: 'buổi chạy bộ' };
 export const activityTitle: Record<RecordingKind, string> = { walk: 'Đi bộ', run: 'Chạy bộ' };
+
+// For example "Đang ghi buổi đi bộ".
+export function activityStatus({ status, kind }: Pick<Recording, 'status' | 'kind'>) {
+  return `${status === 'paused' ? 'Đang tạm dừng' : 'Đang ghi'} ${activityName[kind]}`;
+}
 
 const dateTime = new Intl.DateTimeFormat('vi-VN', {
   weekday: 'long',

@@ -49,6 +49,9 @@ The current version keeps serving while migrations run, so each migration must a
 the code that is already live. Keep the Flyway version in `backend/Dockerfile` and
 `docker-compose.yaml` the same.
 
+See [docs/pilot-release.md](docs/pilot-release.md) for releasing to the pilot, undoing a release,
+restoring the database and support, and [docs/pilot-checklist.md](docs/pilot-checklist.md) for checks on phones.
+
 ## Pilot authentication
 
 Start PostgreSQL with `make infra-up` and apply the local SQL migrations with `make migrate`.
@@ -166,8 +169,34 @@ limits at the API ingress when exposing these endpoints publicly.
 The legacy `POST /auth/email/code` and `POST /auth/email/verify` endpoints still
 support older clients for accounts that have yet to set a password.
 
-Google, Apple and email are separate sign-in identities. Keep using the same method for
-an existing account until account linking is supported.
+### Adding a sign-in method
+
+Google, Apple and email are separate sign-in identities, and signing in with a new one
+creates a new account. A signed-in user can add the methods that the account does not have
+in **Cá nhân**. Accounts are never linked because their email addresses match, and a method
+cannot be removed yet. All paths below use the `/api/v1` prefix and need a bearer access token.
+
+| Endpoint | Request body | Result |
+| --- | --- | --- |
+| `GET /me/sign-in-methods` | — | Returns `{"linked":[{"provider":"google","email":"..."}],"available":["apple","email"],"recent_sign_in":true}`. `available` lists what this API offers and the account does not have. |
+| `POST /me/sign-in-methods/google` | `{"id_token":"..."}` | Adds the Google account and returns the same body as `GET`. |
+| `POST /me/sign-in-methods/apple` | Same as `POST /auth/apple` | Adds the Apple account and returns the same body as `GET`. The name is ignored. |
+| `POST /me/sign-in-methods/email/code` | `{"email":"..."}` | Sends an 8-digit code. Returns `204` on delivery, whether or not the address has an account. |
+| `POST /me/sign-in-methods/email` | `{"email":"...","code":"...","password":"..."}` | Uses the code, adds the address with the password, and returns the same body as `GET`. |
+
+- The session must come from a sign-in within the last 15 minutes. Refreshing it does not
+  count, and sessions from before migration V24 never do. Otherwise the `POST` endpoints
+  return `403 recent_sign_in_required` and the app asks the user to sign in again.
+- `409 identity_taken` means that the identity already has its own account. It is only
+  returned after the caller proved that they own the identity. Nothing is merged, and points
+  and vouchers never move. `409 method_already_linked` means that this account already uses a
+  different identity of that kind.
+- Adding the same identity again succeeds and changes nothing; an email keeps its password.
+- A rejected identity, code or password returns `400` with `invalid_identity`, `invalid_code`
+  or `invalid_password`. `401` is only used for the session itself.
+- The `POST` endpoints share a limit of ten requests per minute for each user. Codes have the
+  same cooldown, expiry and guess limit as above, and only work for adding a method.
+- Existing sessions stay valid. The account keeps its name and the `email` in `GET /me`.
 
 ### Profile and daily step goal
 
@@ -257,7 +286,9 @@ make revoke-operator EMAIL=ops@example.com
 
 The address matches regardless of case. If you signed in with both Google and
 email using that address, both accounts change. The command prints the changed
-accounts, or `UPDATE 0` when none match. `GET /api/v1/admin/me` returns
+accounts, or `UPDATE 0` when none match. Access belongs to the account, so every sign-in
+method that the account has or adds later can use it. The command matches the account's own
+`email`, which does not change when a sign-in method is added. `GET /api/v1/admin/me` returns
 `{"id":"...","email":"...","role":"operator"}` for an operator.
 
 ### Admin dashboard
@@ -607,7 +638,8 @@ in development.
 The app saves a route only after the user taps **Bắt đầu** on the recording screen, and
 turns location off when they pause or finish. It asks for location access while using the
 app, not all the time. iOS shows the location indicator and Android shows a notification
-while a recording continues in the background.
+while a recording continues in the background. Both also show the recording on the
+[lock screen](#recording-on-the-lock-screen).
 
 - Recordings are kept in a SQLite database on the phone. Signing out finishes the current
   one, and deleting the account deletes that account's recordings from the phone.
@@ -642,6 +674,46 @@ while a recording continues in the background.
   [Google Maps key](#google-maps-on-android) shows the numbers without a map.
 - Recording needs a native build. In the iOS simulator, choose a moving location under
   **Features > Location**, or run `xcrun simctl location booted start`.
+
+### Recording on the lock screen
+
+From start to finish, the lock screen shows the activity, elapsed time, distance, average pace,
+and whether the recording is running, paused, or has a weak GPS signal. It never shows a map,
+places or account details, and has no buttons. Tapping it opens the recording screen.
+
+- The numbers come from the same functions as the recording screen. The system runs the clock;
+  distance, pace and signal are updated about every 10 seconds. After 15 seconds without a
+  position the signal counts as weak.
+- iOS 16.4 or later uses a Live Activity, also in the Dynamic Island, through `expo-widgets`. iOS
+  ends a Live Activity after 8 hours. The recording continues.
+- Android uses the notification of the location service, and a separate one while paused, because
+  the service stops then. `expo-location` cannot change its notification text without restarting
+  the location updates, so the local Expo module `apps/modules/recording-notification` does it.
+- It is removed when the recording is finished, on sign-out, and when the account is deleted. After
+  the app was closed, it is corrected the next time the app is opened.
+- Recording works the same when Live Activities or notifications are off.
+
+It needs a new native build. The iOS build has a second target, `ExpoWidgetsTarget`, with the
+bundle ID `<IOS_BUNDLE_IDENTIFIER>.widgets`. The app and this target share the app group
+`group.<IOS_BUNDLE_IDENTIFIER>`. The simulator needs no setup. For a phone or a release:
+
+1. In the Apple developer account, register both bundle IDs and the app group, and enable
+   **App Groups** with that group for both. Xcode with automatic signing or EAS can do this.
+2. Create new provisioning profiles for both targets. An older profile of the app does not include
+   the app group.
+3. For a local build on a phone, choose the same team for both targets in Xcode.
+
+Without `IOS_BUNDLE_IDENTIFIER`, the project is generated without the target and the Live Activity
+stays off. Run `npx expo prebuild --clean` from `apps/` once to add it to an existing `ios/` folder.
+
+### Haptics
+
+Screens use the named effects in `apps/src/components/haptics.ts` and never call `expo-haptics`
+themselves. There is a firm tap when a recording starts, pauses, continues or finishes, and effects
+for success, a refused redemption, a failed action, and a new selection. Always show the same thing
+on screen, and do not add effects to navigation, scrolling or background work. The daily goal plays
+once a day per account, when the user sees it. The app has no setting: the phone's own vibration
+settings apply. Web and simulators do not vibrate. `expo-haptics` needs a new native build.
 
 ### Step sync
 
@@ -708,6 +780,42 @@ awards it. A day keeps its highest award: a replay, a concurrent sync, or a
 lower revised total cannot reduce it or award it twice. Points are recorded per
 day in `daily_point_awards`, and each increase is credited to the wallet in the
 same transaction.
+
+### Daily streak
+
+`GET /api/v1/streak` requires a bearer access token and returns the account's run of
+consecutive days that reached the daily goal:
+
+```json
+{
+  "current_streak": 2,
+  "longest_streak": 5,
+  "today_done": false,
+  "days": [
+    {"date":"2026-12-15","steps":null,"goal":8000,"reached":false},
+    {"date":"2026-12-16","steps":7100,"goal":8000,"reached":false},
+    {"date":"2026-12-17","steps":4200,"goal":8000,"reached":false},
+    {"date":"2026-12-18","steps":2600,"goal":6000,"reached":false},
+    {"date":"2026-12-19","steps":6400,"goal":6000,"reached":true},
+    {"date":"2026-12-20","steps":8250,"goal":6000,"reached":true},
+    {"date":"2026-12-21","steps":3100,"goal":6000,"reached":false}
+  ]
+}
+```
+
+`days` holds today and the 6 days before it, oldest first; `steps` is `null` when nothing
+was synced for the day. A day in `Asia/Ho_Chi_Minh` counts when the same reconciled total
+that earns points reaches the goal, so steps typed in by hand and rejected totals do not
+count. `current_streak` ends today, or yesterday while today's goal is not reached yet.
+A streak earns no points.
+
+The streak is calculated from the stored totals on each request, so a late or corrected
+sync can lengthen or shorten it. A day keeps its own goal, stored in `step_goal_changes`:
+
+- The last goal set during a day applies to that whole day and the days after it, never to earlier days.
+- A goal set on the day the account was created also covers the days before it.
+- Without a goal, 8,000 steps apply, the number the app suggests.
+- Goals from before this table existed are unknown, so the goal at that time covers all earlier days.
 
 ### Wallet and points ledger
 

@@ -3,6 +3,7 @@ import { TextInput, View } from 'react-native';
 
 import { ApiError } from '@/api/client';
 import { Button } from '@/components/button';
+import { haptics } from '@/components/haptics';
 import { ThemedText } from '@/components/themed-text';
 import { GoalPicker } from '@/features/activity/goal-picker';
 import { suggestedGoal } from '@/features/activity/step-goal';
@@ -36,6 +37,7 @@ function useSaveProfile({ user, setPending, onDone }: FormProps) {
       await updateProfile({ full_name: user.full_name, daily_step_goal: user.daily_step_goal ?? null, ...change });
       onDone();
     } catch (err) {
+      haptics.failed();
       setError(err instanceof ApiError && err.status === 401
         ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
         : 'Chưa thể lưu hồ sơ. Hãy thử lại.');
@@ -122,6 +124,7 @@ export function DeleteAccountForm({ pending, setPending, onDone }: Omit<FormProp
     try {
       await deleteAccount();
     } catch (err) {
+      haptics.failed();
       setError(err instanceof ApiError && err.status === 401
         ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
         : 'Chưa xác nhận được việc xóa tài khoản. Hãy kiểm tra kết nối rồi thử lại.');

@@ -2,12 +2,14 @@ package server
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/Andyvo1009/w2e/backend/internal/activity"
 	"github.com/Andyvo1009/w2e/backend/internal/admin"
 	"github.com/Andyvo1009/w2e/backend/internal/analytics"
 	authhandler "github.com/Andyvo1009/w2e/backend/internal/auth/handler"
 	"github.com/Andyvo1009/w2e/backend/internal/legal"
+	"github.com/Andyvo1009/w2e/backend/internal/ratelimit"
 	"github.com/Andyvo1009/w2e/backend/internal/recording"
 	"github.com/Andyvo1009/w2e/backend/internal/voucher"
 	"github.com/Andyvo1009/w2e/backend/internal/wallet"
@@ -31,6 +33,7 @@ func NewRouter(legalHandler *legal.Handler, authHandler *authhandler.Handler, ac
 		r.Route("/api/v1", func(r chi.Router) {
 			authHandler.Register(r)
 			adminHandler.RegisterAPI(r, authHandler, activityHandler.RegisterAdmin)
+			authHandler.RegisterLinking(r.With(authHandler.RequireAuth, ratelimit.PerUser(10, time.Minute)))
 			// Signed-in app requests mark the account active for retention reporting.
 			authenticated := r.With(authHandler.RequireAuth, analyticsService.RecordActivity)
 			activityHandler.Register(authenticated)

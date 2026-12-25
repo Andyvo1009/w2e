@@ -11,10 +11,12 @@ import (
 	"github.com/Andyvo1009/w2e/backend/internal/httpjson"
 )
 
+type googleRequest struct {
+	IDToken string `json:"id_token"`
+}
+
 func (h *Handler) signIn(w http.ResponseWriter, r *http.Request) {
-	var request struct {
-		IDToken string `json:"id_token"`
-	}
+	var request googleRequest
 	if !httpjson.Read(w, r, &request) || request.IDToken == "" {
 		httpjson.WriteError(w, http.StatusBadRequest, "invalid_request")
 		return
@@ -24,18 +26,24 @@ func (h *Handler) signIn(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) signInWithApple(w http.ResponseWriter, r *http.Request) {
+	credential, ok := readAppleCredential(w, r)
+	if !ok {
+		httpjson.WriteError(w, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	session, err := h.apple.SignIn(r.Context(), credential)
+	h.writeSession(w, session, err)
+}
+
+func readAppleCredential(w http.ResponseWriter, r *http.Request) (service.AppleCredential, bool) {
 	var request struct {
 		IdentityToken     string `json:"identity_token"`
 		AuthorizationCode string `json:"authorization_code"`
 		Nonce             string `json:"nonce"`
 		FullName          string `json:"full_name"`
 	}
-	if !httpjson.Read(w, r, &request) || request.IdentityToken == "" || request.AuthorizationCode == "" || request.Nonce == "" {
-		httpjson.WriteError(w, http.StatusBadRequest, "invalid_request")
-		return
-	}
-	session, err := h.apple.SignIn(r.Context(), service.AppleCredential(request))
-	h.writeSession(w, session, err)
+	ok := httpjson.Read(w, r, &request) && request.IdentityToken != "" && request.AuthorizationCode != "" && request.Nonce != ""
+	return service.AppleCredential(request), ok
 }
 
 type refreshRequest struct {
@@ -104,6 +112,11 @@ func (h *Handler) RequireRole(role service.Role) func(http.Handler) http.Handler
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+// sessionFrom returns the session of a request that passed RequireAuth.
+func sessionFrom(r *http.Request) service.SessionRecord {
+	return r.Context().Value(sessionContextKey{}).(service.SessionRecord)
 }
 
 func UserFromContext(ctx context.Context) (service.User, bool) {

@@ -7,6 +7,7 @@ import { useTabBarSpace } from '@/components/app-tabs';
 import { BackButton } from '@/components/back-button';
 import { Button } from '@/components/button';
 import { Fact } from '@/components/fact';
+import { haptics } from '@/components/haptics';
 import { Loading } from '@/components/loading';
 import { Message } from '@/components/message';
 import { ThemedText } from '@/components/themed-text';
@@ -95,11 +96,13 @@ function CodeCard({ voucher, expired }: { voucher: OwnedVoucher; expired: boolea
       await Clipboard.setStringAsync(code);
       setFailed(false);
       setCopied(true);
+      haptics.success();
       AccessibilityInfo.announceForAccessibility('Đã sao chép mã ưu đãi');
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => setCopied(false), copiedFor);
     } catch {
       setFailed(true);
+      haptics.failed();
     }
   }
 

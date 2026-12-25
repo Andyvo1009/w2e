@@ -6,11 +6,13 @@ import { PermissionsAndroid, Platform } from 'react-native';
 import { isExpoGo } from '@/features/activity/sample-steps';
 import { palette } from '@/styles/tokens';
 
+import { activityStatus } from './format';
+import { refreshLockScreen } from './lock-screen';
 import { notifyRecordingChanged, requestSync } from './recording-changes';
+import { recordingTask } from './recording-task';
 import * as store from './store.native';
 import type { Position, Recording, RecordingKind, StartResult } from './types';
 
-const taskName = 'walk-earn.recording';
 const updateInterval = 1_000;
 // A little shorter than the interval, because updates do not arrive exactly on time.
 const smallestGap = 800;
@@ -40,17 +42,21 @@ async function recover() {
     await stopLocation();
   }
   recovered = true;
+  void refreshLockScreen();
 }
 
 type LocationUpdate = { locations?: Location.LocationObject[] };
 
 // Must run when the app loads: the system can start the app in the background to deliver updates.
 if (!isExpoGo) {
-  TaskManager.defineTask<LocationUpdate>(taskName, async ({ data, error }) => {
+  TaskManager.defineTask<LocationUpdate>(recordingTask, async ({ data, error }) => {
     if (error || !data?.locations?.length) return;
     await inOrder(() => savePoints(data.locations ?? [])).catch(() => undefined);
   });
 }
+
+// The lock screen can still show a recording from before the app was closed, even when no screen asks for it.
+void inOrder(async () => undefined).catch(() => undefined);
 
 async function savePoints(locations: Location.LocationObject[]) {
   const active = await store.findActive();
@@ -78,7 +84,7 @@ async function savePoints(locations: Location.LocationObject[]) {
 }
 
 function startLocation(kind: RecordingKind) {
-  return Location.startLocationUpdatesAsync(taskName, {
+  return Location.startLocationUpdatesAsync(recordingTask, {
     accuracy: Location.Accuracy.Highest,
     timeInterval: updateInterval,
     distanceInterval: 0,
@@ -86,7 +92,7 @@ function startLocation(kind: RecordingKind) {
     pausesUpdatesAutomatically: false,
     showsBackgroundLocationIndicator: true,
     foregroundService: {
-      notificationTitle: kind === 'run' ? 'Đang ghi buổi chạy bộ' : 'Đang ghi buổi đi bộ',
+      notificationTitle: activityStatus({ status: 'recording', kind }),
       notificationBody: 'Mở Dibo để tạm dừng hoặc kết thúc.',
       notificationColor: palette.accent,
     },
@@ -94,8 +100,8 @@ function startLocation(kind: RecordingKind) {
 }
 
 async function stopLocation() {
-  if (isExpoGo || !await Location.hasStartedLocationUpdatesAsync(taskName)) return;
-  await Location.stopLocationUpdatesAsync(taskName);
+  if (isExpoGo || !await Location.hasStartedLocationUpdatesAsync(recordingTask)) return;
+  await Location.stopLocationUpdatesAsync(recordingTask);
 }
 
 function isPrecise({ ios, android }: Location.LocationPermissionResponse) {
@@ -122,6 +128,7 @@ export function readActiveRecording(userID: string): Promise<Recording | null> {
     if (!active || active.userID === userID) return active;
     // Another account left this one running.
     await end(active);
+    void refreshLockScreen();
     return null;
   });
 }

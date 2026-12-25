@@ -6,14 +6,16 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { ApiError } from '@/api/client';
 import { Button, TextAction } from '@/components/button';
+import { haptics } from '@/components/haptics';
 import { PhotoStatusBar, usePhotoStatusBar } from '@/components/photo-status-bar';
 import { ThemedText } from '@/components/themed-text';
 import { AppleButton } from '@/features/auth/apple-button';
 import { authUnavailableReason } from '@/features/auth/availability';
 import { googleUnavailableReason } from '@/features/auth/google';
+import { GoogleButton } from '@/features/auth/google-button';
 import { useAuth } from '@/features/auth/session-context';
 import { LegalLinks } from '@/features/support/legal';
-import { controlStyles, textStyles } from '@/styles/components';
+import { textStyles } from '@/styles/components';
 import { screenStyles } from '@/styles/screens';
 import { size } from '@/styles/tokens';
 
@@ -34,6 +36,7 @@ export default function SignInScreen() {
     try {
       await action();
     } catch (err) {
+      haptics.failed();
       setError(err instanceof ApiError && err.status === 404
         ? 'Máy chủ chưa bật phương thức đăng nhập này.'
         : 'Chưa thể đăng nhập. Hãy kiểm tra kết nối rồi thử lại.');
@@ -82,18 +85,8 @@ export default function SignInScreen() {
                 else void attempt(signInWithApple);
               }}
             />
-            <Button
-              variant="outline"
-              label="Tiếp tục với Google"
+            <GoogleButton
               busy={busy}
-              icon={
-                <Image
-                  accessible={false}
-                  source={require('@/assets/images/google-sign-in.png')}
-                  style={controlStyles.googleIcon}
-                  contentFit="contain"
-                />
-              }
               onPress={() => {
                 if (googleUnavailable) {
                   setError(googleUnavailable);

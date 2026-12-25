@@ -2,6 +2,7 @@ import { createContext, type PropsWithChildren, useCallback, useContext, useEffe
 import { AppState } from 'react-native';
 
 import { ApiError, connectSession, refreshEarly } from '@/api/client';
+import { forgetGoalReached } from '@/features/activity/goal-reached-store';
 import { deleteUserRecordings, finishRecording } from '@/features/recording/recorder';
 import { writeRewardGoal } from '@/features/rewards/reward-goal-store';
 
@@ -222,6 +223,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       await deleteSavedSession().catch(() => undefined);
       await deleteUserRecordings(session.user.id).catch(() => undefined);
       await writeRewardGoal(session.user.id, null).catch(() => undefined);
+      await forgetGoalReached(session.user.id).catch(() => undefined);
       setRecoveryMessage(null);
       setAccountDeleted(true);
       sessionRef.current = null;

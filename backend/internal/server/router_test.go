@@ -125,6 +125,7 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 
 	call(http.MethodPost, "/api/v1/health/sync", body, "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/dashboard", "", "", http.StatusUnauthorized)
+	call(http.MethodGet, "/api/v1/streak", "", "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/wallet", "", "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/vouchers", "", "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/vouchers/00000000-0000-4000-8000-000000000011", "", "", http.StatusUnauthorized)
@@ -178,6 +179,29 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 
 	requireDay(dashboard(walker), 6420, 64)
 	assert.EqualValues(t, 64, balance(walker), "a sync and its replay should credit the day's points once")
+
+	streak := func(token string) (current, longest int, done bool, today map[string]any) {
+		t.Helper()
+		var response struct {
+			Current int              `json:"current_streak"`
+			Longest int              `json:"longest_streak"`
+			Done    bool             `json:"today_done"`
+			Days    []map[string]any `json:"days"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(call(http.MethodGet, "/api/v1/streak", "", token, http.StatusOK)), &response))
+		require.Len(t, response.Days, 7)
+		return response.Current, response.Longest, response.Done, response.Days[6]
+	}
+	current, longest, done, today := streak(walker)
+	assert.Equal(t, []any{0, 0, false}, []any{current, longest, done}, "6,420 steps are under the default goal")
+	assert.Equal(t, map[string]any{"date": now.Format(time.DateOnly), "steps": 6420.0, "goal": 8000.0, "reached": false}, today)
+	call(http.MethodPut, "/api/v1/me", `{"full_name":"An","daily_step_goal":6000}`, walker, http.StatusOK)
+	current, longest, done, today = streak(walker)
+	assert.Equal(t, []any{1, 1, true}, []any{current, longest, done}, "a goal changed today should apply today")
+	assert.Equal(t, map[string]any{"date": now.Format(time.DateOnly), "steps": 6420.0, "goal": 6000.0, "reached": true}, today)
+	current, _, _, today = streak(other)
+	assert.Zero(t, current, "users should not see each other's streak")
+	assert.Nil(t, today["steps"])
 	assert.Equal(t, day{}, dashboard(other), "users should not see each other's steps or points")
 	assert.Zero(t, balance(other), "users should not see each other's balance")
 

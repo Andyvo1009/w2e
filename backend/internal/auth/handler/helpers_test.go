@@ -31,14 +31,19 @@ func testPool(t *testing.T) *pgxpool.Pool {
 
 func testRouter(auth *service.Service, google bool, email *service.EmailSignIn) http.Handler {
 	router := chi.NewRouter()
-	New(auth, google, email, nil).Register(router)
+	registerTest(router, New(auth, google, email, nil))
 	return router
 }
 
 func testAppleRouter(auth *service.Service, apple *service.AppleSignIn) http.Handler {
 	router := chi.NewRouter()
-	New(auth, false, nil, apple).Register(router)
+	registerTest(router, New(auth, false, nil, apple))
 	return router
+}
+
+func registerTest(router chi.Router, h *Handler) {
+	h.Register(router)
+	h.RegisterLinking(router.With(h.RequireAuth))
 }
 
 func sendRequest(router http.Handler, method, path, body, token string) *httptest.ResponseRecorder {
