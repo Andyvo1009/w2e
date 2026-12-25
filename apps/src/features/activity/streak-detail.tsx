@@ -66,8 +66,8 @@ export function StreakDetail() {
       )}
       {state.status === 'ready' && (
         <>
-          <Summary streak={state.streak} sharingOff={sharingOff} />
-          <Week days={state.streak.days} />
+          <Summary streak={state.data} sharingOff={sharingOff} />
+          <Week days={state.data.days} />
           <ThemedText type="small" style={textStyles.secondary}>
             Mỗi ngày đạt mục tiêu bước, chuỗi dài thêm một ngày. Ngày được tính theo giờ Việt Nam và số bước nhập tay không được tính. Đổi mục tiêu chỉ áp dụng từ hôm nay.
           </ThemedText>

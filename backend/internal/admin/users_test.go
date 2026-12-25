@@ -59,7 +59,7 @@ func (s *site) createWalker(name string) walker {
 		assert.NoError(t, err)
 	})
 	walletService := wallet.NewService(wallet.NewPostgresRepo(s.pool))
-	_, err := earning.NewService(earning.NewPostgresRepo(s.pool), walletService).AwardDays(ctx, w.id,
+	_, err := s.handler.earning.AwardDays(ctx, w.id,
 		[]earning.DayTotal{{Day: time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC), Steps: 5_000}})
 	require.NoError(t, err)
 	_, err = s.pool.Exec(ctx, `
@@ -129,9 +129,7 @@ func TestReviewUser(t *testing.T) {
 	assert.Equal(t, "Step jumps on many days", user.Earning.Changes[0].Note)
 	assert.Equal(t, s.operatorID(), user.Earning.Changes[0].OperatorID, "the trail should name the operator")
 
-	walletService := wallet.NewService(wallet.NewPostgresRepo(s.pool))
-	earningService := earning.NewService(earning.NewPostgresRepo(s.pool), walletService)
-	_, err := earningService.AwardDays(t.Context(), w.id, []earning.DayTotal{{Day: time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC), Steps: 3_000}})
+	_, err := s.handler.earning.AwardDays(t.Context(), w.id, []earning.DayTotal{{Day: time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC), Steps: 3_000}})
 	require.NoError(t, err)
 	assert.EqualValues(t, 30, read[userResponse](s, path).Earning.HeldPoints, "the page should show what restoring will credit")
 	s.change(http.MethodPost, path+"/earning", object{"suspended": false, "note": "Reviewed, genuine"}, http.StatusNoContent)

@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
-import { campaign, fakeAPI, open, walker } from './test-api';
+import { campaign, challenge, fakeAPI, open, walker } from './test-api';
 
 const offline = () => Promise.reject(new TypeError('Failed to fetch'));
 const partners = { body: { partners: [{ id: 'p1', name: 'Quán Mẫu', campaigns: 2 }] } };
@@ -30,6 +30,9 @@ test.each([
   ['/admin/campaigns/new?partner=p1', 'Chiến dịch mới'],
   ['/admin/campaigns/c1', 'Giảm 30.000đ'],
   ['/admin/partners', 'Đối tác'],
+  ['/admin/challenges', 'Thử thách'],
+  ['/admin/challenges/new', 'Thử thách mới'],
+  ['/admin/challenges/h1', 'Tuần đi bộ'],
   ['/admin/users?q=walker', 'Người dùng'],
   ['/admin/users/u1', 'walker@example.com'],
   ['/admin/analytics?from=2026-12-01&to=2026-12-24', 'Báo cáo thử nghiệm'],
@@ -40,6 +43,8 @@ test.each([
     'GET /campaigns?page=1': { body: { campaigns: [campaign], next_page: 2 } },
     'GET /campaigns?page=2': { body: { campaigns: [campaign], next_page: null } },
     'GET /partners': partners,
+    'GET /challenges?page=1': { body: { challenges: [challenge], next_page: null } },
+    'GET /challenges/h1': { body: challenge },
     'GET /users?q=walker': { body: { users: [walker], limit: 50 } },
     'GET /users/u1': { body: walker },
     'GET /analytics?from=2026-12-01&to=2026-12-24': { body: report },
@@ -116,6 +121,59 @@ test('editing a campaign sends its limit and turning it on refreshes its status'
   await screen.findByText('Đang hiển thị');
   expect(api.last('PUT /campaigns/c1/active')).toEqual({ active: true });
   expect(screen.getByRole('button', { name: 'Tắt chiến dịch' })).toBeTruthy();
+});
+
+test('a new challenge has no suggested numbers and is created once', async () => {
+  const api = fakeAPI({ 'POST /challenges': { status: 400, body: { code: 'invalid_fields', fields: ['first_day'] } } });
+  const { user } = open('/admin/challenges/new');
+  const target = await screen.findByLabelText<HTMLInputElement>('Mục tiêu (tổng số bước)');
+  expect([target.value, screen.getByLabelText<HTMLInputElement>(/Điểm thưởng/).value]).toEqual(['', '']);
+  await user.type(screen.getByLabelText('Tên thử thách'), 'Tuần đi bộ');
+  await user.type(screen.getByLabelText(/Ngày đầu tiên/), '2026-12-28');
+  await user.type(screen.getByLabelText('Ngày cuối cùng'), '2027-01-03');
+  await user.type(target, '50000');
+  await user.click(screen.getByRole('button', { name: 'Tạo thử thách' }));
+  await screen.findByText('Chọn ngày từ hôm nay trở đi.');
+
+  const first = api.last('POST /challenges') as { id: string };
+  expect(first).toEqual({
+    id: first.id, title: 'Tuần đi bộ', first_day: '2026-12-28', last_day: '2027-01-03', target_steps: 50000, reward_points: null,
+  });
+  api.answers['POST /challenges'] = {};
+  api.answers[`GET /challenges/${first.id}`] = { body: { ...challenge, id: first.id } };
+  await user.click(screen.getByRole('button', { name: 'Tạo thử thách' }));
+  await screen.findByText('Đã tạo thử thách. Người dùng chỉ thấy sau khi bạn bật.');
+  expect(api.last('POST /challenges')).toMatchObject({ id: first.id });
+});
+
+test('a challenge explains an overlap, and keeps its rules once it has started', async () => {
+  const api = fakeAPI({
+    'GET /challenges/h1': { body: challenge },
+    'PUT /challenges/h1': {},
+    'PUT /challenges/h1/active': { status: 409, body: { code: 'challenge_overlap' } },
+  });
+  const { user } = open('/admin/challenges/h1');
+  await user.click(await screen.findByRole('button', { name: 'Bật thử thách' }));
+  await screen.findByText('Đã có thử thách khác đang bật trong những ngày này.');
+
+  api.answers['PUT /challenges/h1/active'] = {};
+  api.answers['GET /challenges/h1'] = { body: { ...challenge, active: true, status: 'active', started: true } };
+  await user.click(screen.getByRole('button', { name: 'Bật thử thách' }));
+  await screen.findByText('Đang diễn ra');
+  expect(screen.getByLabelText<HTMLInputElement>('Mục tiêu (tổng số bước)').readOnly).toBe(true);
+  const title = screen.getByLabelText<HTMLInputElement>('Tên thử thách');
+  await user.clear(title);
+  await user.type(title, 'Tuần mới');
+  await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+  await screen.findByText('Đã lưu thay đổi.');
+  expect(api.last('PUT /challenges/h1')).toMatchObject({ title: 'Tuần mới', target_steps: 50000, reward_points: 200 });
+
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  await user.click(screen.getByRole('button', { name: 'Tắt thử thách' }));
+  expect(api.last('PUT /challenges/h1/active')).toEqual({ active: true }); // turning it off is final, so it asks first
+  confirm.mockReturnValue(true);
+  await user.click(screen.getByRole('button', { name: 'Tắt thử thách' }));
+  await waitFor(() => expect(api.last('PUT /challenges/h1/active')).toEqual({ active: false }));
 });
 
 test('a failed change is not sent again', async () => {

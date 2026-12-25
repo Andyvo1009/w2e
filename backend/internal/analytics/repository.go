@@ -46,7 +46,8 @@ func (r *PostgresRepo) report(ctx context.Context, cohort Cohort, today time.Tim
 				spent.redemptions, spent.points AS spent, spent.cost, spent.uncosted
 			FROM cohort c
 			CROSS JOIN LATERAL (
-				SELECT COUNT(*) AS days, COALESCE(SUM(eligible_steps), 0) AS steps, COALESCE(SUM(points), 0) AS points
+				SELECT COUNT(*) AS days, COALESCE(SUM(eligible_steps), 0) AS steps, COALESCE(SUM(points), 0)
+					+ (SELECT COALESCE(SUM(points), 0) FROM challenge_rewards WHERE user_id = c.id) AS points
 				FROM daily_point_awards WHERE user_id = c.id
 			) awards
 			CROSS JOIN LATERAL (

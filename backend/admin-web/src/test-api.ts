@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 
 import { App } from './app';
 import type { Campaign } from './features/campaigns/dto';
+import type { Challenge } from './features/challenges/dto';
 import type { User } from './features/users/dto';
 import * as navigation from './navigation';
 
@@ -60,6 +61,19 @@ export const campaign: Campaign = {
   status: 'off',
   codes_left: 3,
   codes_assigned: 1200,
+};
+
+export const challenge: Challenge = {
+  id: 'h1',
+  title: 'Tuần đi bộ',
+  first_day: '2026-12-28',
+  last_day: '2027-01-03',
+  target_steps: 50000,
+  reward_points: 200,
+  active: false,
+  status: 'off',
+  started: false,
+  rewarded_users: 0,
 };
 
 export const walker: User = {

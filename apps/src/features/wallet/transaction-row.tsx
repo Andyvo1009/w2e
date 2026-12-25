@@ -25,6 +25,8 @@ function title({ reason, day, amount }: WalletTransaction) {
   switch (reason) {
     case 'daily_award':
       return day ? `Đi bộ ngày ${formatDate(new Date(`${day}T00:00:00+07:00`))}` : 'Điểm đi bộ';
+    case 'challenge':
+      return 'Thưởng thử thách';
     case 'redemption':
       return amount < 0 ? 'Đổi ưu đãi' : 'Hoàn điểm đổi ưu đãi';
     case 'adjustment':

@@ -16,6 +16,7 @@ import (
 	"github.com/Andyvo1009/w2e/backend/internal/analytics"
 	authhandler "github.com/Andyvo1009/w2e/backend/internal/auth/handler"
 	"github.com/Andyvo1009/w2e/backend/internal/auth/service"
+	"github.com/Andyvo1009/w2e/backend/internal/challenge"
 	"github.com/Andyvo1009/w2e/backend/internal/earning"
 	"github.com/Andyvo1009/w2e/backend/internal/httpjson"
 	"github.com/Andyvo1009/w2e/backend/internal/recording"
@@ -32,12 +33,13 @@ const (
 
 // Services are the features whose data the dashboard shows and changes.
 type Services struct {
-	Auth      *service.Service
-	Vouchers  *voucher.Service
-	Activity  *activity.Service
-	Wallet    *wallet.Service
-	Earning   *earning.Service
-	Analytics *analytics.Service
+	Auth       *service.Service
+	Vouchers   *voucher.Service
+	Activity   *activity.Service
+	Wallet     *wallet.Service
+	Earning    *earning.Service
+	Analytics  *analytics.Service
+	Challenges *challenge.Service
 	// Recordings feeds the GPS evidence on the user page; nil leaves it out.
 	Recordings *recording.Service
 }
@@ -49,6 +51,7 @@ type Handler struct {
 	wallet         *wallet.Service
 	earning        *earning.Service
 	analytics      *analytics.Service
+	challenges     *challenge.Service
 	recordings     *recording.Service
 	googleClientID string
 	app            fs.FS // the built React app, or no index.html when it was not built
@@ -63,6 +66,7 @@ func NewHandler(services Services, googleClientID string) (*Handler, error) {
 	return &Handler{
 		auth: services.Auth, vouchers: services.Vouchers, activity: services.Activity,
 		wallet: services.Wallet, earning: services.Earning, analytics: services.Analytics, recordings: services.Recordings,
+		challenges:     services.Challenges,
 		googleClientID: googleClientID, app: app,
 	}, nil
 }
@@ -100,6 +104,11 @@ func (h *Handler) RegisterAPI(r chi.Router, auth *authhandler.Handler, shared fu
 			r.Put("/campaigns/{id}", h.updateCampaign)
 			r.Put("/campaigns/{id}/active", h.setActive)
 			r.Post("/campaigns/{id}/codes", h.importCodes)
+			r.Get("/challenges", h.listChallenges)
+			r.Post("/challenges", h.createChallenge)
+			r.Get("/challenges/{id}", h.challenge)
+			r.Put("/challenges/{id}", h.updateChallenge)
+			r.Put("/challenges/{id}/active", h.setChallengeActive)
 			r.Get("/users", h.users)
 			r.Get("/users/{id}", h.user)
 			r.Post("/users/{id}/earning", h.setEarning)

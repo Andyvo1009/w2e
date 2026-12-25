@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Andyvo1009/w2e/backend/internal/challenge"
 	"github.com/Andyvo1009/w2e/backend/internal/wallet"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
@@ -40,8 +41,11 @@ func createUser(t *testing.T, pool *pgxpool.Pool) string {
 	return id
 }
 
-func testService(pool *pgxpool.Pool) *Service {
-	return NewService(NewPostgresRepo(pool), wallet.NewService(wallet.NewPostgresRepo(pool)))
+func testService(t *testing.T, pool *pgxpool.Pool) *Service {
+	t.Helper()
+	challenges, err := challenge.NewService(challenge.NewPostgresRepo(pool))
+	require.NoError(t, err)
+	return NewService(NewPostgresRepo(pool), wallet.NewService(wallet.NewPostgresRepo(pool)), challenges)
 }
 
 // credits returns how many daily award credits a day has and their total.

@@ -79,6 +79,22 @@ export function Table({ columns, children }: { columns: Column[]; children: Reac
   );
 }
 
+/** The page in the address, or the first one when it makes no sense. */
+export function readPage(text: string | null): number {
+  const page = Number(text);
+  return Number.isInteger(page) && page >= 1 && page <= 10_000 ? page : 1;
+}
+
+/** Links to the pages of a list before and after this one. */
+export function Pages({ path, page, next }: { path: string; page: number; next: number | null }) {
+  return page > 1 || next ? (
+    <nav className="pages" aria-label="Phân trang">
+      {page > 1 ? <Link href={`${path}?page=${page - 1}`}>Trang trước</Link> : null}
+      {next ? <Link href={`${path}?page=${next}`}>Trang sau</Link> : null}
+    </nav>
+  ) : null;
+}
+
 export function NotFound() {
   useTitle('Không tìm thấy');
   return (

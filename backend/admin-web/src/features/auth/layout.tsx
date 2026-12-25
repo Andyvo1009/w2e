@@ -7,6 +7,7 @@ import { useLogout, useOperator } from './api';
 const pages = [
   { path: '/campaigns', label: 'Chiến dịch' },
   { path: '/partners', label: 'Đối tác' },
+  { path: '/challenges', label: 'Thử thách' },
   { path: '/users', label: 'Người dùng' },
   { path: '/analytics', label: 'Báo cáo' },
 ];

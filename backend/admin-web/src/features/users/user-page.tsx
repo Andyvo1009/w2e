@@ -64,6 +64,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 
 const reasons: Record<string, string> = {
   daily_award: 'Điểm từ bước chân',
+  challenge: 'Thưởng thử thách',
   redemption: 'Đổi ưu đãi',
   adjustment: 'Điều chỉnh',
 };

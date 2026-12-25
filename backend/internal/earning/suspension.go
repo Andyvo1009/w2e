@@ -9,6 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/Andyvo1009/w2e/backend/internal/challenge"
 	"github.com/Andyvo1009/w2e/backend/internal/wallet"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -48,7 +49,11 @@ func (s *Service) SetSuspended(ctx context.Context, userID, operatorID string, s
 	}
 	return s.repo.setSuspended(ctx, userID, StatusChange{OperatorID: operatorID, Suspended: suspended, Note: note},
 		func(ctx context.Context, tx pgx.Tx, awards []Award) error {
-			return s.credit(ctx, tx, userID, awards)
+			rewards, err := s.challenges.RewardsTx(ctx, tx, userID)
+			if err != nil {
+				return fmt.Errorf("read challenge rewards: %w", err)
+			}
+			return s.credit(ctx, tx, userID, awards, rewards)
 		})
 }
 
@@ -58,12 +63,8 @@ func (s *Service) Status(ctx context.Context, userID string, limit int) (Status,
 	if err != nil {
 		return Status{}, err
 	}
-	credited, err := s.ledger.Credited(ctx, userID, wallet.ReasonDailyAward)
-	if err != nil {
-		return Status{}, fmt.Errorf("read credited points: %w", err)
-	}
-	status.Held = max(awarded-credited, 0)
-	return status, nil
+	status.Held, err = s.held(ctx, userID, awarded)
+	return status, err
 }
 
 // Hold returns what the account's owner may know about a suspension. Without one,
@@ -76,15 +77,32 @@ func (s *Service) Hold(ctx context.Context, userID string) (wallet.Hold, error) 
 	if !suspended {
 		return wallet.Hold{}, nil
 	}
-	credited, err := s.ledger.Credited(ctx, userID, wallet.ReasonDailyAward)
+	held, err := s.held(ctx, userID, awarded)
 	if err != nil {
-		return wallet.Hold{}, fmt.Errorf("read credited points: %w", err)
+		return wallet.Hold{}, err
 	}
-	return wallet.Hold{Active: true, Points: max(awarded-credited, 0)}, nil
+	return wallet.Hold{Active: true, Points: held}, nil
 }
 
-// credit brings each award's credit up to its points.
-func (s *Service) credit(ctx context.Context, tx pgx.Tx, userID string, awards []Award) error {
+// held returns the points of daily awards and challenge rewards that are not credited yet.
+func (s *Service) held(ctx context.Context, userID string, awarded int64) (int64, error) {
+	rewarded, err := s.challenges.Rewarded(ctx, userID)
+	if err != nil {
+		return 0, fmt.Errorf("read challenge rewards: %w", err)
+	}
+	held := awarded + rewarded
+	for _, reason := range []wallet.Reason{wallet.ReasonDailyAward, wallet.ReasonChallenge} {
+		credited, err := s.ledger.Credited(ctx, userID, reason)
+		if err != nil {
+			return 0, fmt.Errorf("read credited points: %w", err)
+		}
+		held -= credited
+	}
+	return max(held, 0), nil
+}
+
+// credit brings each award's and reward's credit up to its points.
+func (s *Service) credit(ctx context.Context, tx pgx.Tx, userID string, awards []Award, rewards []challenge.Reward) error {
 	for _, award := range awards {
 		if award.Points == 0 {
 			continue
@@ -92,6 +110,11 @@ func (s *Service) credit(ctx context.Context, tx pgx.Tx, userID string, awards [
 		day := award.Day.Format(time.DateOnly)
 		if _, _, err := s.ledger.CreditUpToTx(ctx, tx, userID, wallet.ReasonDailyAward, day, award.Points); err != nil {
 			return fmt.Errorf("credit points for %s: %w", day, err)
+		}
+	}
+	for _, reward := range rewards {
+		if _, _, err := s.ledger.CreditUpToTx(ctx, tx, userID, wallet.ReasonChallenge, reward.ChallengeID, reward.Points); err != nil {
+			return fmt.Errorf("credit challenge %s: %w", reward.ChallengeID, err)
 		}
 	}
 	return nil
