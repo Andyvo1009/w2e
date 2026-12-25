@@ -92,7 +92,7 @@ func signedInRouter(t *testing.T, pool *pgxpool.Pool, userID string) (http.Handl
 	token, err := authservice.NewTokenManager(secret, time.Hour).Issue(userID, sessionID)
 	require.NoError(t, err)
 	router := chi.NewRouter()
-	router.Use(authhandler.New(authservice.New(authrepo.New(pool), secret, nil), false, nil).RequireAuth)
+	router.Use(authhandler.New(authservice.New(authrepo.New(pool), secret, nil), false, nil, nil).RequireAuth)
 	NewHandler(newService(pool)).Register(router)
 	return router, token
 }

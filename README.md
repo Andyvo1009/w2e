@@ -75,11 +75,44 @@ variables in `apps/.env.local` or the development build environment:
 | `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | The same OAuth web client ID used by `GOOGLE_CLIENT_ID` |
 | `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | The platform OAuth client ID for iOS |
 | `EXPO_PUBLIC_SUPPORT_EMAIL` | Optional. Public support address that users can email from the app; without it, the app hides the contact action |
+| `EXPO_PUBLIC_APPLE_SIGN_IN` | Optional. `true` offers Apple sign-in on iOS; see [Sign in with Apple](#sign-in-with-apple) |
 | `IOS_BUNDLE_IDENTIFIER` | Bundle identifier registered for the iOS client |
 | `ANDROID_PACKAGE` | Package name registered for the Android client |
 
 Use an iOS or Android development build for Google sign-in. For a local build, run
 `npx expo run:ios` or `npx expo run:android` from `apps/`.
+
+### Sign in with Apple
+
+Apple sign-in is off until the API and the app build are both configured. It has not been
+tried against Apple's servers yet. Set all of these for the API:
+
+| Variable | Value |
+| --- | --- |
+| `APPLE_CLIENT_ID` | The app's bundle ID, the same as `IOS_BUNDLE_IDENTIFIER` |
+| `APPLE_TEAM_ID` | Team ID of the Apple developer account |
+| `APPLE_KEY_ID` | ID of a key with Sign in with Apple enabled |
+| `APPLE_PRIVATE_KEY` | Content of that key's `.p8` file. Line breaks may be written as `\n` |
+| `APPLE_TOKEN_KEY` | `openssl rand -base64 32`. Encrypts the stored Apple tokens, so keep it unchanged |
+
+With a value missing or invalid, the API logs the reason and leaves only Apple sign-in off
+(`404`). It needs the private key to revoke Apple's authorization when an account is deleted.
+
+To finish the setup, enable Sign in with Apple for the App ID, create the key, and set the
+variables above. Then build the iOS app with `EXPO_PUBLIC_APPLE_SIGN_IN=true`, which adds the
+entitlement and shows the button on devices that support it. Apple delivers mail to hidden
+addresses only from sender domains registered in the developer account.
+
+The app sends `{"identity_token":"...","authorization_code":"...","nonce":"...","full_name":"..."}`
+to `POST /auth/apple` and gets a session. `nonce` is a random value whose SHA-256, in hex, the
+app gave to Apple, and each one works once. The name is only used for a new account. Accounts
+are matched by Apple's user ID, never by email. A rejected identity returns
+`401 invalid_identity`, and `503 apple_unavailable` means Apple could not confirm it.
+
+The API exchanges the authorization code for a refresh token and stores it encrypted, only to
+revoke it later. Deleting an account does not wait for Apple: the encrypted token moves to
+`apple_revocations` without any link to the user, and a background task revokes it right away
+and then every hour until Apple confirms.
 
 ### Email and password sign-in
 
@@ -113,7 +146,7 @@ limits at the API ingress when exposing these endpoints publicly.
 The legacy `POST /auth/email/code` and `POST /auth/email/verify` endpoints still
 support older clients for accounts that have yet to set a password.
 
-Google and email are separate sign-in identities. Keep using the same method for
+Google, Apple and email are separate sign-in identities. Keep using the same method for
 an existing account until account linking is supported.
 
 ### Profile and daily step goal

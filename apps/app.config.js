@@ -1,10 +1,20 @@
+const { withEntitlementsPlist } = require('expo/config-plugins');
+
 const palette = require('./src/styles/palette.json');
+
+// Expo adds this entitlement whenever the package is installed, but signing fails until the
+// App ID has the capability.
+const withoutAppleSignIn = (config) => withEntitlementsPlist(config, (mod) => {
+  delete mod.modResults['com.apple.developer.applesignin'];
+  return mod;
+});
 
 // The native OAuth client must match the identifiers registered in Google Cloud.
 module.exports = ({ config }) => {
   const iosClientID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
   const iosBundleIdentifier = process.env.IOS_BUNDLE_IDENTIFIER;
   const androidPackage = process.env.ANDROID_PACKAGE;
+  const appleSignIn = process.env.EXPO_PUBLIC_APPLE_SIGN_IN === 'true';
 
   return {
     ...config,
@@ -28,6 +38,7 @@ module.exports = ({ config }) => {
             ],
           ]
         : []),
+      appleSignIn ? 'expo-apple-authentication' : withoutAppleSignIn,
     ],
   };
 };

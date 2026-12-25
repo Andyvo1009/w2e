@@ -22,6 +22,11 @@ type Store interface {
 	CreateEmailSession(ctx context.Context, userID string, expectedHash *string, attemptKey, refreshHash []byte, expiresAt time.Time) (string, error)
 	SetEmailPassword(ctx context.Context, email string, codeHash []byte, hashPassword func() (string, error)) error
 
+	ClaimAppleNonce(ctx context.Context, hash []byte, expiresAt time.Time) error
+	SaveAppleToken(ctx context.Context, userID string, sealed []byte) error
+	PendingAppleRevocations(ctx context.Context, retryAfter time.Duration, limit int) ([]AppleRevocation, error)
+	FinishAppleRevocation(ctx context.Context, id string) error
+
 	UpdateProfile(ctx context.Context, userID, fullName string, dailyStepGoal *int32) (User, error)
 	CompleteOnboarding(ctx context.Context, userID string) (User, error)
 	HealthConsent(ctx context.Context, userID string) (HealthConsent, error)

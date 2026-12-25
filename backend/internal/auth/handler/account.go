@@ -90,6 +90,9 @@ func (h *Handler) deleteAccount(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		httpjson.WriteError(w, http.StatusInternalServerError, "internal_error")
 	default:
+		if h.apple != nil {
+			h.apple.RevokeSoon()
+		}
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusNoContent)
 	}

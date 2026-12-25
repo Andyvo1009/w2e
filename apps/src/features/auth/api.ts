@@ -1,6 +1,7 @@
 import { api, publicAPI } from '@/api/client';
 
 import type {
+  AppleSignInRequest,
   AuthUser,
   Consent,
   ConsentUpdate,
@@ -15,6 +16,10 @@ import type {
 
 export function exchangeGoogleToken(idToken: string) {
   return publicAPI.post<Session, GoogleSignInRequest>('auth/google', { id_token: idToken });
+}
+
+export function exchangeAppleCredential(credential: AppleSignInRequest) {
+  return publicAPI.post<Session, AppleSignInRequest>('auth/apple', credential);
 }
 
 export function requestPasswordCode(email: string) {

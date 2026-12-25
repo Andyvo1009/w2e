@@ -53,6 +53,7 @@ func run(ctx context.Context) error {
 	defer db.Close()
 
 	var authHandler *authhandler.Handler
+	var apple *authservice.AppleSignIn
 	var activityHandler *activity.Handler
 	var walletHandler *wallet.Handler
 	var voucherHandler *voucher.Handler
@@ -71,7 +72,15 @@ func run(ctx context.Context) error {
 			}
 			email = authservice.NewEmailSignIn(auth, sender, authConfig.JWTSecret)
 		}
-		authHandler = authhandler.New(auth, authConfig.GoogleClientID != "", email)
+		apple, err = authservice.NewAppleSignIn(auth, authservice.AppleConfig{
+			ClientID: authConfig.Apple.ClientID, TeamID: authConfig.Apple.TeamID, KeyID: authConfig.Apple.KeyID,
+			PrivateKey: authConfig.Apple.PrivateKey, TokenKey: authConfig.Apple.TokenKey,
+		})
+		if err != nil {
+			// The other sign-in methods keep working.
+			log.Printf("Apple sign-in is off: %v", err)
+		}
+		authHandler = authhandler.New(auth, authConfig.GoogleClientID != "", email, apple)
 
 		walletService := wallet.NewService(wallet.NewPostgresRepo(db))
 		earningService := earning.NewService(earning.NewPostgresRepo(db), walletService)
@@ -115,6 +124,10 @@ func run(ctx context.Context) error {
 	defer stopBackground()
 	if recordingService != nil {
 		background.Go(func() { recordingService.MaintainEvery(backgroundCtx, time.Hour) })
+	}
+
+	if apple != nil {
+		background.Go(func() { apple.RevokeEvery(backgroundCtx, time.Hour) })
 	}
 
 	serverErrors := make(chan error, 1)

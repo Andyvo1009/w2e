@@ -9,18 +9,23 @@ type Handler struct {
 	auth   *service.Service
 	email  *service.EmailSignIn
 	google bool
+	// Nil when Apple sign-in is not configured.
+	apple *service.AppleSignIn
 }
 
 type sessionContextKey struct{}
 
-func New(auth *service.Service, google bool, email *service.EmailSignIn) *Handler {
-	return &Handler{auth: auth, google: google, email: email}
+func New(auth *service.Service, google bool, email *service.EmailSignIn, apple *service.AppleSignIn) *Handler {
+	return &Handler{auth: auth, google: google, email: email, apple: apple}
 }
 
 func (h *Handler) Register(r chi.Router) {
 	r.Route("/auth", func(r chi.Router) {
 		if h.google {
 			r.Post("/google", h.signIn)
+		}
+		if h.apple != nil {
+			r.Post("/apple", h.signInWithApple)
 		}
 		if h.email != nil {
 			r.Post("/email/code", h.requestEmailCode)

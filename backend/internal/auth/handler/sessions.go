@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"errors"
+	"log"
 	"net/http"
 	"strings"
 
@@ -19,6 +20,21 @@ func (h *Handler) signIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	session, err := h.auth.SignIn(r.Context(), request.IDToken)
+	h.writeSession(w, session, err)
+}
+
+func (h *Handler) signInWithApple(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		IdentityToken     string `json:"identity_token"`
+		AuthorizationCode string `json:"authorization_code"`
+		Nonce             string `json:"nonce"`
+		FullName          string `json:"full_name"`
+	}
+	if !httpjson.Read(w, r, &request) || request.IdentityToken == "" || request.AuthorizationCode == "" || request.Nonce == "" {
+		httpjson.WriteError(w, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	session, err := h.apple.SignIn(r.Context(), service.AppleCredential(request))
 	h.writeSession(w, session, err)
 }
 
@@ -101,6 +117,9 @@ func (h *Handler) writeSession(w http.ResponseWriter, session service.Session, e
 		httpjson.WriteError(w, http.StatusUnauthorized, "invalid_identity")
 	case errors.Is(err, service.ErrInvalidSession):
 		httpjson.WriteError(w, http.StatusUnauthorized, "invalid_session")
+	case errors.Is(err, service.ErrAppleUnavailable):
+		log.Printf("sign in with Apple: %v", err)
+		httpjson.WriteError(w, http.StatusServiceUnavailable, "apple_unavailable")
 	case err != nil:
 		httpjson.WriteError(w, http.StatusInternalServerError, "internal_error")
 	default:
