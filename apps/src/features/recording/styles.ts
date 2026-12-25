@@ -12,6 +12,11 @@ export const recordingStyles = StyleSheet.create({
   card: { gap: spacing.md },
   map: { height: size.mapHeight, borderRadius: radius.card, overflow: 'hidden' },
   mapFill: { flex: 1 },
+  liveMap: { flexGrow: 1, minHeight: size.mapHeight, borderRadius: radius.card, overflow: 'hidden' },
+  liveMapEmpty: { alignItems: 'center', justifyContent: 'center', gap: spacing.md, backgroundColor: palette.surface },
+  recenter: { position: 'absolute', bottom: spacing.lg, alignSelf: 'center' },
+  // Lets the live map use the height that is left on the screen.
+  fill: { flexGrow: 1 },
   noMap: { minHeight: size.mapHeight / 2, justifyContent: 'center' },
   routeEnd: {
     width: spacing.lg,

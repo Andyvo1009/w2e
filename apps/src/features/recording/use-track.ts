@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { type Route, timeWithoutSignal, traceRoute } from './distance';
 import { readTrack } from './recorder';
@@ -17,24 +18,34 @@ export function useTrack({ id, status, recordedMs }: Recording) {
 
   useEffect(() => {
     let current = true;
+    let points: TrackPoint[] = [];
+    let loading = Promise.resolve();
     const load = async () => {
-      const points = await readTrack(id);
+      points = points.concat(await readTrack(id, points.at(-1)?.recordedAt));
       if (current) {
         const track = { ...traceRoute(points), last: points.at(-1) ?? null, withoutSignalMs: timeWithoutSignal(points, recordedMs) };
         setState({ status: 'ready', track });
       }
     };
     const refresh = () => {
-      load().catch(() => {
+      // One at a time, so no point is read twice.
+      loading = loading.then(load).catch(() => {
         // Keep what is shown when only a later update fails.
         if (current) setState((previous) => previous.status === 'ready' ? previous : { status: 'error' });
       });
     };
     refresh();
-    const unsubscribe = finished ? undefined : onRecordingChanged(refresh);
+    // Nobody sees the route in the background, so it catches up when the app is opened again.
+    const unsubscribe = finished ? undefined : onRecordingChanged(() => {
+      if (AppState.currentState !== 'background') refresh();
+    });
+    const subscription = finished ? undefined : AppState.addEventListener('change', (next) => {
+      if (next === 'active') refresh();
+    });
     return () => {
       current = false;
       unsubscribe?.();
+      subscription?.remove();
     };
   }, [id, finished, recordedMs, attempt]);
 

@@ -1,8 +1,7 @@
 import { View } from 'react-native';
-import MapView, { Marker, Polyline } from 'react-native-maps';
+import MapView, { Marker } from 'react-native-maps';
 
-import { palette, spacing } from '@/styles/tokens';
-
+import { RouteLines } from './route-lines';
 import type { RouteMapProps } from './route-map';
 import { recordingStyles } from './styles';
 import type { TrackPoint } from './types';
@@ -23,16 +22,7 @@ export function RouteMap({ lines, label }: RouteMapProps) {
         rotateEnabled={false}
         userInterfaceStyle="light"
         style={recordingStyles.mapFill}>
-        {lines.map((line) => (
-          <Polyline
-            key={line[0].segment}
-            coordinates={line}
-            strokeColor={palette.forest}
-            strokeWidth={spacing.xs}
-            lineCap="round"
-            lineJoin="round"
-          />
-        ))}
+        <RouteLines lines={lines} />
         <Marker coordinate={start} anchor={{ x: 0.5, y: 0.5 }}>
           <View style={[recordingStyles.routeEnd, recordingStyles.start]} />
         </Marker>
