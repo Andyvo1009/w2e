@@ -10,6 +10,8 @@ import (
 type SystemConfig struct {
 	Port        string
 	DatabaseURL string
+	// SupportEmail is shown on the public privacy and terms pages; empty leaves it out.
+	SupportEmail string
 }
 type AuthConfig struct {
 	GoogleClientID string
@@ -55,5 +57,13 @@ func LoadSystemConfig() (SystemConfig, error) {
 		return SystemConfig{}, errors.New("DATABASE_URL is required")
 	}
 
-	return SystemConfig{Port: port, DatabaseURL: databaseURL}, nil
+	supportEmail := os.Getenv("SUPPORT_EMAIL")
+	if supportEmail != "" {
+		address, err := mail.ParseAddress(supportEmail)
+		if err != nil || address.Address != supportEmail {
+			return SystemConfig{}, errors.New("SUPPORT_EMAIL must be a plain email address")
+		}
+	}
+
+	return SystemConfig{Port: port, DatabaseURL: databaseURL, SupportEmail: supportEmail}, nil
 }

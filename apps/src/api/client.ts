@@ -1,4 +1,4 @@
-const apiURL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '');
+export const apiURL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '');
 const timeout = 12_000;
 
 // Release builds only talk to an HTTPS API; development builds may use a local HTTP server.

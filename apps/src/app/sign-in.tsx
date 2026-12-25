@@ -11,6 +11,7 @@ import { ThemedText } from '@/components/themed-text';
 import { authUnavailableReason } from '@/features/auth/availability';
 import { googleUnavailableReason } from '@/features/auth/google';
 import { useAuth } from '@/features/auth/session-context';
+import { LegalLinks } from '@/features/support/legal';
 import { controlStyles, textStyles } from '@/styles/components';
 import { screenStyles } from '@/styles/screens';
 import { size } from '@/styles/tokens';
@@ -114,6 +115,7 @@ export default function SignInScreen() {
           {recoveryMessage && !authUnavailableReason && (
             <TextAction label="Thử lại phiên đăng nhập" disabled={pending} onPress={() => void attempt(restore)} />
           )}
+          <LegalLinks />
         </SafeAreaView>
       </ScrollView>
       <PhotoStatusBar overPhoto={overPhoto} />
