@@ -82,7 +82,7 @@ func (h *Handler) RequireAuth(next http.Handler) http.Handler {
 			httpjson.WriteError(w, http.StatusInternalServerError, "internal_error")
 			return
 		}
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionContextKey{}, session)))
+		next.ServeHTTP(w, r.WithContext(WithSession(r.Context(), session)))
 	})
 }
 
@@ -92,7 +92,7 @@ func (h *Handler) RequireAuth(next http.Handler) http.Handler {
 func (h *Handler) RequireRole(role service.Role) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			session, ok := r.Context().Value(sessionContextKey{}).(service.SessionRecord)
+			session, ok := SessionFromContext(r.Context())
 			if !ok {
 				httpjson.WriteError(w, http.StatusUnauthorized, "invalid_session")
 				return
@@ -107,7 +107,7 @@ func (h *Handler) RequireRole(role service.Role) func(http.Handler) http.Handler
 }
 
 func UserFromContext(ctx context.Context) (service.User, bool) {
-	session, ok := ctx.Value(sessionContextKey{}).(service.SessionRecord)
+	session, ok := SessionFromContext(ctx)
 	return session.User, ok
 }
 

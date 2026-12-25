@@ -1,25 +1,23 @@
-// Package admin serves the operator pages: server-rendered HTML under /admin with a
-// browser sign-in. Business rules stay in the feature services.
+// Package admin serves the operator dashboard: a React app under /admin and the JSON
+// endpoints it uses under /api/v1/admin. Business rules stay in the feature services.
 package admin
 
 import (
-	"bytes"
 	"context"
 	"crypto/subtle"
-	"embed"
 	"errors"
-	"fmt"
-	"html/template"
+	"io/fs"
 	"log"
 	"net"
 	"net/http"
 	"time"
-	_ "time/tzdata" // minimal server images may lack time zone data
 
 	"github.com/Andyvo1009/w2e/backend/internal/activity"
 	"github.com/Andyvo1009/w2e/backend/internal/analytics"
+	authhandler "github.com/Andyvo1009/w2e/backend/internal/auth/handler"
 	"github.com/Andyvo1009/w2e/backend/internal/auth/service"
 	"github.com/Andyvo1009/w2e/backend/internal/earning"
+	"github.com/Andyvo1009/w2e/backend/internal/httpjson"
 	"github.com/Andyvo1009/w2e/backend/internal/recording"
 	"github.com/Andyvo1009/w2e/backend/internal/voucher"
 	"github.com/Andyvo1009/w2e/backend/internal/wallet"
@@ -28,16 +26,11 @@ import (
 
 const (
 	cookieName  = "w2e_admin"
-	maxFormSize = 64 << 10
+	cookiePath  = "/api/v1/admin"
+	maxBodySize = 64 << 10
 )
 
-//go:embed templates/*.html
-var templateFiles embed.FS
-
-//go:embed assets/admin.css
-var stylesheet []byte
-
-// Services are the features whose data the operator pages show and change.
+// Services are the features whose data the dashboard shows and changes.
 type Services struct {
 	Auth      *service.Service
 	Vouchers  *voucher.Service
@@ -58,235 +51,218 @@ type Handler struct {
 	analytics      *analytics.Service
 	recordings     *recording.Service
 	googleClientID string
-	location       *time.Location
-	pages          map[string]*template.Template
+	app            fs.FS // the built React app, or no index.html when it was not built
 }
 
 // NewHandler offers Google sign-in only when googleClientID is set.
 func NewHandler(services Services, googleClientID string) (*Handler, error) {
-	location, err := time.LoadLocation("Asia/Ho_Chi_Minh")
+	app, err := builtApp()
 	if err != nil {
-		return nil, fmt.Errorf("load pilot time zone: %w", err)
+		return nil, err
 	}
-	h := &Handler{
+	return &Handler{
 		auth: services.Auth, vouchers: services.Vouchers, activity: services.Activity,
 		wallet: services.Wallet, earning: services.Earning, analytics: services.Analytics, recordings: services.Recordings,
-		googleClientID: googleClientID, location: location, pages: map[string]*template.Template{},
-	}
-	for _, name := range []string{"login", "campaigns", "campaign", "partners", "users", "user", "analytics", "error"} {
-		page, err := template.New("layout.html").Funcs(template.FuncMap{
-			"count":   formatCount,
-			"points":  func(value int32) string { return formatCount(int(value)) },
-			"signed":  formatSigned,
-			"held":    func(value int64) string { return formatCount(int(value)) },
-			"count64": func(value int64) string { return formatCount(int(value)) },
-			// Times show in the pilot's zone. Earning days are dates already.
-			"time":     func(value time.Time) string { return value.In(location).Format("02/01/2006 15:04") },
-			"day":      func(value time.Time) string { return value.Format("02/01/2006") },
-			"kmh":      formatSpeed,
-			"percent":  formatShare,
-			"perstep":  formatPerStep,
-			"minutes":  formatMinutes,
-			"measured": formatMeasured,
-		}).ParseFS(templateFiles, "templates/layout.html", "templates/"+name+".html")
-		if err != nil {
-			return nil, fmt.Errorf("parse admin page %s: %w", name, err)
-		}
-		h.pages[name] = page
-	}
-	return h, nil
+		googleClientID: googleClientID, app: app,
+	}, nil
 }
 
-func (h *Handler) Register(r chi.Router) {
-	// Google posts its sign-in result from its own site. That route checks Google's
-	// CSRF token instead.
+// RegisterAPI mounts the operator endpoints under /admin. Only sign-in works without
+// an operator session. The routes that shared adds, and /me, also take the access
+// token of an operator's app session; the others only take the dashboard's cookie.
+func (h *Handler) RegisterAPI(r chi.Router, auth *authhandler.Handler, shared func(chi.Router)) {
+	// The cookie is sent by the browser on its own, so a request that changes data
+	// must come from this site: Sec-Fetch-Site must say same-origin or, in an older
+	// browser, Origin must match the host. Clients that are not browsers send neither.
 	crossOrigin := http.NewCrossOriginProtection()
-	crossOrigin.AddInsecureBypassPattern("POST /admin/login/google")
-	crossOrigin.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		h.fail(w, r, http.StatusForbidden)
+	crossOrigin.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		httpjson.WriteError(w, http.StatusForbidden, "cross_site_request")
 	}))
 
 	r.Route("/admin", func(r chi.Router) {
 		r.Use(secureHeaders, crossOrigin.Handler)
-		r.NotFound(func(w http.ResponseWriter, r *http.Request) { h.fail(w, r, http.StatusNotFound) })
-		r.Get("/assets/admin.css", serveStylesheet)
-		r.Get("/login", h.loginPage)
+		r.Get("/login", h.loginOptions)
 		r.Post("/login", h.login)
-		if h.googleClientID != "" {
-			r.Post("/login/google", h.loginWithGoogle)
-		}
+		r.Group(func(r chi.Router) {
+			r.Use(h.requireOperatorOrToken(auth))
+			r.Get("/me", h.me)
+			shared(r)
+		})
 		r.Group(func(r chi.Router) {
 			r.Use(h.requireOperator)
-			r.Get("/", func(w http.ResponseWriter, r *http.Request) {
-				http.Redirect(w, r, "/admin/campaigns", http.StatusSeeOther)
-			})
 			r.Post("/logout", h.logout)
-			r.Get("/campaigns", h.campaignList)
-			r.Post("/campaigns", h.createCampaign)
-			r.Get("/campaigns/new", h.newCampaign)
-			r.Get("/campaigns/{id}", h.campaignPage)
-			r.Post("/campaigns/{id}", h.updateCampaign)
-			r.Post("/campaigns/{id}/active", h.setActive)
-			r.Post("/campaigns/{id}/codes", h.importCodes)
-			r.Get("/partners", h.partnerList)
+			r.Get("/partners", h.partners)
 			r.Post("/partners", h.createPartner)
-			r.Post("/partners/{id}", h.renamePartner)
-			r.Get("/analytics", h.analyticsPage)
-			r.Get("/users", h.userList)
-			r.Get("/users/{id}", h.userPage)
+			r.Put("/partners/{id}", h.renamePartner)
+			r.Get("/campaigns", h.campaigns)
+			r.Post("/campaigns", h.createCampaign)
+			r.Get("/campaigns/{id}", h.campaign)
+			r.Put("/campaigns/{id}", h.updateCampaign)
+			r.Put("/campaigns/{id}/active", h.setActive)
+			r.Post("/campaigns/{id}/codes", h.importCodes)
+			r.Get("/users", h.users)
+			r.Get("/users/{id}", h.user)
 			r.Post("/users/{id}/earning", h.setEarning)
-			r.Post("/users/{id}/flags/{flag}", h.reviewFlag)
+			r.Post("/users/{id}/step-flags/{flag}/reviews", h.reviewFlag)
+			r.Get("/analytics", h.report)
 		})
 	})
 }
 
-type sessionKey struct{}
-
-// requireOperator sends anyone without a valid operator session to the sign-in page.
+// requireOperator accepts the dashboard's cookie.
 func (h *Handler) requireOperator(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		cookie, err := r.Cookie(cookieName)
 		if err != nil {
-			http.Redirect(w, r, "/admin/login", http.StatusSeeOther)
+			httpjson.WriteError(w, http.StatusUnauthorized, "invalid_session")
 			return
 		}
 		session, err := h.auth.OperatorSession(r.Context(), cookie.Value)
 		switch {
 		case errors.Is(err, service.ErrInvalidSession):
 			setCookie(w, r, "")
-			http.Redirect(w, r, "/admin/login?notice=expired", http.StatusSeeOther)
+			httpjson.WriteError(w, http.StatusUnauthorized, "invalid_session")
 		case errors.Is(err, service.ErrNotOperator):
 			setCookie(w, r, "")
-			http.Redirect(w, r, "/admin/login?notice=forbidden", http.StatusSeeOther)
+			httpjson.WriteError(w, http.StatusForbidden, "forbidden")
 		case err != nil:
-			h.internalError(w, r, err)
+			internalError(w, r, err)
 		default:
-			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionKey{}, session)))
+			next.ServeHTTP(w, r.WithContext(authhandler.WithSession(r.Context(), session)))
 		}
 	})
 }
 
-type loginData struct {
-	Email          string
-	Error          string
-	GoogleClientID string
-	GoogleLoginURL string
+// requireOperatorOrToken checks the access token when a request has one, and the
+// cookie otherwise.
+func (h *Handler) requireOperatorOrToken(auth *authhandler.Handler) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		byToken := auth.RequireAuth(auth.RequireRole(service.RoleOperator)(next))
+		byCookie := h.requireOperator(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Header.Get("Authorization") != "" {
+				byToken.ServeHTTP(w, r)
+				return
+			}
+			byCookie.ServeHTTP(w, r)
+		})
+	}
 }
 
-func (h *Handler) loginPage(w http.ResponseWriter, r *http.Request) {
-	h.renderLogin(w, r, http.StatusOK, loginData{})
+// me says who is signed in.
+func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
+	session, _ := authhandler.SessionFromContext(r.Context())
+	httpjson.Write(w, http.StatusOK, struct {
+		ID    string       `json:"id"`
+		Email string       `json:"email"`
+		Role  service.Role `json:"role"`
+	}{ID: session.User.ID, Email: session.User.Email, Role: session.Role})
+}
+
+// loginOptions gives the sign-in page the public OAuth client ID that Google's
+// button needs, or null when Google sign-in is off.
+func (h *Handler) loginOptions(w http.ResponseWriter, _ *http.Request) {
+	var clientID *string
+	if h.googleClientID != "" {
+		clientID = &h.googleClientID
+	}
+	httpjson.Write(w, http.StatusOK, struct {
+		GoogleClientID *string `json:"google_client_id"`
+	}{clientID})
 }
 
 func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
-	if !readForm(w, r) {
-		h.fail(w, r, http.StatusBadRequest)
+	var request struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+	if !httpjson.Read(w, r, &request) {
+		httpjson.WriteError(w, http.StatusBadRequest, "invalid_request")
 		return
 	}
-	email := r.PostForm.Get("email")
-	session, err := h.auth.SignInWithPassword(r.Context(), email, r.PostForm.Get("password"))
-	h.finishLogin(w, r, session, err, email)
+	session, err := h.auth.SignInWithPassword(r.Context(), request.Email, request.Password)
+	err = h.startSession(w, r, session, err)
+	switch {
+	case errors.Is(err, service.ErrInvalidCredentials), errors.Is(err, service.ErrInvalidSession):
+		httpjson.WriteError(w, http.StatusUnauthorized, "invalid_credentials")
+	case errors.Is(err, service.ErrNotOperator):
+		httpjson.WriteError(w, http.StatusForbidden, "forbidden")
+	case errors.Is(err, service.ErrPasswordLimited):
+		w.Header().Set("Retry-After", "900")
+		httpjson.WriteError(w, http.StatusTooManyRequests, "retry_later")
+	case errors.Is(err, service.ErrPasswordBusy):
+		httpjson.WriteError(w, http.StatusServiceUnavailable, "password_unavailable")
+	case err != nil:
+		internalError(w, r, err)
+	default:
+		w.WriteHeader(http.StatusNoContent)
+	}
 }
 
+// loginWithGoogle takes the form that Google's sign-in page posts from its own site.
+// Its address is registered with Google, so it stays under /admin.
 func (h *Handler) loginWithGoogle(w http.ResponseWriter, r *http.Request) {
-	if !readForm(w, r) {
-		h.fail(w, r, http.StatusBadRequest)
-		return
-	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxBodySize)
 	// Google sets the same token as a cookie on this site and as a form field.
 	cookie, err := r.Cookie("g_csrf_token")
-	if err != nil || cookie.Value == "" || subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(r.PostForm.Get("g_csrf_token"))) != 1 {
-		h.fail(w, r, http.StatusForbidden)
+	if r.ParseForm() != nil || err != nil || cookie.Value == "" ||
+		subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(r.PostForm.Get("g_csrf_token"))) != 1 {
+		http.Redirect(w, r, "/admin/login?notice=failed", http.StatusSeeOther)
 		return
 	}
 	session, err := h.auth.SignIn(r.Context(), r.PostForm.Get("credential"))
-	h.finishLogin(w, r, session, err, "")
+	err = h.startSession(w, r, session, err)
+	target := "/admin/campaigns"
+	switch {
+	case errors.Is(err, service.ErrNotOperator):
+		target = "/admin/login?notice=forbidden"
+	case errors.Is(err, service.ErrInvalidIdentity), errors.Is(err, service.ErrInvalidSession):
+		target = "/admin/login?notice=failed"
+	case err != nil:
+		log.Printf("admin %s %s: %v", r.Method, r.URL.Path, err)
+		target = "/admin/login?notice=failed"
+	}
+	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 
-func (h *Handler) finishLogin(w http.ResponseWriter, r *http.Request, session service.Session, err error, email string) {
-	var token string
-	if err == nil {
-		token, err = h.auth.StartOperatorSession(r.Context(), session)
+// startSession turns a completed sign-in into the dashboard's cookie. It returns err
+// when the sign-in itself failed.
+func (h *Handler) startSession(w http.ResponseWriter, r *http.Request, session service.Session, err error) error {
+	if err != nil {
+		return err
 	}
-	retry := func(status int, message string) {
-		h.renderLogin(w, r, status, loginData{Email: email, Error: message})
+	token, err := h.auth.StartOperatorSession(r.Context(), session)
+	if err != nil {
+		return err
 	}
-	switch {
-	case errors.Is(err, service.ErrInvalidCredentials):
-		retry(http.StatusUnauthorized, "Email hoặc mật khẩu không đúng.")
-	case errors.Is(err, service.ErrInvalidIdentity), errors.Is(err, service.ErrInvalidSession):
-		retry(http.StatusUnauthorized, "Không đăng nhập được. Hãy thử lại.")
-	case errors.Is(err, service.ErrNotOperator):
-		retry(http.StatusForbidden, noAccess)
-	case errors.Is(err, service.ErrPasswordLimited):
-		w.Header().Set("Retry-After", "900")
-		retry(http.StatusTooManyRequests, "Bạn đã thử quá nhiều lần. Hãy đợi 15 phút rồi thử lại.")
-	case errors.Is(err, service.ErrPasswordBusy):
-		retry(http.StatusServiceUnavailable, "Hệ thống đang bận. Hãy thử lại sau ít giây.")
-	case err != nil:
-		h.internalError(w, r, err)
-	default:
-		setCookie(w, r, token)
-		http.Redirect(w, r, "/admin/campaigns", http.StatusSeeOther)
-	}
+	setCookie(w, r, token)
+	return nil
 }
 
 func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
-	if cookie, err := r.Cookie(cookieName); err == nil {
-		if err := h.auth.Logout(r.Context(), cookie.Value); err != nil {
-			h.internalError(w, r, err)
-			return
-		}
+	cookie, err := r.Cookie(cookieName)
+	if err == nil {
+		err = h.auth.Logout(r.Context(), cookie.Value)
+	}
+	if err != nil {
+		internalError(w, r, err)
+		return
 	}
 	setCookie(w, r, "")
-	http.Redirect(w, r, "/admin/login", http.StatusSeeOther)
+	w.WriteHeader(http.StatusNoContent)
 }
 
-func (h *Handler) renderLogin(w http.ResponseWriter, r *http.Request, status int, data loginData) {
-	if h.googleClientID != "" {
-		data.GoogleClientID = h.googleClientID
-		data.GoogleLoginURL = origin(r) + "/admin/login/google"
-		// The sources that Google documents for its sign-in button, which also needs
-		// inline styles to lay itself out.
-		w.Header().Set("Content-Security-Policy", contentPolicy+
-			"; script-src https://accounts.google.com/gsi/client; frame-src https://accounts.google.com/gsi/"+
-			"; connect-src https://accounts.google.com/gsi/; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style")
-	}
-	h.render(w, r, status, "login", "Đăng nhập", data)
-}
-
-const contentPolicy = "default-src 'none'; img-src data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
-
-func secureHeaders(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		header := w.Header()
-		header.Set("Cache-Control", "no-store")
-		header.Set("Content-Security-Policy", contentPolicy+"; style-src 'self'")
-		header.Set("Referrer-Policy", "strict-origin-when-cross-origin")
-		header.Set("X-Content-Type-Options", "nosniff")
-		next.ServeHTTP(w, r)
-	})
-}
-
-// setCookie stores the session token, or removes it when token is empty. Lax keeps
-// the cookie on the redirect that follows Google's cross-site sign-in post.
+// setCookie stores the session token, or removes it when token is empty. Only the
+// operator endpoints receive it, and never on a request from another site.
 func setCookie(w http.ResponseWriter, r *http.Request, token string) {
 	maxAge := int(service.OperatorSessionTTL.Seconds())
 	if token == "" {
 		maxAge = -1
 	}
 	http.SetCookie(w, &http.Cookie{
-		Name: cookieName, Value: token, Path: "/admin", MaxAge: maxAge,
-		HttpOnly: true, Secure: !isLocal(r.Host), SameSite: http.SameSiteLaxMode,
+		Name: cookieName, Value: token, Path: cookiePath, MaxAge: maxAge,
+		HttpOnly: true, Secure: !isLocal(r.Host), SameSite: http.SameSiteStrictMode,
 	})
-}
-
-// origin assumes HTTPS everywhere except on the developer's own machine, because the
-// API runs behind a proxy that ends TLS.
-func origin(r *http.Request) string {
-	if isLocal(r.Host) {
-		return "http://" + r.Host
-	}
-	return "https://" + r.Host
 }
 
 func isLocal(host string) bool {
@@ -296,72 +272,21 @@ func isLocal(host string) bool {
 	return host == "localhost" || host == "127.0.0.1"
 }
 
-func readForm(w http.ResponseWriter, r *http.Request) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, maxFormSize)
-	return r.ParseForm() == nil
+func operatorID(ctx context.Context) string {
+	user, _ := authhandler.UserFromContext(ctx)
+	return user.ID
 }
 
-type view struct {
-	Title    string
-	Operator string // empty when nobody is signed in
-	Notice   string
-	Data     any
-}
-
-func (h *Handler) render(w http.ResponseWriter, r *http.Request, status int, page, title string, data any) {
-	session, _ := r.Context().Value(sessionKey{}).(service.SessionRecord)
-	v := view{Title: title, Notice: notices[r.URL.Query().Get("notice")], Data: data}
-	if session.ID != "" {
-		v.Operator = session.User.Email
-		if v.Operator == "" {
-			v.Operator = "Nhân viên vận hành"
-		}
-	}
-	var body bytes.Buffer
-	if err := h.pages[page].Execute(&body, v); err != nil {
-		log.Printf("render admin page %s: %v", page, err)
-		http.Error(w, "Có lỗi xảy ra. Hãy thử lại.", http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.WriteHeader(status)
-	_, _ = body.WriteTo(w)
-}
-
-func (h *Handler) fail(w http.ResponseWriter, r *http.Request, status int) {
-	message := map[int]string{
-		http.StatusNotFound:            "Không tìm thấy trang này.",
-		http.StatusForbidden:           "Yêu cầu bị từ chối. Hãy tải lại trang rồi thử lại.",
-		http.StatusBadRequest:          "Biểu mẫu không hợp lệ hoặc quá lớn.",
-		http.StatusInternalServerError: "Có lỗi xảy ra. Hãy thử lại.",
-	}[status]
-	h.render(w, r, status, "error", "Không thực hiện được", message)
-}
-
-func (h *Handler) internalError(w http.ResponseWriter, r *http.Request, err error) {
+func internalError(w http.ResponseWriter, r *http.Request, err error) {
 	log.Printf("admin %s %s: %v", r.Method, r.URL.Path, err)
-	h.fail(w, r, http.StatusInternalServerError)
+	httpjson.WriteError(w, http.StatusInternalServerError, "internal_error")
 }
 
-func serveStylesheet(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "text/css; charset=utf-8")
-	w.Header().Set("Cache-Control", "public, max-age=300")
-	_, _ = w.Write(stylesheet)
-}
-
-const noAccess = "Tài khoản này không có quyền vận hành."
-
-// notices are the messages a redirect can show, so a link cannot inject its own text.
-var notices = map[string]string{
-	"expired":           "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.",
-	"forbidden":         noAccess,
-	"created":           "Đã tạo chiến dịch. Hãy nhập mã rồi bật chiến dịch.",
-	"saved":             "Đã lưu thay đổi.",
-	"activated":         "Đã bật chiến dịch.",
-	"deactivated":       "Đã tắt chiến dịch. Người dùng không còn thấy và không đổi được ưu đãi này.",
-	"partner-created":   "Đã thêm đối tác.",
-	"partner-saved":     "Đã đổi tên đối tác.",
-	"earning-suspended": "Đã tạm dừng tích điểm. Điểm từ bước chân sẽ được giữ lại cho đến khi khôi phục.",
-	"earning-restored":  "Đã khôi phục tích điểm. Điểm đang giữ đã được cộng vào ví.",
-	"flag-reviewed":     "Đã lưu kết luận.",
+// utc keeps an optional time optional.
+func utc(value *time.Time) *time.Time {
+	if value == nil {
+		return nil
+	}
+	result := value.UTC()
+	return &result
 }

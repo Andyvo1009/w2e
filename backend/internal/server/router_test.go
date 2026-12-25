@@ -406,7 +406,7 @@ func TestAdminRoutesRequireOperator(t *testing.T) {
 	}
 
 	setRole("operator")
-	assert.Equal(t, http.StatusSeeOther, get("/admin/campaigns", token).Code, "the pages should only accept their own cookie")
+	assert.Equal(t, http.StatusUnauthorized, get("/api/v1/admin/campaigns", token).Code, "the dashboard's endpoints should only accept its cookie")
 	profile := get("/api/v1/me", token)
 	require.Equal(t, http.StatusOK, profile.Code)
 	assert.NotContains(t, profile.Body.String(), "role", "the customer profile should not expose the role")

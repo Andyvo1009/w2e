@@ -41,3 +41,8 @@ yarn-error.*
 # generated native folders
 /apps/ios/
 /apps/android/
+
+# built admin dashboard, embedded in the API; the folder must exist to compile
+!/backend/internal/admin/dist/
+/backend/internal/admin/dist/*
+!/backend/internal/admin/dist/.gitkeep
