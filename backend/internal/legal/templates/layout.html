@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{template "title"}} | Dibo</title>
+<style>
+/* Colours follow apps/src/styles/palette.json. */
+body { margin: 0; background: #f7f7f1; color: #153b2c; font: 1.0625rem/1.6 system-ui, sans-serif; }
+main { max-width: 42rem; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; overflow-wrap: break-word; }
+h1 { margin: 0 0 1rem; font-size: 1.75rem; line-height: 1.25; }
+h2 { margin: 2rem 0 .5rem; font-size: 1.25rem; line-height: 1.35; }
+p, ul { margin: 0 0 .75rem; }
+ul { padding-left: 1.25rem; }
+li { margin-bottom: .375rem; }
+a { color: inherit; text-underline-offset: .2em; }
+.draft { padding: .75rem 1rem; border-radius: .75rem; background: #fff; font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+<h1>{{template "title"}}</h1>
+<p class="draft">Đây là bản dự thảo cho chương trình thử nghiệm, ngày 26/12/2026. Nội dung chưa được luật sư duyệt và có thể thay đổi.</p>
+{{template "content" .}}
+{{with .SupportEmail}}
+<h2>Liên hệ</h2>
+<p>Nếu có câu hỏi hoặc góp ý, hãy gửi email đến <a href="mailto:{{.}}">{{.}}</a>.</p>
+{{end}}
+</main>
+</body>
+</html>

@@ -3,6 +3,7 @@ const palette = require('./src/styles/palette.json');
 // The native OAuth client must match the identifiers registered in Google Cloud.
 module.exports = ({ config }) => {
   const iosClientID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
+  const apiURL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '');
   const iosBundleIdentifier = process.env.IOS_BUNDLE_IDENTIFIER;
   const androidPackage = process.env.ANDROID_PACKAGE;
 
@@ -15,6 +16,9 @@ module.exports = ({ config }) => {
       ...(androidPackage && { package: androidPackage }),
     },
     plugins: [
+      // Listed first because manifest changes run last to first, and this one edits what
+      // the react-native-health-connect plugin in app.json adds.
+      ...(apiURL ? [['./plugins/with-health-privacy-policy', { url: `${apiURL}/privacy` }]] : []),
       ...(config.plugins ?? []).map((plugin) => (
         Array.isArray(plugin) && plugin[0] === 'expo-splash-screen'
           ? [plugin[0], { ...plugin[1], backgroundColor: palette.canvas }]
