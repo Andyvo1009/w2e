@@ -43,6 +43,9 @@ also needs the Health Connect and foreground location declarations.
 Android sign-in fails when the Google OAuth client does not have the certificate of the build that
 testers install. With Play App Signing, that is Google's certificate, not the upload one.
 
+The iOS app has a second target for the lock screen, with its own bundle ID and an app group. Register
+both before the first build, as described under *Recording on the lock screen* in the README.
+
 ## Undoing a bad release
 
 **API:** release the last good commit again.
