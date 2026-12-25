@@ -6,12 +6,14 @@ import type {
   Consent,
   ConsentUpdate,
   GoogleSignInRequest,
+  LinkEmailRequest,
   PasswordCodeRequest,
   PasswordResetRequest,
   PasswordSignInRequest,
   ProfileUpdate,
   RefreshTokenRequest,
   Session,
+  SignInMethods,
 } from './dto';
 
 export function exchangeGoogleToken(idToken: string) {
@@ -49,6 +51,26 @@ export function saveProfile(profile: ProfileUpdate) {
 // Safe to repeat. The API keeps the first time.
 export function saveOnboarded() {
   return api.post<AuthUser, undefined>('me/onboarding', undefined);
+}
+
+export function fetchSignInMethods(signal?: AbortSignal) {
+  return api.get<SignInMethods>('me/sign-in-methods', signal);
+}
+
+export function linkGoogle(idToken: string) {
+  return api.post<SignInMethods, GoogleSignInRequest>('me/sign-in-methods/google', { id_token: idToken });
+}
+
+export function linkApple(credential: AppleSignInRequest) {
+  return api.post<SignInMethods, AppleSignInRequest>('me/sign-in-methods/apple', credential);
+}
+
+export function requestLinkCode(email: string) {
+  return api.post<void, PasswordCodeRequest>('me/sign-in-methods/email/code', { email });
+}
+
+export function linkEmail(request: LinkEmailRequest) {
+  return api.post<SignInMethods, LinkEmailRequest>('me/sign-in-methods/email', request);
 }
 
 export function fetchHealthConsent(signal: AbortSignal) {

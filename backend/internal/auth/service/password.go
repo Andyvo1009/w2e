@@ -59,6 +59,15 @@ func (s *Service) SignInWithPassword(ctx context.Context, address, password stri
 }
 
 func (e *EmailSignIn) SetPassword(ctx context.Context, address, code, password string) error {
+	return e.withPasswordCode(EmailPasswordCode, address, code, password, func(email string, codeHash []byte, hash func() (string, error)) error {
+		return e.service.store.SetEmailPassword(ctx, email, codeHash, hash)
+	})
+}
+
+// withPasswordCode checks the shape of a code and a new password before save uses the code.
+func (e *EmailSignIn) withPasswordCode(
+	purpose, address, code, password string, save func(email string, codeHash []byte, hash func() (string, error)) error,
+) error {
 	email, err := normalizeEmail(address)
 	if err != nil || len(code) != 8 || strings.Trim(code, "0123456789") != "" {
 		return ErrInvalidCode
@@ -73,8 +82,7 @@ func (e *EmailSignIn) SetPassword(ctx context.Context, address, code, password s
 	}
 	defer release()
 
-	codeHash := e.codeHash(EmailPasswordCode, email, code)
-	return e.service.store.SetEmailPassword(ctx, email, codeHash, func() (string, error) {
+	return save(email, e.codeHash(purpose, email, code), func() (string, error) {
 		return hashPassword(password)
 	})
 }
