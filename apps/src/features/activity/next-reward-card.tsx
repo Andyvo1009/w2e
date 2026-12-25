@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
 import { View } from 'react-native';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
 import { dashboardStyles } from '@/styles/activity';
@@ -7,11 +8,14 @@ import { textStyles } from '@/styles/components';
 import { screenStyles } from '@/styles/screens';
 
 import type { NextReward } from './use-daily-activity';
+import { useFill } from './use-fill';
 
 const numberFormat = new Intl.NumberFormat('vi-VN');
 
 export function NextRewardCard({ reward, balance }: { reward: NextReward; balance: number }) {
   const percent = Math.min(100, Math.floor((balance / reward.cost) * 100));
+  const fill = useFill(percent);
+  const width = useAnimatedStyle(() => ({ width: `${fill.get()}%` }));
   const remaining = reward.cost - balance;
 
   return (
@@ -29,7 +33,7 @@ export function NextRewardCard({ reward, balance }: { reward: NextReward; balanc
         accessibilityLabel="Tiến độ đổi ưu đãi"
         accessibilityValue={{ min: 0, max: 100, now: percent }}
         style={[screenStyles.progressTrack, dashboardStyles.rewardTrack]}>
-        <View style={[screenStyles.progressFill, { width: `${percent}%` }]} />
+        <Animated.View style={[screenStyles.progressFill, width]} />
       </View>
       <View style={dashboardStyles.rewardPoints}>
         <ThemedText type="small">

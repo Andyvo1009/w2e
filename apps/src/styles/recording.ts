@@ -1,10 +1,18 @@
 import { StyleSheet } from 'react-native';
 
-import { palette, radius, size, spacing } from './tokens';
+import { floatingShadow, palette, radius, size, spacing } from './tokens';
 
 export const recordingStyles = StyleSheet.create({
   loading: { flex: 1, justifyContent: 'center' },
-  heading: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  overlay: { ...StyleSheet.absoluteFill, justifyContent: 'space-between', gap: spacing.lg, paddingHorizontal: spacing.lg },
+  topBar: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md },
+  floating: { backgroundColor: palette.surface, boxShadow: floatingShadow },
+  titlePill: { flexShrink: 1, minHeight: size.minTouch, justifyContent: 'center', paddingHorizontal: spacing.lg, borderRadius: radius.pill, overflow: 'hidden' },
+  signal: { width: size.minTouch, height: size.minTouch, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
+  panel: { flexShrink: 1, alignSelf: 'center', width: '100%', maxWidth: size.contentWidth, borderRadius: radius.card, overflow: 'hidden' },
+  // The panel clips instead, so old content is not cut off while the panel is still shrinking.
+  panelScroll: { overflow: 'visible' },
+  panelContent: { gap: spacing.lg, padding: spacing.lg },
   kinds: { flexDirection: 'row', padding: spacing.xs, borderRadius: radius.pill, backgroundColor: palette.secondaryButton },
   kind: {
     flex: 1,
@@ -15,17 +23,16 @@ export const recordingStyles = StyleSheet.create({
     minHeight: size.minTouch,
     borderRadius: radius.pill,
   },
-  kindSelected: { backgroundColor: palette.surface },
+  kindTrack: { position: 'absolute', top: spacing.xs, right: spacing.xs, bottom: spacing.xs, left: spacing.xs },
+  kindHighlight: { position: 'absolute', top: 0, bottom: 0, left: 0, width: '50%', borderRadius: radius.pill, backgroundColor: palette.surface },
+  kindHighlightEnd: { left: '50%' },
   // Side by side, or stacked when large text does not fit.
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   action: { flexGrow: 1, minWidth: '45%' },
   map: { height: size.mapHeight, borderRadius: radius.card, overflow: 'hidden' },
+  liveMap: { ...StyleSheet.absoluteFill },
   mapFill: { flex: 1 },
-  liveMap: { flexGrow: 1, minHeight: size.mapHeight, borderRadius: radius.card, overflow: 'hidden' },
-  liveMapEmpty: { alignItems: 'center', justifyContent: 'center', gap: spacing.md, backgroundColor: palette.surface },
-  recenter: { position: 'absolute', bottom: spacing.md, right: spacing.md, backgroundColor: palette.surface },
-  // Lets the live map use the height that is left on the screen.
-  fill: { flexGrow: 1 },
+  recenter: { position: 'absolute', right: spacing.lg },
   noMap: { minHeight: size.mapHeight / 2, justifyContent: 'center' },
   routeEnd: {
     width: spacing.lg,
