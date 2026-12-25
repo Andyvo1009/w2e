@@ -34,7 +34,7 @@ type Options = { onRedeemed: (redemptionID: string) => void; onRefused: () => vo
 export type Redeem = ReturnType<typeof useRedeem>;
 
 export function useRedeem(voucherID: string, { onRedeemed, onRefused }: Options) {
-  const { session, withAccessToken } = useAuth();
+  const { session } = useAuth();
   const attemptID = `${session?.user.id}/${voucherID}`;
   const [state, setState] = useState<RedeemState>(() => restoreState(attempts.get(attemptID)));
   const sending = useRef(false);
@@ -44,7 +44,7 @@ export function useRedeem(voucherID: string, { onRedeemed, onRefused }: Options)
     sending.current = true;
     setState({ status: 'sending' });
     try {
-      const { id } = await withAccessToken((token) => redeemVoucher(token, voucherID, attempt.price, attempt.key));
+      const { id } = await redeemVoucher(voucherID, attempt.price, attempt.key);
       attempt.redemptionID = id;
       setState({ status: 'redeemed', redemptionID: id });
     } catch (error) {

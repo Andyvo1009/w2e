@@ -18,7 +18,7 @@ module.exports = defineConfig([
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/api/**', 'src/features/*/api.ts'],
     rules: {
-      'no-restricted-imports': ['error', { paths: [{ name: '@/api/client', importNames: ['api'], message: "Add the call to the feature's api.ts." }] }],
+      'no-restricted-imports': ['error', { paths: [{ name: '@/api/client', importNames: ['api', 'publicAPI'], message: "Add the call to the feature's api.ts." }] }],
     },
   },
   {

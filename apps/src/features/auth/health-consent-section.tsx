@@ -9,7 +9,6 @@ import { screenStyles } from '@/styles/screens';
 
 import { allowsStepSharing, fetchHealthConsent, saveHealthConsent } from './api';
 import type { HealthConsent } from './dto';
-import { useAuth } from './session-context';
 
 const source = Platform.OS === 'ios' ? 'Apple Sức khỏe' : Platform.OS === 'android' ? 'Health Connect' : 'thiết bị của bạn';
 
@@ -27,8 +26,6 @@ function isUnauthorized(err: unknown) {
 }
 
 export function HealthConsentSection({ disabled }: { disabled: boolean }) {
-  // Refreshes the session once on a 401 and retries; a revoked session signs out.
-  const { withAccessToken } = useAuth();
   const [consent, setConsent] = useState<HealthConsent | null>(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -42,14 +39,14 @@ export function HealthConsentSection({ disabled }: { disabled: boolean }) {
     read.current = controller;
     setError('');
     try {
-      const current = await withAccessToken((token) => fetchHealthConsent(token, controller.signal));
+      const current = await fetchHealthConsent(controller.signal);
       if (!controller.signal.aborted) setConsent(current);
     } catch (err) {
       if (controller.signal.aborted) return;
       setConsent(null);
       setError(isUnauthorized(err) ? sessionError : 'Chưa thể tải lựa chọn chia sẻ. Hãy kiểm tra kết nối rồi thử lại.');
     }
-  }, [withAccessToken]);
+  }, []);
 
   useFocusEffect(useCallback(() => {
     void load();
@@ -69,7 +66,7 @@ export function HealthConsentSection({ disabled }: { disabled: boolean }) {
     setSaving(true);
     setError('');
     try {
-      setConsent(await withAccessToken((token) => saveHealthConsent(token, granted)));
+      setConsent(await saveHealthConsent(granted));
     } catch (err) {
       setConsent(null);
       setError(isUnauthorized(err) ? sessionError : 'Chưa xác nhận được lựa chọn. Hãy tải lại để kiểm tra.');

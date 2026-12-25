@@ -1,11 +1,11 @@
 import { api } from '@/api/client';
 
-import type { TransactionPage, WalletBalance } from './dto';
+import type { TransactionPage, TransactionQuery, WalletBalance } from './dto';
 
-export function fetchBalance(accessToken: string, signal?: AbortSignal) {
-  return api.get<WalletBalance>('wallet', { accessToken, signal });
+export function fetchBalance(signal?: AbortSignal) {
+  return api.get<WalletBalance>('wallet', signal);
 }
 
-export function fetchTransactions(accessToken: string, cursor: string | null, signal?: AbortSignal) {
-  return api.get<TransactionPage>('wallet/transactions', { accessToken, signal, query: { cursor } });
+export function fetchTransactions(query: TransactionQuery, signal?: AbortSignal) {
+  return api.get<TransactionPage, TransactionQuery>('wallet/transactions', signal, query);
 }

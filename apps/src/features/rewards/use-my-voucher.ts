@@ -2,7 +2,6 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
 import { ApiError, hasAPI } from '@/api/client';
-import { useAuth } from '@/features/auth/session-context';
 
 import { fetchMyVoucher } from './api';
 import type { OwnedVoucher } from './dto';
@@ -15,7 +14,6 @@ export type MyVoucherState =
   | { status: 'ready'; voucher: OwnedVoucher };
 
 export function useMyVoucher(id: string) {
-  const { withAccessToken } = useAuth();
   const [state, setState] = useState<MyVoucherState>(() => ({ status: hasAPI ? 'loading' : 'error' }));
   const controller = useRef<AbortController | null>(null);
 
@@ -25,7 +23,7 @@ export function useMyVoucher(id: string) {
     const abort = new AbortController();
     controller.current = abort;
     try {
-      const voucher = await withAccessToken((token) => fetchMyVoucher(token, id, abort.signal));
+      const voucher = await fetchMyVoucher(id, abort.signal);
       if (!abort.signal.aborted) setState({ status: 'ready', voucher });
     } catch (error) {
       if (abort.signal.aborted) return;
@@ -34,7 +32,7 @@ export function useMyVoucher(id: string) {
         ? current
         : { status: error instanceof ApiError && error.status === 404 ? 'gone' : 'error' });
     }
-  }, [id, withAccessToken]);
+  }, [id]);
 
   useFocusEffect(useCallback(() => {
     void load();

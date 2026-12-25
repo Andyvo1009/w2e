@@ -4,7 +4,6 @@ import type { DayTotal, StepSyncRequest, StepSyncResponse } from './dto';
 import type { StepReading, StepSource } from './step-types';
 
 export function syncSteps(
-  accessToken: string,
   { source, deviceID, readings }: { source: StepSource; deviceID: string; readings: StepReading[] },
   signal?: AbortSignal,
 ) {
@@ -17,9 +16,9 @@ export function syncSteps(
       manual_steps: manualSteps ?? undefined,
       observed_at: observedAt.toISOString(),
     })),
-  }, { accessToken, signal });
+  }, signal);
 }
 
-export function fetchDashboard(accessToken: string, signal?: AbortSignal) {
-  return api.get<DayTotal>('dashboard', { accessToken, signal });
+export function fetchDashboard(signal?: AbortSignal) {
+  return api.get<DayTotal>('dashboard', signal);
 }

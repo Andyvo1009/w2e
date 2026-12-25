@@ -1,7 +1,7 @@
 import { createContext, type PropsWithChildren, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { ApiError } from '@/api/client';
+import { ApiError, connectSession, refreshEarly } from '@/api/client';
 import { deleteUserRecordings, finishRecording } from '@/features/recording/recorder';
 
 import { deleteCurrentAccount, exchangeEmailPassword, exchangeGoogleToken, refreshSession, revokeSession, saveProfile } from './api';
@@ -20,13 +20,11 @@ type AuthContextValue = {
   signIn: () => Promise<void>;
   signInWithPassword: (email: string, password: string) => Promise<void>;
   updateProfile: (profile: ProfileUpdate) => Promise<AuthUser>;
-  withAccessToken: <T>(call: (accessToken: string) => Promise<T>) => Promise<T>;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
-const refreshEarly = 60_000;
 
 export function AuthProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<ActiveSession | null>(null);
@@ -79,6 +77,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
     return refreshing.current;
   }, [saveSession]);
 
+  // Lets the API client attach the access token and refresh it.
+  useEffect(() => connectSession({
+    current: () => {
+      const active = sessionRef.current;
+      return active && { userID: active.user.id, accessToken: active.accessToken, expiresAt: active.expiresAt };
+    },
+    refresh: restore,
+  }), [restore]);
+
   useEffect(() => { void restore(); }, [restore]);
 
   useEffect(() => {
@@ -122,7 +129,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     changingAccount.current = true;
     try {
       await refreshing.current;
-      const user = await saveProfile(session.accessToken, profile);
+      const user = await saveProfile(profile);
       setSession((active) => active?.user.id === user.id ? { ...active, user } : active);
       return user;
     } finally {
@@ -130,23 +137,6 @@ export function AuthProvider({ children }: PropsWithChildren) {
       if (Date.now() + refreshEarly >= session.expiresAt) void restore();
     }
   }
-
-  // Runs an API call with a current access token. A 401 response refreshes the session
-  // once and retries, so callers only see the error if the session cannot be restored.
-  const withAccessToken = useCallback(async <T,>(call: (accessToken: string) => Promise<T>) => {
-    if (sessionRef.current && Date.now() + refreshEarly >= sessionRef.current.expiresAt) await restore();
-    const active = sessionRef.current;
-    if (!active) throw new ApiError(401);
-    try {
-      return await call(active.accessToken);
-    } catch (error) {
-      if (!(error instanceof ApiError && error.status === 401)) throw error;
-      await restore();
-      const restored = sessionRef.current;
-      if (!restored || restored.accessToken === active.accessToken) throw error;
-      return call(restored.accessToken);
-    }
-  }, [restore]);
 
   const signOut = useCallback(async () => {
     if (changingAccount.current) return;
@@ -173,7 +163,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     let refreshAfterFailure = false;
     try {
       await refreshing.current;
-      await deleteCurrentAccount(session.accessToken);
+      await deleteCurrentAccount();
       await deleteRefreshToken().catch(() => undefined);
       await deleteUserRecordings(session.user.id).catch(() => undefined);
       setRecoveryMessage(null);
@@ -192,7 +182,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }
 
   return (
-    <AuthContext.Provider value={{ session, loading, recoveryMessage, accountDeleted, restore, signIn, signInWithPassword, updateProfile, withAccessToken, signOut, deleteAccount }}>
+    <AuthContext.Provider value={{ session, loading, recoveryMessage, accountDeleted, restore, signIn, signInWithPassword, updateProfile, signOut, deleteAccount }}>
       {children}
     </AuthContext.Provider>
   );

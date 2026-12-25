@@ -18,6 +18,12 @@ export type Voucher = {
   available: boolean;
 };
 
+export type VoucherQuery = {
+  limit: number;
+  category: Category | null;
+  cursor?: string;
+};
+
 export type VoucherPage = {
   vouchers: Voucher[];
   next_cursor: string | null;
@@ -33,6 +39,11 @@ export type OwnedVoucher = {
   redeemed_at: string;
   expires_at: string;
   status: 'active' | 'expired' | (string & {});
+};
+
+export type OwnedVoucherQuery = {
+  limit: number;
+  cursor?: string;
 };
 
 export type OwnedVoucherPage = {

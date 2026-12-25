@@ -3,7 +3,6 @@ import { useCallback, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { hasAPI } from '@/api/client';
-import { useAuth } from '@/features/auth/session-context';
 
 import { fetchBalance, fetchTransactions } from './api';
 import type { TransactionPage, WalletTransaction } from './dto';
@@ -47,7 +46,6 @@ function mergeNewest(balance: number, page: TransactionPage, current: Wallet | n
 // Loads while the screen is focused: on focus, when the app returns to the
 // foreground, on refresh and after an action changes the wallet.
 export function useWallet(): WalletFeed {
-  const { withAccessToken } = useAuth();
   const [state, setState] = useState<WalletState>(() => hasAPI ? { status: 'loading' } : { status: 'unavailable' });
   const [refreshing, setRefreshing] = useState(false);
   const [more, setMore] = useState<WalletFeed['more']>('idle');
@@ -62,10 +60,10 @@ export function useWallet(): WalletFeed {
     controller.current = abort;
     setMore('idle');
     try {
-      const [{ balance }, page] = await withAccessToken((token) => Promise.all([
-        fetchBalance(token, abort.signal),
-        fetchTransactions(token, null, abort.signal),
-      ]));
+      const [{ balance }, page] = await Promise.all([
+        fetchBalance(abort.signal),
+        fetchTransactions({ cursor: null }, abort.signal),
+      ]);
       if (abort.signal.aborted) return;
       wallet.current = mergeNewest(balance, page, wallet.current);
       setState({ status: 'ready', wallet: wallet.current, stale: false });
@@ -78,7 +76,7 @@ export function useWallet(): WalletFeed {
         setRefreshing(false);
       }
     }
-  }, [withAccessToken]);
+  }, []);
 
   const loadMore = useCallback(async () => {
     const cursor = wallet.current?.cursor;
@@ -87,7 +85,7 @@ export function useWallet(): WalletFeed {
     controller.current = abort;
     setMore('loading');
     try {
-      const page = await withAccessToken((token) => fetchTransactions(token, cursor, abort.signal));
+      const page = await fetchTransactions({ cursor }, abort.signal);
       if (abort.signal.aborted || !wallet.current) return;
       const next: Wallet = {
         ...wallet.current,
@@ -102,7 +100,7 @@ export function useWallet(): WalletFeed {
     } finally {
       if (controller.current === abort) controller.current = null;
     }
-  }, [withAccessToken]);
+  }, []);
 
   useFocusEffect(useCallback(() => {
     void load();

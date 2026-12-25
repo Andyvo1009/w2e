@@ -16,6 +16,11 @@ export type WalletTransaction = {
   created_at: string;
 };
 
+export type TransactionQuery = {
+  // From the previous page; null reads the newest one.
+  cursor: string | null;
+};
+
 export type TransactionPage = {
   transactions: WalletTransaction[];
   next_cursor: string | null;

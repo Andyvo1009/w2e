@@ -5,12 +5,12 @@ import { AppState } from 'react-native';
 
 import { ApiError, hasAPI } from '@/api/client';
 import { allowsStepSharing, fetchHealthConsent } from '@/features/auth/api';
-import { useAuth } from '@/features/auth/session-context';
 import { fetchBalance } from '@/features/wallet/api';
 import { notifyWalletChanged } from '@/features/wallet/wallet-changes';
 
 import { fetchDashboard, syncSteps } from './api';
 import { getDeviceID } from './device-id';
+import type { DayTotal } from './dto';
 import { connectStepSource, readDailySteps } from './step-source';
 import { recentVietnamDays } from './vietnam-days';
 
@@ -60,7 +60,6 @@ const syncDays = 8;
 
 // Syncs on open, when the app returns to the foreground and on refresh.
 export function useDailyActivity(): DailyActivityFeed {
-  const { withAccessToken } = useAuth();
   const [state, setState] = useState<DailyActivityState>(() => hasAPI ? { status: 'loading' } : { status: 'unavailable' });
   const [refreshing, setRefreshing] = useState(false);
   const running = useRef<Promise<void> | null>(null);
@@ -78,7 +77,7 @@ export function useDailyActivity(): DailyActivityFeed {
     running.current = (async () => {
       try {
         // Check consent before reading anything from the device.
-        const consent = await withAccessToken((token) => fetchHealthConsent(token, abort.signal));
+        const consent = await fetchHealthConsent(abort.signal);
         if (!allowsStepSharing(consent)) {
           lastActivity.current = null;
           setState({ status: 'consent' });
@@ -93,16 +92,14 @@ export function useDailyActivity(): DailyActivityFeed {
         }
         const deviceID = await getDeviceID();
         let countedElsewhere = false;
-        const today = await withAccessToken(async (token) => {
-          if (result.readings.length > 0) {
-            const { days: totals, rejected = [] } = await syncSteps(token, { source: result.source, deviceID, readings: result.readings }, abort.signal);
-            notifyWalletChanged(); // a sync can credit points for any synced day
-            countedElsewhere = rejected.some((day) => day.date === days[0] && day.reason === 'counted_for_other_account');
-            const synced = totals.find((total) => total.date === days[0]);
-            if (synced) return synced;
-          }
-          return fetchDashboard(token, abort.signal);
-        });
+        let today: DayTotal | undefined;
+        if (result.readings.length > 0) {
+          const { days: totals, rejected = [] } = await syncSteps({ source: result.source, deviceID, readings: result.readings }, abort.signal);
+          notifyWalletChanged(); // a sync can credit points for any synced day
+          countedElsewhere = rejected.some((day) => day.date === days[0] && day.reason === 'counted_for_other_account');
+          today = totals.find((total) => total.date === days[0]);
+        }
+        today ??= await fetchDashboard(abort.signal);
         if (today.steps === null || today.synced_at === null) {
           lastActivity.current = null;
           setState({ status: countedElsewhere ? 'other-account' : 'empty' });
@@ -110,7 +107,7 @@ export function useDailyActivity(): DailyActivityFeed {
         }
         // Read the wallet after the sync, which can credit points for any synced day.
         // If only this request fails, keep the new steps and the last known balance.
-        const balance = await withAccessToken((token) => fetchBalance(token, abort.signal)).then(
+        const balance = await fetchBalance(abort.signal).then(
           (wallet) => wallet.balance,
           (error: unknown) => {
             if (abort.signal.aborted) throw error;
@@ -143,7 +140,7 @@ export function useDailyActivity(): DailyActivityFeed {
       }
     })();
     return true;
-  }, [withAccessToken]);
+  }, []);
 
   useEffect(() => {
     sync();
