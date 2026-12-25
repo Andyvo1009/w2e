@@ -7,6 +7,8 @@ type User struct {
 	Email         string `json:"email"`
 	FullName      string `json:"full_name"`
 	DailyStepGoal *int32 `json:"daily_step_goal"`
+	// Nil until the user finishes the first-time setup.
+	OnboardedAt *time.Time `json:"onboarded_at"`
 }
 
 // Role controls access to operator tools. Customers can only use the app.

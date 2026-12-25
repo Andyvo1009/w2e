@@ -124,6 +124,13 @@ The API returns the saved profile, including its `id` and `email`. Use an empty
 name to clear it or `null` to clear the goal. A goal must be a positive integer
 when set. New and existing accounts start without a goal.
 
+The user returned by sign-in, refresh and `GET /me` also has `onboarded_at`, which
+is `null` until the first-time setup is done. `POST /api/v1/me/onboarding` takes no
+body, records the time and returns the user. Repeating it keeps the first time.
+While the value is `null`, the app asks for a display name, a daily goal, health
+consent and a first reward before **Hôm nay**. Only the name is required. Skipping
+consent leaves it `not_set`, and the chosen reward is saved on the phone only.
+
 ### Health consent and account deletion
 
 The **Cá nhân** tab lets a signed-in user choose whether to share step counts

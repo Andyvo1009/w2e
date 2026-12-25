@@ -24,8 +24,8 @@ func (r *Postgres) FindOrCreateByIdentity(ctx context.Context, provider, provide
 	err = tx.QueryRow(ctx, `
 		INSERT INTO users (id, email, full_name)
 		VALUES (gen_random_uuid(), NULLIF($1, ''), NULLIF($2, ''))
-		RETURNING id::text, COALESCE(email, ''), COALESCE(full_name, ''), daily_step_goal
-	`, email, fullName).Scan(&user.ID, &user.Email, &user.FullName, &user.DailyStepGoal)
+		RETURNING id::text, COALESCE(email, ''), COALESCE(full_name, ''), daily_step_goal, onboarded_at
+	`, email, fullName).Scan(&user.ID, &user.Email, &user.FullName, &user.DailyStepGoal, &user.OnboardedAt)
 	if err != nil {
 		return service.User{}, err
 	}
@@ -53,11 +53,11 @@ func (r *Postgres) FindOrCreateByIdentity(ctx context.Context, provider, provide
 func (r *Postgres) findIdentity(ctx context.Context, provider, providerUserID string) (service.User, error) {
 	var user service.User
 	err := r.db.QueryRow(ctx, `
-		SELECT u.id::text, COALESCE(u.email, ''), COALESCE(u.full_name, ''), u.daily_step_goal
+		SELECT u.id::text, COALESCE(u.email, ''), COALESCE(u.full_name, ''), u.daily_step_goal, u.onboarded_at
 		FROM auth_identities ai
 		JOIN users u ON u.id = ai.user_id
 		WHERE ai.provider = $1 AND ai.provider_user_id = $2
-	`, provider, providerUserID).Scan(&user.ID, &user.Email, &user.FullName, &user.DailyStepGoal)
+	`, provider, providerUserID).Scan(&user.ID, &user.Email, &user.FullName, &user.DailyStepGoal, &user.OnboardedAt)
 	return user, err
 }
 
@@ -76,8 +76,8 @@ func (r *Postgres) RotateSession(ctx context.Context, previous, next []byte) (se
 		UPDATE auth_sessions s SET refresh_hash = $2
 		FROM users u
 		WHERE s.refresh_hash = $1 AND s.expires_at > NOW() AND u.id = s.user_id
-		RETURNING s.id::text, u.id::text, COALESCE(u.email, ''), COALESCE(u.full_name, ''), u.daily_step_goal
-	`, previous, next).Scan(&session.ID, &session.User.ID, &session.User.Email, &session.User.FullName, &session.User.DailyStepGoal)
+		RETURNING s.id::text, u.id::text, COALESCE(u.email, ''), COALESCE(u.full_name, ''), u.daily_step_goal, u.onboarded_at
+	`, previous, next).Scan(&session.ID, &session.User.ID, &session.User.Email, &session.User.FullName, &session.User.DailyStepGoal, &session.User.OnboardedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return service.SessionRecord{}, service.ErrInvalidSession
 	}
@@ -88,10 +88,10 @@ func (r *Postgres) SessionUser(ctx context.Context, sessionID, userID string) (s
 	var user service.User
 	var role service.Role
 	err := r.db.QueryRow(ctx, `
-		SELECT u.id::text, COALESCE(u.email, ''), COALESCE(u.full_name, ''), u.daily_step_goal, u.role
+		SELECT u.id::text, COALESCE(u.email, ''), COALESCE(u.full_name, ''), u.daily_step_goal, u.onboarded_at, u.role
 		FROM auth_sessions s JOIN users u ON u.id = s.user_id
 		WHERE s.id = $1 AND u.id = $2 AND s.expires_at > NOW()
-	`, sessionID, userID).Scan(&user.ID, &user.Email, &user.FullName, &user.DailyStepGoal, &role)
+	`, sessionID, userID).Scan(&user.ID, &user.Email, &user.FullName, &user.DailyStepGoal, &user.OnboardedAt, &role)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return service.User{}, "", service.ErrInvalidSession
 	}
@@ -107,10 +107,10 @@ func (r *Postgres) RevokeSession(ctx context.Context, hash []byte) error {
 func (r *Postgres) SessionByHash(ctx context.Context, hash []byte) (service.SessionRecord, error) {
 	var session service.SessionRecord
 	err := r.db.QueryRow(ctx, `
-		SELECT s.id::text, u.id::text, COALESCE(u.email, ''), COALESCE(u.full_name, ''), u.daily_step_goal, u.role
+		SELECT s.id::text, u.id::text, COALESCE(u.email, ''), COALESCE(u.full_name, ''), u.daily_step_goal, u.onboarded_at, u.role
 		FROM auth_sessions s JOIN users u ON u.id = s.user_id
 		WHERE s.refresh_hash = $1 AND s.expires_at > NOW()
-	`, hash).Scan(&session.ID, &session.User.ID, &session.User.Email, &session.User.FullName, &session.User.DailyStepGoal, &session.Role)
+	`, hash).Scan(&session.ID, &session.User.ID, &session.User.Email, &session.User.FullName, &session.User.DailyStepGoal, &session.User.OnboardedAt, &session.Role)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return service.SessionRecord{}, service.ErrInvalidSession
 	}

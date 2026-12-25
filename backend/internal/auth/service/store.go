@@ -23,6 +23,7 @@ type Store interface {
 	SetEmailPassword(ctx context.Context, email string, codeHash []byte, hashPassword func() (string, error)) error
 
 	UpdateProfile(ctx context.Context, userID, fullName string, dailyStepGoal *int32) (User, error)
+	CompleteOnboarding(ctx context.Context, userID string) (User, error)
 	HealthConsent(ctx context.Context, userID string) (HealthConsent, error)
 	UpdateHealthConsent(ctx context.Context, userID string, granted bool, version int) (HealthConsent, error)
 	DeleteAccount(ctx context.Context, userID, sessionID string) error

@@ -40,6 +40,7 @@ func TestSessionLifecycle(t *testing.T) {
 
 	call(http.MethodGet, "/me", "", "", http.StatusUnauthorized)
 	call(http.MethodPut, "/me", `{"full_name":"Test","daily_step_goal":6500}`, "", http.StatusUnauthorized)
+	call(http.MethodPost, "/me/onboarding", "", "", http.StatusUnauthorized)
 	call(http.MethodPost, "/auth/google", `{"id_token":"invalid"}`, "", http.StatusUnauthorized)
 	const validIdentity = `{"id_token":"test-identity"}`
 	session := decodeResponse[service.Session](t, call(http.MethodPost, "/auth/google", validIdentity, "", http.StatusOK))
@@ -51,6 +52,8 @@ func TestSessionLifecycle(t *testing.T) {
 	user := decodeResponse[service.User](t, call(http.MethodGet, "/me", "", session.AccessToken, http.StatusOK))
 	assert.Equal(t, session.User.ID, user.ID)
 	assert.Nil(t, user.DailyStepGoal, "new users should start without a step goal")
+	assert.Nil(t, session.User.OnboardedAt, "new users should see the first-time setup")
+	assert.Contains(t, call(http.MethodGet, "/me", "", session.AccessToken, http.StatusOK).Body.String(), `"onboarded_at":null`)
 
 	for _, body := range []string{
 		`{"full_name":"Test","daily_step_goal":0}`,
@@ -70,12 +73,23 @@ func TestSessionLifecycle(t *testing.T) {
 	goal := int32(6500)
 	assert.Equal(t, &goal, updated.DailyStepGoal)
 
+	assert.Nil(t, updated.OnboardedAt, "saving the profile should not finish the first-time setup")
+
+	onboarded := decodeResponse[service.User](t, call(http.MethodPost, "/me/onboarding", "", session.AccessToken, http.StatusOK))
+	require.NotNil(t, onboarded.OnboardedAt)
+	assert.Equal(t, "An Nguyễn", onboarded.FullName)
+	repeated := decodeResponse[service.User](t, call(http.MethodPost, "/me/onboarding", "", again.AccessToken, http.StatusOK))
+	assert.Equal(t, onboarded.OnboardedAt, repeated.OnboardedAt, "repeating should keep the first time")
+	signedIn := decodeResponse[service.Session](t, call(http.MethodPost, "/auth/google", validIdentity, "", http.StatusOK))
+	assert.Equal(t, onboarded.OnboardedAt, signedIn.User.OnboardedAt, "another phone should not repeat the setup")
+
 	otherProfile := decodeResponse[service.User](t, call(http.MethodGet, "/me", "", again.AccessToken, http.StatusOK))
 	assert.Equal(t, &goal, otherProfile.DailyStepGoal, "other sessions should read the saved goal")
 
 	next := decodeResponse[service.Session](t, call(http.MethodPost, "/auth/refresh", refreshBody(session.RefreshToken), "", http.StatusOK))
 	assert.True(t, next.RefreshToken != session.RefreshToken, "refresh should rotate the token")
 	assert.Equal(t, &goal, next.User.DailyStepGoal, "refreshed sessions should include the saved goal")
+	assert.Equal(t, onboarded.OnboardedAt, next.User.OnboardedAt)
 	call(http.MethodPost, "/auth/refresh", refreshBody(session.RefreshToken), "", http.StatusUnauthorized)
 	call(http.MethodPost, "/auth/logout", refreshBody(next.RefreshToken), "", http.StatusNoContent)
 	call(http.MethodGet, "/me", "", next.AccessToken, http.StatusUnauthorized)
@@ -85,4 +99,5 @@ func TestSessionLifecycle(t *testing.T) {
 	cleared := decodeResponse[service.User](t, call(http.MethodPut, "/me", `{"full_name":"","daily_step_goal":null}`, again.AccessToken, http.StatusOK))
 	assert.Empty(t, cleared.FullName)
 	assert.Nil(t, cleared.DailyStepGoal)
+	assert.Equal(t, onboarded.OnboardedAt, cleared.OnboardedAt)
 }

@@ -22,6 +22,8 @@ export const rewardStyles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, paddingLeft: spacing.lg, backgroundColor: palette.surface },
   rowFirst: { borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
   rowLast: { borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },
+  // Keeps the row still when its checkmark appears.
+  choice: { width: size.smallIcon },
   rowDivider: {
     position: 'absolute',
     top: 0,

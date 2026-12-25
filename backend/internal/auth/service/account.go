@@ -47,3 +47,8 @@ func (s *Service) UpdateProfile(ctx context.Context, userID, fullName string, da
 	}
 	return s.store.UpdateProfile(ctx, userID, fullName, dailyStepGoal)
 }
+
+// CompleteOnboarding records that the user finished or skipped through the first-time setup.
+func (s *Service) CompleteOnboarding(ctx context.Context, userID string) (User, error) {
+	return s.store.CompleteOnboarding(ctx, userID)
+}
