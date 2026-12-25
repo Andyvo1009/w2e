@@ -6,6 +6,7 @@ import { ApiError } from '@/api/client';
 
 import { allowsStepSharing, fetchHealthConsent, saveHealthConsent } from './api';
 import type { HealthConsent } from './dto';
+import { onReconnected } from './session-changes';
 
 const sessionError = 'Chưa thể xác nhận phiên đăng nhập. Hãy thử lại.';
 
@@ -15,7 +16,8 @@ function isUnauthorized(err: unknown) {
 
 export type HealthConsentFeed = ReturnType<typeof useHealthConsent>;
 
-// The user's choice about sharing steps. Loads on focus and when the app returns to the foreground.
+// The user's choice about sharing steps. Loads on focus and when the app returns to the foreground
+// or reconnects.
 export function useHealthConsent() {
   const [consent, setConsent] = useState<HealthConsent | null>(null);
   const [error, setError] = useState('');
@@ -44,9 +46,11 @@ export function useHealthConsent() {
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') void load();
     });
+    const unsubscribe = onReconnected(() => { void load(); });
     return () => {
       read.current?.abort();
       subscription.remove();
+      unsubscribe();
     };
   }, [load]));
 

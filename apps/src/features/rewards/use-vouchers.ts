@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { hasAPI } from '@/api/client';
+import { onReconnected } from '@/features/auth/session-changes';
 import { fetchBalance } from '@/features/wallet/api';
 
 import { fetchVouchers } from './api';
@@ -20,7 +21,7 @@ export type CatalogState =
 const pageSize = 20;
 const maxPageSize = 50;
 
-// Loads on focus, when the app returns to the foreground, on refresh and when the
+// Loads on focus, when the app returns to the foreground or reconnects, on refresh and when the
 // category changes.
 export function useVouchers() {
   const [state, setState] = useState<CatalogState>(() => hasAPI ? { status: 'loading' } : { status: 'unavailable' });
@@ -87,8 +88,10 @@ export function useVouchers() {
     const subscription = AppState.addEventListener('change', (next) => {
       if (next === 'active') void load();
     });
+    const unsubscribe = onReconnected(() => { void load(); });
     return () => {
       subscription.remove();
+      unsubscribe();
       controller.current?.abort();
       controller.current = null;
       setRefreshing(false);

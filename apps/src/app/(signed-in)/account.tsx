@@ -54,7 +54,7 @@ function Account({ user }: { user: AuthUser }) {
     try {
       await signOut();
     } catch {
-      setError('Chưa thể đăng xuất. Hãy kiểm tra kết nối rồi thử lại.');
+      setError('Chưa thể đăng xuất. Hãy thử lại.');
     } finally {
       setSigningOut(false);
     }
