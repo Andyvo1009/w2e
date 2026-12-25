@@ -48,6 +48,9 @@ The current version keeps serving while migrations run, so each migration must a
 the code that is already live. Keep the Flyway version in `backend/Dockerfile` and
 `docker-compose.yaml` the same.
 
+See [docs/pilot-release.md](docs/pilot-release.md) for releasing to the pilot, undoing a release,
+restoring the database and support, and [docs/pilot-checklist.md](docs/pilot-checklist.md) for checks on phones.
+
 ## Pilot authentication
 
 Start PostgreSQL with `make infra-up` and apply the local SQL migrations with `make migrate`.
