@@ -40,7 +40,7 @@ const (
 	QualityGood Quality = "good"
 	QualityFair Quality = "fair"
 	QualityPoor Quality = "poor"
-	QualityNone Quality = "none" // fewer than two usable points: no route or distance
+	QualityNone Quality = "none" // no move between usable points: no route or distance
 )
 
 // Point is one location fix from the device.

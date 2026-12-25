@@ -5,7 +5,7 @@ import { type Route, timeWithoutSignal, traceRoute } from './distance';
 import { paceOf } from './format';
 import { readTrack } from './recorder';
 import { onRecordingChanged } from './recording-changes';
-import type { Recording, TrackPoint } from './types';
+import type { Recording, SavedCopy, TrackPoint } from './types';
 
 export type Track = Route & { last: TrackPoint | null; withoutSignalMs: number };
 
@@ -15,13 +15,23 @@ export function hasRoute(track: Track) {
   return track.lines.length > 0;
 }
 
+// A saved copy keeps its distance after its route is deleted.
+export function hasDistance(track: Track) {
+  return track.meters > 0;
+}
+
 // The way taken without GPS is unknown, so the pace covers only the part with a signal.
 export function averagePace(ms: number, track: Track) {
   return paceOf(ms - track.withoutSignalMs, track.meters - track.gapMeters);
 }
 
-export async function loadTrack({ id, recordedMs }: Pick<Recording, 'id' | 'recordedMs'>): Promise<Track> {
-  return trackOf(await readTrack(id), recordedMs);
+export async function loadTrack({ id, recordedMs, saved }: Recording): Promise<Track> {
+  return saved ? trackOfCopy(saved) : trackOf(await readTrack(id), recordedMs);
+}
+
+// The server does not say where the signal was lost.
+function trackOfCopy({ meters, lines }: SavedCopy): Track {
+  return { meters, gapMeters: 0, lines, latest: null, last: null, withoutSignalMs: 0 };
 }
 
 function trackOf(points: TrackPoint[], recordedMs: number): Track {
@@ -29,7 +39,7 @@ function trackOf(points: TrackPoint[], recordedMs: number): Track {
 }
 
 // Follows new points until the recording is finished.
-export function useTrack({ id, status, recordedMs }: Recording) {
+export function useTrack({ id, status, recordedMs, saved }: Recording) {
   const [state, setState] = useState<TrackState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const finished = status === 'finished';
@@ -39,6 +49,10 @@ export function useTrack({ id, status, recordedMs }: Recording) {
     let points: TrackPoint[] = [];
     let loading = Promise.resolve();
     const load = async () => {
+      if (saved) {
+        if (current) setState({ status: 'ready', track: trackOfCopy(saved) });
+        return;
+      }
       points = points.concat(await readTrack(id, points.at(-1)?.recordedAt));
       if (current) setState({ status: 'ready', track: trackOf(points, recordedMs) });
     };
@@ -62,7 +76,7 @@ export function useTrack({ id, status, recordedMs }: Recording) {
       unsubscribe?.();
       subscription?.remove();
     };
-  }, [id, finished, recordedMs, attempt]);
+  }, [id, finished, recordedMs, saved, attempt]);
 
   return { state, reload: () => setAttempt((count) => count + 1) };
 }

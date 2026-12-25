@@ -8,6 +8,7 @@ import { palette } from '@/styles/tokens';
 import { AuthProvider, useAuth } from '@/features/auth/session-context';
 // Defines the location task, which must exist as soon as the app loads.
 import '@/features/recording/recorder';
+import { useRecordingSync } from '@/features/recording/use-recording-sync';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -28,6 +29,7 @@ function Routes() {
   const { session, loading } = useAuth();
   const signedIn = session !== null;
   const reducedMotion = useReducedMotion();
+  useRecordingSync(session?.user.id ?? null);
   // The splash covers the app until the saved session is checked, so sign-in never flashes before Home.
   if (Platform.OS !== 'web' && loading) return null;
 

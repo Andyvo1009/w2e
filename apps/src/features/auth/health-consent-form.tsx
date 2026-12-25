@@ -79,7 +79,7 @@ export function HealthConsentForm({ feed, onSaved, onClose }: Props) {
   );
 }
 
-function DataUse({ title, detail, kept = false }: { title: string; detail: string; kept?: boolean }) {
+export function DataUse({ title, detail, kept = false }: { title: string; detail: string; kept?: boolean }) {
   return (
     <View accessible accessibilityLabel={`${title}. ${detail}`} style={accountStyles.promise}>
       <View style={[accountStyles.promiseMark, kept && accountStyles.promiseKept]}>
