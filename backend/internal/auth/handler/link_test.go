@@ -44,7 +44,7 @@ func newLinkFixture(t *testing.T) *linkFixture {
 	router := chi.NewRouter()
 	h := New(auth, true, service.NewEmailSignIn(auth, f.mail, secret), f.apple)
 	registerTest(router, h)
-	h.RegisterAdmin(router)
+	router.With(h.RequireAuth, h.RequireRole(service.RoleOperator)).Get("/operator", h.me)
 	f.router = router
 	return f
 }
@@ -287,7 +287,7 @@ func TestLinkKeepsOperatorAccessSeparate(t *testing.T) {
 	f.post("/google", googleRequest{IDToken: "google:" + operatorSubject}, customer, http.StatusConflict, "identity_taken")
 	address := f.newAddress()
 	f.post("/email", emailPasswordRequest{Email: address, Code: f.requestCode(address, customer), Password: linkPassword}, customer, http.StatusOK, "")
-	requireStatus(t, f.router, http.MethodGet, "/admin/me", "", customer.AccessToken, http.StatusForbidden)
+	requireStatus(t, f.router, http.MethodGet, "/operator", "", customer.AccessToken, http.StatusForbidden)
 	// `make grant-operator` finds accounts by this address, so linking must not change it.
 	assert.Equal(t, customer.User.Email, decodeResponse[service.User](t, requireStatus(t, f.router, http.MethodGet, "/me", "", customer.AccessToken, http.StatusOK)).Email)
 }

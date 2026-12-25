@@ -20,6 +20,7 @@ This monorepo builds the Expo app and Go backend independently.
 ├── apps/                 # Expo app, npm lockfile, and mobile AGENTS.md
 │   └── src/app/          # Expo Router routes and layouts
 ├── backend/
+│   ├── admin-web/        # Operator dashboard: React app that the API serves at /admin
 │   ├── cmd/api/main.go
 │   └── go.mod
 ├── docker-compose.yaml  # Local PostgreSQL and Flyway
@@ -54,7 +55,7 @@ make backend
 - Run the long-lived mobile and backend processes in separate terminals. `make mobile` starts Expo on the host. `make infra-up` starts only PostgreSQL and waits for readiness.
 - The local database uses `docker-compose.yaml` and a named volume. See `README.md` for the development connection URL.
 - `backend/cmd/api/main.go` is the backend entry point. Start it with `make backend` after PostgreSQL is ready and Flyway migrations are applied.
-- Mobile CI installs npm dependencies, runs Expo lint, generates Expo types, typechecks, and runs the Jest tests from `apps/`. Backend CI applies Flyway migrations to a local PostgreSQL container, then runs `go test` with PostgreSQL integration tests, `go vet`, and `go build` from `backend/`. Each workflow runs for changes to its own area or when started manually.
+- Mobile CI installs npm dependencies, runs Expo lint, generates Expo types, typechecks, and runs the Jest tests from `apps/`. Backend CI applies Flyway migrations to a local PostgreSQL container, then runs `go test` with PostgreSQL integration tests, `go vet`, and `go build` from `backend/`. Admin web CI lints, typechecks, tests and builds `backend/admin-web/`. Each workflow runs for changes to its own area or when started manually.
 
 ## 3. Backend (Go)
 
@@ -174,6 +175,10 @@ See [apps/AGENTS.md](apps/AGENTS.md) for SDK documentation, commands, routing, a
   go build ./...
   ```
 - Run go test -race ./... when changing concurrency-sensitive code and the environment supports it.
+
+### Admin web
+
+- Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` from `backend/admin-web/`. Go commands work without a built dashboard.
 
 ### Mobile
 

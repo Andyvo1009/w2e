@@ -12,6 +12,7 @@ Run these commands from the repository root. Start the mobile app and backend in
 | `make infra-up` | Local PostgreSQL. The command waits for the database to be ready. |
 | `make migrate` | Applies pending SQL migrations with Flyway. Compose waits for PostgreSQL. |
 | `make backend` | The Go API in `backend/cmd/api` on port 8080. Start PostgreSQL first. |
+| `make admin-web` | Installs and builds the [operator dashboard](#admin-dashboard), which the API then serves at `/admin`. Needs Node.js 22. |
 | `make mobile` | The Expo dev server on port 8081. Install the app dependencies first with `npm --prefix apps ci`. |
 
 The default local database URL is `postgres://postgres:postgres@127.0.0.1:5432/walkearn?sslmode=disable`. Export `DATABASE_URL` to use another database or `PORT` to change the API port. The health endpoint is [localhost:8080/health](http://localhost:8080/health). Use `make infra-down` to stop PostgreSQL and keep its data.
@@ -332,12 +333,25 @@ method that the account has or adds later can use it. The command matches the ac
 `email`, which does not change when a sign-in method is added. `GET /api/v1/admin/me` returns
 `{"id":"...","email":"...","role":"operator"}` for an operator.
 
-### Admin pages
+### Admin dashboard
 
-Operators manage partners, campaigns and voucher codes at `/admin` on the API's
-address, for example `http://localhost:8080/admin`. The pages use the same role check
-as the admin endpoints, and a sign-in lasts 12 hours. Changing a password or revoking
-operator access ends it.
+Operators manage partners, campaigns, voucher codes and users at `/admin` on the API's
+address, for example `http://localhost:8080/admin`. The dashboard is a React app in
+`backend/admin-web` that the Go API serves, and it gets all its data from the
+[admin endpoints](#admin-endpoints). A sign-in lasts 12 hours. Changing a password or
+revoking operator access ends it.
+
+```sh
+make admin-web       # build the dashboard, then restart make backend to serve it
+make admin-web-dev   # or, once installed, run it at http://localhost:5173/admin/ with live reload
+```
+
+The build goes into `backend/internal/admin/dist`, which the API embeds when it is
+compiled. Git ignores it, so Go commands need neither Node.js nor a build; `/admin`
+then only says that the dashboard was not built. The Docker image builds it in a Node
+stage. The dev server passes API requests to `http://localhost:8080`; set `API_URL` to
+use another address. Its checks are `npm run lint`, `npm run typecheck`, `npm test` and
+`npm run build` in `backend/admin-web`.
 
 Operators sign in with email and password. The Google button also appears when
 `GOOGLE_CLIENT_ID` is set. It works only after you add these to that OAuth web client
@@ -377,11 +391,85 @@ in the Google Cloud console, for each address the pages run on:
   user. Operator accounts are left out. Redemptions from campaigns without a cost are
   counted separately, not as zero.
 
-Dates are in Vietnam time. Outside `localhost` and `127.0.0.1` the pages need HTTPS.
+Dates are in Vietnam time. Outside `localhost` and `127.0.0.1` the dashboard needs HTTPS.
 
 Retention counts a customer as back on day 1 or day 7 after sign-up if the app made
 any signed-in request that day. Only the date is stored, in `user_active_days`; the
 report holds no health or location data.
+
+### Admin endpoints
+
+The dashboard uses these JSON endpoints under `/api/v1/admin`. Without an operator
+session they return `401 invalid_session`, and for a customer `403 forbidden`. Only the
+two `/login` endpoints need no session.
+
+| Endpoint | Request | Result |
+| --- | --- | --- |
+| `GET /login` | | `{"google_client_id":"..."}`, or `null` when Google sign-in is off |
+| `POST /login` | `{"email":"...","password":"..."}` | `204` and the session cookie; `401 invalid_credentials`, `403 forbidden`, `429 retry_later` or `503 password_unavailable` |
+| `POST /logout` | | `204`. Ends the session |
+| `GET /me` | | `{"id":"...","email":"...","role":"operator"}` |
+| `GET /partners` | | `{"partners":[{"id":"...","name":"...","campaigns":2}]}` |
+| `POST /partners` | `{"id":"...","name":"..."}` | `204`, or `409 partner_exists` |
+| `PUT /partners/{id}` | `{"name":"..."}` | `204`, or `409 partner_exists` |
+| `GET /campaigns` | Optional `page`, from 1 | `{"campaigns":[...],"next_page":2}`, 50 a page, newest first. `next_page` is `null` on the last page |
+| `POST /campaigns` | `id`, `partner_id` and the campaign's details | `204`. The campaign starts turned off |
+| `GET /campaigns/{id}` | | The campaign |
+| `PUT /campaigns/{id}` | The campaign's details | `204` |
+| `PUT /campaigns/{id}/active` | `{"active":true}` | `204` |
+| `POST /campaigns/{id}/codes` | A `multipart/form-data` form of up to 2 MB with `codes`, as text, or `file` | `{"added":2,"duplicates":1,"elsewhere":0}` |
+| `GET /users` | Optional `q`, up to 200 characters | `{"users":[...],"limit":50}`, the newest 50 matches |
+| `GET /users/{id}` | | The account with `balance`, `earning`, `flags`, `transactions`, `redemptions` and `gps`, each list with its latest 50 |
+| `POST /users/{id}/earning` | `{"suspended":true,"note":"..."}` | `204`, or `400 invalid_note` |
+| `POST /users/{id}/step-flags/{flag}/reviews` | `{"decision":"cleared","note":"..."}` | `204`, `400 invalid_review`, or `404 flag_not_found` when the flag is not this user's |
+| `GET /analytics` | Optional `from` and `to`, as `YYYY-MM-DD` | The report's totals |
+
+The step flag endpoints below belong here too. A campaign looks like this; its details
+are the fields from `title` to `limit_per_user`:
+
+```json
+{
+  "id": "20ca67ba-1dd4-4b96-a3d5-59249d87ff19",
+  "partner_id": "177fec1a-626f-476c-9420-89572a71e3e1",
+  "partner": "Sample Coffee",
+  "title": "30,000 VND off",
+  "description": "",
+  "category": "coffee",
+  "points_price": 1000,
+  "terms": "One drink per bill.",
+  "valid_days": 30,
+  "image_url": null,
+  "starts_at": "2026-12-01T01:00:00Z",
+  "ends_at": null,
+  "unit_cost_vnd": 20000,
+  "limit_per_user": 1,
+  "active": true,
+  "status": "live",
+  "codes_left": 2,
+  "codes_assigned": 0
+}
+```
+
+`status` is `off`, `ended`, `scheduled`, `no_codes` or `live`. The caller chooses the
+UUID of a new partner or campaign, so sending the request again creates nothing more.
+Refused details return `400` with every field to fix, for example
+`{"code":"invalid_fields","fields":["title","ends_at"]}`. A refused import adds no code
+and returns `400` with `codes_and_file`, `no_codes`, `too_many_codes`, or
+`{"code":"invalid_codes","lines":[2,5],"line_count":2}`, which lists the first 10 lines
+to fix. Unknown IDs return `404`. No endpoint returns saved codes, except a user's
+redeemed ones in `GET /users/{id}`.
+
+**Session.** Signing in sets an `HttpOnly`, `Secure`, `SameSite=Strict` cookie that
+browsers send only to `/api/v1/admin` (`Secure` is left out on `localhost` and
+`127.0.0.1`). `GET /me` and the `/step-flags` endpoints also accept the bearer access
+token of an operator's app session; the others accept only the cookie.
+
+**CSRF.** Every request that changes data, including sign-in, must come from the API's
+own address: the API checks `Sec-Fetch-Site`, or `Origin` in older browsers, and returns
+`403 cross_site_request` otherwise. Tools that are not browsers send neither header and
+are unaffected. Google posts its sign-in result from its own site to
+`/admin/login/google`, which checks Google's double-submitted `g_csrf_token` instead.
+There is no CORS.
 
 ### Abuse limits and step review
 
@@ -415,7 +503,7 @@ second, the share rejected, or meters a step. `gps_speed` and `gps_errors` also
 store `recording_id`, which becomes `null` if the user deletes the recording. The
 operator's user page shows the latest recordings and days with these values.
 
-Operators use these endpoints under `/api/v1/admin`:
+Operators can also use these endpoints under `/api/v1/admin`:
 
 | Endpoint | Request | Result |
 | --- | --- | --- |

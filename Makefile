@@ -2,14 +2,22 @@ BACKEND_PACKAGE ?= ./cmd/api
 EXPO_PORT ?= 8081
 POSTGRES_PORT ?= 5432
 
-.PHONY: help backend mobile infra infra-up infra-down migrate migrate-baseline grant-operator revoke-operator
+.PHONY: help backend admin-web admin-web-dev mobile infra infra-up infra-down migrate migrate-baseline grant-operator revoke-operator
 
 help:
-	@printf '%s\n' 'make backend           Run the Go backend' 'make mobile            Run the Expo dev server' 'make infra-up          Start PostgreSQL and wait until it is ready' 'make infra-down        Stop PostgreSQL and keep its data' 'make migrate           Apply SQL migrations with Flyway' 'make migrate-baseline  Register a database migrated before Flyway' 'make grant-operator EMAIL=...   Give an account operator access' 'make revoke-operator EMAIL=...  Return an account to customer access'
+	@printf '%s\n' 'make backend           Run the Go backend' 'make admin-web         Build the operator dashboard into the backend' 'make admin-web-dev     Run the dashboard dev server against a local backend' 'make mobile            Run the Expo dev server' 'make infra-up          Start PostgreSQL and wait until it is ready' 'make infra-down        Stop PostgreSQL and keep its data' 'make migrate           Apply SQL migrations with Flyway' 'make migrate-baseline  Register a database migrated before Flyway' 'make grant-operator EMAIL=...   Give an account operator access' 'make revoke-operator EMAIL=...  Return an account to customer access'
 
 backend: export DATABASE_URL ?= postgres://postgres:postgres@127.0.0.1:$(POSTGRES_PORT)/walkearn?sslmode=disable
 backend:
 	cd backend && go run "$(BACKEND_PACKAGE)"
+
+# The backend embeds the dashboard when it is compiled, so start it again afterwards.
+admin-web:
+	npm --prefix backend/admin-web ci
+	npm --prefix backend/admin-web run build
+
+admin-web-dev:
+	npm --prefix backend/admin-web run dev
 
 mobile:
 	npm --prefix apps start -- --port "$(EXPO_PORT)"

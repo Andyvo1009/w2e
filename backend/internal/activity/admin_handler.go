@@ -33,7 +33,8 @@ type reviewResponse struct {
 	CreatedAt  time.Time `json:"created_at"`
 }
 
-type flagResponse struct {
+// FlagResponse is a flag as the operator endpoints return it.
+type FlagResponse struct {
 	ID        string          `json:"id"`
 	UserID    string          `json:"user_id"`
 	Date      string          `json:"date"`
@@ -65,9 +66,16 @@ func (h *Handler) flags(w http.ResponseWriter, r *http.Request) {
 		cursor := strconv.FormatInt(flags[limit-1].ID, 10)
 		next = &cursor
 	}
-	response := make([]flagResponse, len(flags))
+	httpjson.Write(w, http.StatusOK, struct {
+		Flags      []FlagResponse `json:"flags"`
+		NextCursor *string        `json:"next_cursor"`
+	}{NewFlagResponses(flags), next})
+}
+
+func NewFlagResponses(flags []Flag) []FlagResponse {
+	response := make([]FlagResponse, len(flags))
 	for i, flag := range flags {
-		response[i] = flagResponse{
+		response[i] = FlagResponse{
 			ID: strconv.FormatInt(flag.ID, 10), UserID: flag.UserID, Date: flag.Day.Format(time.DateOnly),
 			Rule: flag.Rule, Steps: flag.Steps, Rejected: flag.Rule.rejects(), CreatedAt: flag.CreatedAt.UTC(),
 			RecordingID: flag.RecordingID, Measured: flag.Measured,
@@ -77,10 +85,7 @@ func (h *Handler) flags(w http.ResponseWriter, r *http.Request) {
 			response[i].Review = &review
 		}
 	}
-	httpjson.Write(w, http.StatusOK, struct {
-		Flags      []flagResponse `json:"flags"`
-		NextCursor *string        `json:"next_cursor"`
-	}{response, next})
+	return response
 }
 
 func (h *Handler) review(w http.ResponseWriter, r *http.Request) {

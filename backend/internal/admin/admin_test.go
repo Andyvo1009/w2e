@@ -3,19 +3,23 @@ package admin
 import (
 	"bytes"
 	"context"
+	"encoding/json"
+	"maps"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
-	"regexp"
+	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 	"uuid"
 
 	"github.com/Andyvo1009/w2e/backend/internal/activity"
 	"github.com/Andyvo1009/w2e/backend/internal/analytics"
+	authhandler "github.com/Andyvo1009/w2e/backend/internal/auth/handler"
 	"github.com/Andyvo1009/w2e/backend/internal/auth/repository"
 	"github.com/Andyvo1009/w2e/backend/internal/auth/service"
 	"github.com/Andyvo1009/w2e/backend/internal/earning"
@@ -31,6 +35,7 @@ import (
 type site struct {
 	t          *testing.T
 	pool       *pgxpool.Pool
+	handler    *Handler
 	router     http.Handler
 	vouchers   *voucher.Service
 	recordings *recording.Service
@@ -68,7 +73,16 @@ func newSite(t *testing.T) *site {
 		Analytics: analyticsService, Recordings: s.recordings,
 	}, "client-id")
 	require.NoError(t, err)
+	handler.app = fstest.MapFS{
+		"index.html":           {Data: []byte("<!doctype html><title>Dibo</title>")},
+		"assets/index-abc.js":  {Data: []byte("export {}")},
+		"assets/index-abc.css": {Data: []byte("main{}")},
+	}
+	s.handler = handler
 	router := chi.NewRouter()
+	router.Route("/api/v1", func(r chi.Router) {
+		handler.RegisterAPI(r, authhandler.New(auth, false, nil, nil), activity.NewHandler(activityService).RegisterAdmin)
+	})
 	handler.Register(router)
 	s.router = router
 	t.Cleanup(func() {
@@ -77,6 +91,8 @@ func newSite(t *testing.T) *site {
 	})
 	return s
 }
+
+const api = "/api/v1/admin"
 
 func (s *site) send(req *http.Request, status int) *httptest.ResponseRecorder {
 	s.t.Helper()
@@ -94,24 +110,39 @@ func (s *site) get(path string, status int) string {
 	return s.send(httptest.NewRequest(http.MethodGet, path, nil), status).Body.String()
 }
 
-func formRequest(path string, form url.Values) *http.Request {
-	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(form.Encode()))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+// read decodes the answer to a successful GET.
+func read[T any](s *site, path string) T {
+	s.t.Helper()
+	var result T
+	require.NoError(s.t, json.Unmarshal([]byte(s.get(path, http.StatusOK)), &result))
+	return result
+}
+
+// jsonRequest is what the app sends from its own pages.
+func jsonRequest(method, path, body string) *http.Request {
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Sec-Fetch-Site", "same-origin")
 	return req
 }
 
-func (s *site) post(path string, form url.Values, status int) *httptest.ResponseRecorder {
+func (s *site) change(method, path string, body any, status int) string {
 	s.t.Helper()
-	return s.send(formRequest(path, form), status)
+	content, err := json.Marshal(body)
+	require.NoError(s.t, err)
+	return s.send(jsonRequest(method, path, string(content)), status).Body.String()
 }
 
-func (s *site) googleSignIn(credential string, status int) *httptest.ResponseRecorder {
+type object = map[string]any
+
+func (s *site) googleSignIn(credential, csrf string) *httptest.ResponseRecorder {
 	s.t.Helper()
-	req := formRequest("/admin/login/google", url.Values{"credential": {credential}, "g_csrf_token": {"csrf"}})
+	form := url.Values{"credential": {credential}, "g_csrf_token": {csrf}}
+	req := httptest.NewRequest(http.MethodPost, "/admin/login/google", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Sec-Fetch-Site", "cross-site")
 	req.AddCookie(&http.Cookie{Name: "g_csrf_token", Value: "csrf"})
-	return s.send(req, status)
+	return s.send(req, http.StatusSeeOther)
 }
 
 func (s *site) setRole(role string) {
@@ -133,64 +164,146 @@ func (s *site) sessions() (count int, longest time.Duration) {
 // signInOperator leaves the site signed in.
 func (s *site) signInOperator() {
 	s.t.Helper()
-	s.googleSignIn("good", http.StatusForbidden) // creates the account as a customer
+	s.googleSignIn("good", "csrf") // creates the account as a customer
 	s.setRole("operator")
-	s.cookie = s.googleSignIn("good", http.StatusSeeOther).Result().Cookies()[0]
+	res := s.googleSignIn("good", "csrf")
+	require.Equal(s.t, "/admin/campaigns", res.Header().Get("Location"))
+	s.cookie = res.Result().Cookies()[0]
+}
+
+func TestEndpointsNeedAnOperator(t *testing.T) {
+	s := newSite(t)
+	const id = "00000000-0000-4000-8000-000000000011"
+	endpoints := []struct{ method, path string }{
+		{"GET", "/me"}, {"POST", "/logout"},
+		{"GET", "/partners"}, {"POST", "/partners"}, {"PUT", "/partners/" + id},
+		{"GET", "/campaigns"}, {"POST", "/campaigns"}, {"GET", "/campaigns/" + id}, {"PUT", "/campaigns/" + id},
+		{"PUT", "/campaigns/" + id + "/active"}, {"POST", "/campaigns/" + id + "/codes"},
+		{"GET", "/users"}, {"GET", "/users/" + id}, {"POST", "/users/" + id + "/earning"}, {"POST", "/users/" + id + "/step-flags/1/reviews"},
+		{"GET", "/analytics"}, {"GET", "/step-flags"}, {"POST", "/step-flags/1/reviews"},
+	}
+	for _, e := range endpoints {
+		res := s.send(jsonRequest(e.method, api+e.path, "{}"), http.StatusUnauthorized)
+		assert.JSONEq(t, `{"code":"invalid_session"}`, res.Body.String())
+	}
+	s.signInOperator()
+	s.setRole("customer")
+	for _, e := range endpoints {
+		res := s.send(jsonRequest(e.method, api+e.path, "{}"), http.StatusForbidden)
+		assert.JSONEq(t, `{"code":"forbidden"}`, res.Body.String(), "revoked access should apply at once")
+		require.Len(t, res.Result().Cookies(), 1)
+		assert.Negative(t, res.Result().Cookies()[0].MaxAge, "the cookie should be removed")
+	}
 }
 
 func TestSignIn(t *testing.T) {
 	s := newSite(t)
-	for _, path := range []string{"/admin/", "/admin/campaigns", "/admin/campaigns/new", "/admin/partners"} {
-		res := s.send(httptest.NewRequest(http.MethodGet, path, nil), http.StatusSeeOther)
-		assert.Equal(t, "/admin/login", res.Header().Get("Location"))
-	}
-	assert.Contains(t, s.get("/admin/login", http.StatusOK), `data-login_uri="https://example.com/admin/login/google"`)
+	assert.JSONEq(t, `{"google_client_id":"client-id"}`, s.get(api+"/login", http.StatusOK))
 
-	s.googleSignIn("bad", http.StatusUnauthorized)
-	res := s.googleSignIn("good", http.StatusForbidden)
-	assert.Empty(t, res.Result().Cookies(), "customers should not get a session")
+	for credential, location := range map[string]string{"bad": "/admin/login?notice=failed", "good": "/admin/login?notice=forbidden"} {
+		res := s.googleSignIn(credential, "csrf")
+		assert.Equal(t, location, res.Header().Get("Location"))
+		assert.Empty(t, res.Result().Cookies(), "a refused sign-in should not get a session")
+	}
 	count, _ := s.sessions()
 	assert.Zero(t, count, "a refused sign-in should leave no session")
 
 	s.signInOperator()
 	assert.Equal(t, cookieName, s.cookie.Name)
-	assert.True(t, s.cookie.HttpOnly && s.cookie.Secure && s.cookie.SameSite == http.SameSiteLaxMode && s.cookie.Path == "/admin")
+	assert.True(t, s.cookie.HttpOnly && s.cookie.Secure && s.cookie.SameSite == http.SameSiteStrictMode)
+	assert.Equal(t, "/api/v1/admin", s.cookie.Path, "only the operator endpoints should receive the cookie")
+	assert.Equal(t, 12*60*60, s.cookie.MaxAge)
 	count, longest := s.sessions()
 	assert.Equal(t, 1, count)
 	assert.LessOrEqual(t, longest, service.OperatorSessionTTL)
-	assert.Contains(t, s.get("/admin/campaigns", http.StatusOK), "operator@example.com")
+	assert.JSONEq(t, `{"id":"`+s.operatorID()+`","email":"operator@example.com","role":"operator"}`, s.get(api+"/me", http.StatusOK))
+	s.get(api+"/step-flags", http.StatusOK)
 
-	s.setRole("customer")
-	res = s.send(httptest.NewRequest(http.MethodGet, "/admin/campaigns", nil), http.StatusSeeOther)
-	assert.Equal(t, "/admin/login?notice=forbidden", res.Header().Get("Location"), "revoked access should apply at once")
-	s.setRole("operator")
-
-	s.post("/admin/logout", nil, http.StatusSeeOther)
-	res = s.send(httptest.NewRequest(http.MethodGet, "/admin/campaigns", nil), http.StatusSeeOther)
-	assert.Equal(t, "/admin/login?notice=expired", res.Header().Get("Location"), "a signed-out cookie should stop working")
+	res := s.send(jsonRequest(http.MethodPost, api+"/logout", ""), http.StatusNoContent)
+	assert.Negative(t, res.Result().Cookies()[0].MaxAge)
+	res = s.send(httptest.NewRequest(http.MethodGet, api+"/campaigns", nil), http.StatusUnauthorized)
+	assert.Negative(t, res.Result().Cookies()[0].MaxAge, "a signed-out cookie should stop working")
 }
 
 func TestPasswordSignIn(t *testing.T) {
 	s := newSite(t)
-	body := s.post("/admin/login", url.Values{"email": {"nobody-" + s.subject + `"><b>@example.com`}, "password": {strings.Repeat("x", 20)}}, http.StatusUnauthorized).Body.String()
-	assert.Contains(t, body, "Email hoặc mật khẩu không đúng.")
-	assert.NotContains(t, body, `"><b>`)
-	assert.NotContains(t, body, strings.Repeat("x", 20), "the password should not be echoed")
+	email := "ops-" + s.subject + "@example.com"
+	password := strings.Repeat("x", 20)
+	signIn := func(password string, status int) *httptest.ResponseRecorder {
+		body, err := json.Marshal(object{"email": email, "password": password})
+		require.NoError(t, err)
+		return s.send(jsonRequest(http.MethodPost, api+"/login", string(body)), status)
+	}
+	res := signIn(password, http.StatusUnauthorized)
+	assert.JSONEq(t, `{"code":"invalid_credentials"}`, res.Body.String())
+	assert.Empty(t, res.Result().Cookies())
+	s.change(http.MethodPost, api+"/login", object{"email": email, "password": password, "role": "operator"}, http.StatusBadRequest)
 }
 
 func TestCrossSiteRequestsAreRefused(t *testing.T) {
 	s := newSite(t)
 	s.signInOperator()
-	for _, path := range []string{"/admin/partners", "/admin/logout", "/admin/login"} {
-		req := formRequest(path, url.Values{"name": {"x"}})
-		req.Header.Set("Sec-Fetch-Site", "cross-site")
-		s.send(req, http.StatusForbidden)
+	id := uuid.New().String()
+	for _, e := range []struct{ method, path string }{
+		{"POST", "/login"}, {"POST", "/logout"}, {"POST", "/partners"}, {"PUT", "/partners/" + id},
+		{"POST", "/campaigns"}, {"PUT", "/campaigns/" + id}, {"PUT", "/campaigns/" + id + "/active"}, {"POST", "/campaigns/" + id + "/codes"},
+		{"POST", "/users/" + id + "/earning"}, {"POST", "/users/" + id + "/step-flags/1/reviews"}, {"POST", "/step-flags/1/reviews"},
+	} {
+		for name, header := range map[string][2]string{
+			"another site":      {"Sec-Fetch-Site", "cross-site"},
+			"a sibling address": {"Sec-Fetch-Site", "same-site"},
+			"an older browser":  {"Origin", "https://evil.example"},
+		} {
+			req := httptest.NewRequest(e.method, api+e.path, strings.NewReader("{}"))
+			req.Header.Set(header[0], header[1])
+			assert.JSONEq(t, `{"code":"cross_site_request"}`, s.send(req, http.StatusForbidden).Body.String(), name)
+		}
 	}
-	req := formRequest("/admin/login/google", url.Values{"credential": {"good"}, "g_csrf_token": {"other"}})
-	req.AddCookie(&http.Cookie{Name: "g_csrf_token", Value: "csrf"})
-	s.send(req, http.StatusForbidden)
-	s.post("/admin/login/google", url.Values{"credential": {"good"}, "g_csrf_token": {""}}, http.StatusForbidden)
-	s.get("/admin/partners", http.StatusOK)
+	for _, csrf := range []string{"other", ""} {
+		res := s.googleSignIn("good", csrf)
+		assert.Equal(t, "/admin/login?notice=failed", res.Header().Get("Location"))
+		assert.Empty(t, res.Result().Cookies())
+	}
+	req := httptest.NewRequest(http.MethodPost, api+"/partners", strings.NewReader(`{"id":"x","name":""}`))
+	req.Header.Set("Origin", "https://example.com") // this site
+	s.send(req, http.StatusNotFound)
+	s.get(api+"/me", http.StatusOK)
+}
+
+func TestApp(t *testing.T) {
+	s := newSite(t)
+	for _, path := range []string{
+		"/admin", "/admin/", "/admin/campaigns", "/admin/campaigns?page=2", "/admin/campaigns/new", "/admin/campaigns/" + s.subject,
+		"/admin/partners", "/admin/users?q=a", "/admin/users/" + s.subject, "/admin/analytics", "/admin/login",
+	} {
+		res := s.send(httptest.NewRequest(http.MethodGet, path, nil), http.StatusOK)
+		assert.Contains(t, res.Body.String(), "<!doctype html>")
+		header := res.Header()
+		assert.Equal(t, "no-store", header.Get("Cache-Control"))
+		assert.Equal(t, "nosniff", header.Get("X-Content-Type-Options"))
+		policy := header.Get("Content-Security-Policy")
+		for _, want := range []string{"default-src 'none'", "frame-ancestors 'none'", "script-src 'self'"} {
+			assert.Contains(t, policy, want)
+		}
+		assert.NotRegexp(t, `script-src[^;]*unsafe`, policy)
+		assert.Equal(t, path == "/admin/login", strings.Contains(policy, "accounts.google.com"), "only sign-in should allow Google")
+	}
+	for path, contentType := range map[string]string{
+		"/admin/assets/index-abc.js": "text/javascript; charset=utf-8", "/admin/assets/index-abc.css": "text/css; charset=utf-8",
+	} {
+		header := s.send(httptest.NewRequest(http.MethodGet, path, nil), http.StatusOK).Header()
+		assert.Equal(t, contentType, header.Get("Content-Type"))
+		assert.Contains(t, header.Get("Cache-Control"), "immutable")
+	}
+	missing := s.send(httptest.NewRequest(http.MethodGet, "/admin/assets/old.js", nil), http.StatusNotFound)
+	assert.Equal(t, "no-store", missing.Header().Get("Cache-Control"))
+	assert.Equal(t, "no-store", s.send(httptest.NewRequest(http.MethodGet, api+"/me", nil), http.StatusUnauthorized).Header().Get("Cache-Control"))
+}
+
+func TestAppNotBuilt(t *testing.T) {
+	s := newSite(t)
+	s.handler.app = fstest.MapFS{}
+	assert.Contains(t, s.get("/admin/campaigns", http.StatusServiceUnavailable), "chưa được dựng")
 }
 
 func TestManageInventory(t *testing.T) {
@@ -198,7 +311,7 @@ func TestManageInventory(t *testing.T) {
 	s := newSite(t)
 	s.signInOperator()
 	partnerID, id := uuid.New().String(), uuid.New().String()
-	name := "<b>Quán</b> " + partnerID
+	name := "Quán " + partnerID
 	t.Cleanup(func() {
 		for _, query := range []string{
 			"DELETE FROM voucher_codes WHERE campaign_id IN (SELECT id FROM voucher_campaigns WHERE partner_id = $1)",
@@ -210,88 +323,110 @@ func TestManageInventory(t *testing.T) {
 		}
 	})
 
-	s.post("/admin/partners", url.Values{"id": {partnerID}, "name": {name}}, http.StatusSeeOther)
-	s.post("/admin/partners", url.Values{"id": {uuid.New().String()}, "name": {name}}, http.StatusConflict)
-	page := s.get("/admin/partners", http.StatusOK)
-	assert.NotContains(t, page, "<b>Quán</b>", "names should be escaped")
-	assert.Contains(t, page, "&lt;b&gt;Quán&lt;/b&gt;")
+	s.change(http.MethodPost, api+"/partners", object{"id": partnerID, "name": name}, http.StatusNoContent)
+	s.change(http.MethodPost, api+"/partners", object{"id": partnerID, "name": name}, http.StatusNoContent) // sent again
+	assert.JSONEq(t, `{"code":"partner_exists"}`,
+		s.change(http.MethodPost, api+"/partners", object{"id": uuid.New().String(), "name": name}, http.StatusConflict))
+	assert.JSONEq(t, `{"code":"invalid_fields","fields":["name"]}`,
+		s.change(http.MethodPost, api+"/partners", object{"id": uuid.New().String(), "name": " "}, http.StatusBadRequest))
+	name += " mới"
+	s.change(http.MethodPut, api+"/partners/"+partnerID, object{"name": name}, http.StatusNoContent)
+	assert.JSONEq(t, `{"code":"partner_not_found"}`,
+		s.change(http.MethodPut, api+"/partners/"+uuid.New().String(), object{"name": name + "2"}, http.StatusNotFound))
+	partners := read[struct{ Partners []partnerResponse }](s, api+"/partners").Partners
+	assert.Contains(t, partners, partnerResponse{ID: partnerID, Name: name})
 
-	form := url.Values{
-		"id": {id}, "partner_id": {partnerID}, "title": {"Giảm 30.000đ"}, "category": {"coffee"}, "points_price": {"abc"},
-		"terms": {"Một đồ uống"}, "valid_days": {"30"}, "starts_at": {"2026-12-01T08:00"}, "ends_at": {"not a date"},
-		"unit_cost_vnd": {"20 nghìn"}, "limit_per_user": {"một"},
+	form := object{
+		"title": "Giảm 30.000đ", "description": "", "category": "tea", "points_price": 0, "terms": "Một đồ uống", "valid_days": 30,
+		"image_url": nil, "starts_at": "2026-12-01T08:00:00+07:00", "ends_at": "2026-11-01T08:00:00+07:00",
+		"unit_cost_vnd": -1, "limit_per_user": 0,
 	}
-	assert.Regexp(t, `name="limit_per_user"[^>]* value="1"`, s.get("/admin/campaigns/new", http.StatusOK), "a new campaign should suggest a limit")
-	rejected := s.post("/admin/campaigns", form, http.StatusUnprocessableEntity).Body.String()
-	assert.Contains(t, rejected, fieldErrors[voucher.FieldPointsPrice])
-	assert.Contains(t, rejected, fieldErrors[voucher.FieldEndsAt])
-	assert.Contains(t, rejected, fieldErrors[voucher.FieldUnitCost])
-	assert.Contains(t, rejected, fieldErrors[voucher.FieldUserLimit])
-	assert.Contains(t, rejected, `value="Giảm 30.000đ"`, "a rejected form should keep its values")
+	creation := func() object {
+		result := object{"id": id, "partner_id": partnerID}
+		maps.Copy(result, form)
+		return result
+	}
+	assert.JSONEq(t, `{"code":"invalid_fields","fields":["category","points_price","ends_at","unit_cost_vnd","limit_per_user"]}`,
+		s.change(http.MethodPost, api+"/campaigns", creation(), http.StatusBadRequest), "every field to fix should be listed at once")
 
-	form.Set("points_price", "1000")
-	form.Set("unit_cost_vnd", "20.000")
-	form.Set("limit_per_user", "2")
-	form.Del("ends_at")
-	path := "/admin/campaigns/" + id
-	created := s.post("/admin/campaigns", form, http.StatusSeeOther)
-	assert.Equal(t, path+"?notice=created", created.Header().Get("Location"))
-	campaign, err := s.vouchers.Campaign(ctx, id)
-	require.NoError(t, err)
-	assert.True(t, campaign.StartsAt.Equal(time.Date(2026, 12, 1, 1, 0, 0, 0, time.UTC)), "times should be read as Vietnam time")
-	require.NotNil(t, campaign.UnitCostVND)
-	assert.EqualValues(t, 20_000, *campaign.UnitCostVND, "thousands separators should be accepted")
-	assert.Contains(t, s.get(path, http.StatusOK), `value="2026-12-01T08:00"`)
+	form["category"], form["points_price"], form["ends_at"], form["unit_cost_vnd"], form["limit_per_user"] = "coffee", 1000, nil, 20_000, 2
+	path := api + "/campaigns/" + id
+	missingStart := creation()
+	delete(missingStart, "starts_at")
+	assert.JSONEq(t, `{"code":"invalid_fields","fields":["starts_at"]}`, s.change(http.MethodPost, api+"/campaigns", missingStart, http.StatusBadRequest))
+	unknownPartner := creation()
+	unknownPartner["partner_id"] = uuid.New().String()
+	assert.JSONEq(t, `{"code":"invalid_fields","fields":["partner_id"]}`, s.change(http.MethodPost, api+"/campaigns", unknownPartner, http.StatusBadRequest))
+	s.change(http.MethodPost, api+"/campaigns", creation(), http.StatusNoContent)
+	s.change(http.MethodPost, api+"/campaigns", creation(), http.StatusNoContent) // sent again
 
-	upload := func(pasted, file string, status int) *httptest.ResponseRecorder {
+	campaign := read[campaignResponse](s, path)
+	assert.Equal(t, time.Date(2026, 12, 1, 1, 0, 0, 0, time.UTC), *campaign.StartsAt)
+	assert.Equal(t, statusOff, campaign.Status, "a new campaign should be hidden")
+	assert.Equal(t, partnerID, campaign.PartnerID)
+	assert.Equal(t, name, campaign.Partner)
+	assert.EqualValues(t, 20_000, *campaign.UnitCostVND)
+	assert.EqualValues(t, 2, *campaign.LimitPerUser)
+	assert.Nil(t, campaign.EndsAt)
+
+	upload := func(pasted, file string, status int) string {
 		t.Helper()
 		var body bytes.Buffer
 		writer := multipart.NewWriter(&body)
 		require.NoError(t, writer.WriteField("codes", pasted))
-		part, err := writer.CreateFormFile("file", "codes.csv")
-		require.NoError(t, err)
-		_, err = part.Write([]byte(file))
-		require.NoError(t, err)
+		if file != "" {
+			part, err := writer.CreateFormFile("file", "codes.csv")
+			require.NoError(t, err)
+			_, err = part.Write([]byte(file))
+			require.NoError(t, err)
+		}
 		require.NoError(t, writer.Close())
 		req := httptest.NewRequest(http.MethodPost, path+"/codes", &body)
 		req.Header.Set("Content-Type", writer.FormDataContentType())
-		return s.send(req, status)
+		return s.send(req, status).Body.String()
 	}
-	assert.Contains(t, upload("SECRET-1", "SECRET-2", http.StatusUnprocessableEntity).Body.String(), "không dùng cả hai")
-	assert.Contains(t, upload("", "SECRET-1\nSECRET-2,5", http.StatusUnprocessableEntity).Body.String(), "Kiểm tra dòng 2.")
-	assert.Contains(t, upload("", "", http.StatusUnprocessableEntity).Body.String(), "Dán mã hoặc chọn tệp")
-	location := upload("", "SECRET-1\r\nSECRET-2\r\nSECRET-1", http.StatusSeeOther).Header().Get("Location")
-	assert.NotContains(t, location, "SECRET")
-	page = s.get(location, http.StatusOK)
-	assert.Contains(t, page, "Đã thêm 2 mã. Bỏ qua 1 mã trùng.")
-	assert.NotContains(t, page, "SECRET", "saved codes should never be shown")
-	assert.Regexp(t, regexp.MustCompile(`Còn lại</dt><dd>2<`), page)
+	assert.JSONEq(t, `{"code":"codes_and_file"}`, upload("SECRET-1", "SECRET-2", http.StatusBadRequest))
+	assert.JSONEq(t, `{"code":"invalid_codes","lines":[2],"line_count":1}`, upload("", "SECRET-1\nSECRET-2,5", http.StatusBadRequest))
+	assert.JSONEq(t, `{"code":"invalid_codes","lines":[2],"line_count":1}`, upload("", "SECRET-1\nSECRET-\xe9", http.StatusBadRequest), "text that is not UTF-8 should be refused")
+	many := upload(strings.Repeat("a,b\n", 12), "", http.StatusBadRequest)
+	assert.JSONEq(t, `{"code":"invalid_codes","lines":[1,2,3,4,5,6,7,8,9,10],"line_count":12}`, many)
+	assert.JSONEq(t, `{"code":"no_codes"}`, upload("", "", http.StatusBadRequest))
+	assert.JSONEq(t, `{"code":"invalid_request"}`, upload(strings.Repeat("x", maxImportSize), "", http.StatusBadRequest))
+	assert.Zero(t, read[campaignResponse](s, path).CodesLeft, "a rejected import should add nothing")
+	assert.JSONEq(t, `{"added":2,"duplicates":1,"elsewhere":0}`, upload("", "SECRET-1\r\nSECRET-2\r\nSECRET-1", http.StatusOK))
+	assert.JSONEq(t, `{"added":1,"duplicates":2,"elsewhere":0}`, upload("SECRET-1\nSECRET-2\nSECRET-3", "", http.StatusOK))
+	page := s.get(path, http.StatusOK)
+	assert.NotContains(t, page+s.get(api+"/campaigns", http.StatusOK), "SECRET", "saved codes should never be shown")
+	assert.Contains(t, page, `"codes_left":3,"codes_assigned":0`)
 
-	_, err = s.vouchers.Get(ctx, uuid.New().String(), id)
+	_, err := s.vouchers.Get(ctx, uuid.New().String(), id)
 	assert.ErrorIs(t, err, voucher.ErrNotFound)
-	s.post(path+"/active", url.Values{"active": {"true"}}, http.StatusSeeOther)
+	s.change(http.MethodPut, path+"/active", object{}, http.StatusBadRequest)
+	s.change(http.MethodPut, path+"/active", object{"active": true}, http.StatusNoContent)
 	visible, err := s.vouchers.Get(ctx, uuid.New().String(), id)
 	require.NoError(t, err)
 	assert.True(t, visible.Available)
-	form.Set("points_price", "1500")
-	s.post(path, form, http.StatusSeeOther)
-	page = s.get("/admin/campaigns", http.StatusOK)
-	assert.Contains(t, page, "1.500")
-	assert.Contains(t, s.get(path, http.StatusOK), `name="unit_cost_vnd" inputmode="numeric" maxlength="20" value="20000"`)
-	assert.Regexp(t, `name="limit_per_user"[^>]* value="2"`, s.get(path, http.StatusOK))
-	form.Set("unit_cost_vnd", "")
-	form.Set("limit_per_user", "")
-	s.post(path, form, http.StatusSeeOther)
-	campaign, err = s.vouchers.Campaign(ctx, id)
-	require.NoError(t, err)
-	assert.Nil(t, campaign.UnitCostVND, "an empty cost should clear it")
-	assert.Nil(t, campaign.UserLimit, "an empty limit should clear it")
-	s.post(path+"/active", url.Values{"active": {"false"}}, http.StatusSeeOther)
+	form["points_price"], form["unit_cost_vnd"], form["limit_per_user"] = 1500, nil, nil
+	s.change(http.MethodPut, path, form, http.StatusNoContent)
+	list := read[struct {
+		Campaigns []campaignResponse
+	}](s, api+"/campaigns").Campaigns
+	index := slices.IndexFunc(list, func(c campaignResponse) bool { return c.ID == id })
+	require.GreaterOrEqual(t, index, 0)
+	assert.EqualValues(t, 1500, list[index].PointsPrice)
+	assert.Nil(t, list[index].UnitCostVND, "an empty cost should clear it")
+	assert.Nil(t, list[index].LimitPerUser, "an empty limit should clear it")
+	s.change(http.MethodPut, path+"/active", object{"active": false}, http.StatusNoContent)
 	_, err = s.vouchers.Get(ctx, uuid.New().String(), id)
 	assert.ErrorIs(t, err, voucher.ErrNotFound)
 
-	s.get("/admin/campaigns/"+uuid.New().String(), http.StatusNotFound)
-	s.get("/admin/campaigns/x", http.StatusNotFound)
+	for _, missing := range []string{uuid.New().String(), "x"} {
+		assert.JSONEq(t, `{"code":"campaign_not_found"}`, s.get(api+"/campaigns/"+missing, http.StatusNotFound))
+		s.change(http.MethodPut, api+"/campaigns/"+missing, form, http.StatusNotFound)
+	}
+	for _, page := range []string{"0", "x", "10001"} {
+		s.get(api+"/campaigns?page="+page, http.StatusBadRequest)
+	}
 }
 
 func TestStatusOf(t *testing.T) {
@@ -300,9 +435,9 @@ func TestStatusOf(t *testing.T) {
 	campaign := func(active bool, starts time.Time, ends *time.Time, codes int) voucher.Campaign {
 		return voucher.Campaign{Active: active, CodesLeft: codes, CampaignDetails: voucher.CampaignDetails{StartsAt: starts, EndsAt: ends}}
 	}
-	assert.Equal(t, "Đang tắt", statusOf(campaign(false, past, nil, 1), now).Label)
-	assert.Equal(t, "Đã kết thúc", statusOf(campaign(true, past, &past, 1), now).Label)
-	assert.Equal(t, "Chưa bắt đầu", statusOf(campaign(true, future, nil, 1), now).Label)
-	assert.Equal(t, "Hết mã", statusOf(campaign(true, past, &future, 0), now).Label)
-	assert.Equal(t, "Đang hiển thị", statusOf(campaign(true, past, &future, 1), now).Label)
+	assert.Equal(t, statusOff, statusOf(campaign(false, past, nil, 1), now))
+	assert.Equal(t, statusEnded, statusOf(campaign(true, past, &past, 1), now))
+	assert.Equal(t, statusScheduled, statusOf(campaign(true, future, nil, 1), now))
+	assert.Equal(t, statusNoCodes, statusOf(campaign(true, past, &future, 0), now))
+	assert.Equal(t, statusLive, statusOf(campaign(true, past, &future, 1), now))
 }

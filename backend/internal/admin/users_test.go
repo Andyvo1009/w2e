@@ -3,14 +3,15 @@ package admin
 import (
 	"context"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 	"uuid"
 
+	"github.com/Andyvo1009/w2e/backend/internal/activity"
 	"github.com/Andyvo1009/w2e/backend/internal/earning"
 	"github.com/Andyvo1009/w2e/backend/internal/recording"
 	"github.com/Andyvo1009/w2e/backend/internal/wallet"
@@ -51,7 +52,7 @@ func (s *site) createWalker(name string) walker {
 	})
 
 	require.NoError(t, s.pool.QueryRow(ctx, `
-		INSERT INTO users (id, email, full_name) VALUES (gen_random_uuid(), $1, '<script>alert(1)</script>') RETURNING id::text
+		INSERT INTO users (id, email, full_name) VALUES (gen_random_uuid(), $1, 'Người Đi Bộ') RETURNING id::text
 	`, w.email).Scan(&w.id))
 	t.Cleanup(func() {
 		_, err := s.pool.Exec(context.Background(), "DELETE FROM users WHERE id = $1", w.id)
@@ -81,73 +82,79 @@ func (s *site) operatorID() string {
 	return id
 }
 
-func TestUserPagesNeedAnOperator(t *testing.T) {
-	s := newSite(t)
-	const id = "00000000-0000-4000-8000-000000000011"
-	for _, req := range []*http.Request{
-		httptest.NewRequest(http.MethodGet, "/admin/users", nil),
-		httptest.NewRequest(http.MethodGet, "/admin/users/"+id, nil),
-		formRequest("/admin/users/"+id+"/earning", url.Values{"suspended": {"true"}, "note": {"x"}}),
-		formRequest("/admin/users/"+id+"/flags/1", url.Values{"decision": {"cleared"}}),
-	} {
-		res := s.send(req, http.StatusSeeOther)
-		assert.Equal(t, "/admin/login", res.Header().Get("Location"))
-	}
-}
-
 func TestReviewUser(t *testing.T) {
 	s := newSite(t)
 	s.signInOperator()
 	w := s.createWalker("walker")
 	other := s.createWalker("other")
-	page := "/admin/users/" + w.id
+	path := api + "/users/" + w.id
 
-	list := s.get("/admin/users?q="+url.QueryEscape(strings.ToUpper(w.email)), http.StatusOK)
-	assert.Contains(t, list, w.email, "search should ignore case")
-	assert.Contains(t, list, `href="/admin/users/`+w.id+`"`)
-	assert.Contains(t, s.get("/admin/users?q="+w.id, http.StatusOK), w.email, "search should find an ID")
-	assert.NotContains(t, s.get("/admin/users?q=%25", http.StatusOK), "Có lỗi", "a wildcard should be searched as text")
-	assert.NotContains(t, list, other.email)
-	assert.Contains(t, s.get("/admin/users?q=nobody-"+s.subject, http.StatusOK), "Không tìm thấy")
-
-	body := s.get(page, http.StatusOK)
-	for _, want := range []string{w.email, "Đang tích điểm", "Số bước tăng đột ngột", "Điểm từ bước chân", "&#43;50", "−10", w.code, "Review voucher"} {
-		assert.Contains(t, body, want)
+	search := func(query string) []string {
+		t.Helper()
+		var ids []string
+		for _, account := range read[struct{ Users []accountResponse }](s, api+"/users?q="+url.QueryEscape(query)).Users {
+			ids = append(ids, account.ID)
+		}
+		return ids
 	}
-	assert.NotContains(t, body, "<script>alert", "names should be escaped")
-	assert.NotContains(t, body, other.code, "the page should only show this user's vouchers")
+	assert.Equal(t, []string{w.id}, search(strings.ToUpper(w.email)), "search should ignore case")
+	assert.Equal(t, []string{w.id}, search(w.id), "search should find an ID")
+	assert.NotContains(t, search("%"), w.id, "a wildcard should be searched as text")
+	assert.Empty(t, search("nobody-"+s.subject))
+	assert.Contains(t, search(""), w.id, "an empty search should list the newest")
+	assert.Contains(t, s.get(api+"/users?q=nobody-"+s.subject, http.StatusOK), `"users":[]`)
+	s.get(api+"/users?q="+strings.Repeat("a", 201), http.StatusBadRequest)
 
-	rejected := s.post(page+"/earning", url.Values{"suspended": {"true"}, "note": {"  "}}, http.StatusBadRequest).Body.String()
-	assert.Contains(t, rejected, "Nhập lý do")
-	res := s.post(page+"/earning", url.Values{"suspended": {"true"}, "note": {"Step jumps on many days"}}, http.StatusSeeOther)
-	assert.Equal(t, page+"?notice=earning-suspended", res.Header().Get("Location"))
-	body = s.get(page+"?notice=earning-suspended", http.StatusOK)
-	assert.Contains(t, body, "Đang tạm dừng tích điểm")
-	assert.Contains(t, body, "Step jumps on many days")
-	assert.Contains(t, body, s.operatorID(), "the trail should name the operator")
+	user := read[userResponse](s, path)
+	assert.Equal(t, w.email, user.Email)
+	assert.EqualValues(t, 40, user.Balance)
+	assert.False(t, user.Earning.Suspended)
+	require.Len(t, user.Flags, 1)
+	assert.Equal(t, activity.RuleStepJump, user.Flags[0].Rule)
+	assert.Nil(t, user.Flags[0].Review)
+	require.Len(t, user.Transactions, 2)
+	assert.EqualValues(t, -10, user.Transactions[0].Amount)
+	assert.EqualValues(t, 50, user.Transactions[1].Amount)
+	assert.Equal(t, wallet.ReasonDailyAward, user.Transactions[1].Reason)
+	require.Len(t, user.Redemptions, 1, "the page should only show this user's vouchers")
+	assert.Equal(t, w.code, user.Redemptions[0].Code)
+	assert.Equal(t, "Review voucher", user.Redemptions[0].Title)
+
+	assert.JSONEq(t, `{"code":"invalid_note"}`, s.change(http.MethodPost, path+"/earning", object{"suspended": true, "note": "  "}, http.StatusBadRequest))
+	s.change(http.MethodPost, path+"/earning", object{"note": "No state"}, http.StatusBadRequest)
+	s.change(http.MethodPost, path+"/earning", object{"suspended": true, "note": "Step jumps on many days"}, http.StatusNoContent)
+	user = read[userResponse](s, path)
+	assert.True(t, user.Earning.Suspended)
+	require.Len(t, user.Earning.Changes, 1)
+	assert.Equal(t, "Step jumps on many days", user.Earning.Changes[0].Note)
+	assert.Equal(t, s.operatorID(), user.Earning.Changes[0].OperatorID, "the trail should name the operator")
 
 	walletService := wallet.NewService(wallet.NewPostgresRepo(s.pool))
 	earningService := earning.NewService(earning.NewPostgresRepo(s.pool), walletService)
 	_, err := earningService.AwardDays(t.Context(), w.id, []earning.DayTotal{{Day: time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC), Steps: 3_000}})
 	require.NoError(t, err)
-	assert.Contains(t, s.get(page, http.StatusOK), "30 điểm sẽ được cộng", "the page should show what restoring will credit")
-	s.post(page+"/earning", url.Values{"suspended": {"false"}, "note": {"Reviewed, genuine"}}, http.StatusSeeOther)
-	balance, err := walletService.Balance(t.Context(), w.id)
-	require.NoError(t, err)
-	assert.EqualValues(t, 70, balance, "restoring should credit the held points")
+	assert.EqualValues(t, 30, read[userResponse](s, path).Earning.HeldPoints, "the page should show what restoring will credit")
+	s.change(http.MethodPost, path+"/earning", object{"suspended": false, "note": "Reviewed, genuine"}, http.StatusNoContent)
+	user = read[userResponse](s, path)
+	assert.EqualValues(t, 70, user.Balance, "restoring should credit the held points")
+	assert.Len(t, user.Earning.Changes, 2, "the trail should keep every change")
 
-	flagPath := page + "/flags/" + strconv.FormatInt(w.flag, 10)
-	s.post(flagPath, url.Values{"decision": {"maybe"}}, http.StatusBadRequest)
-	s.post("/admin/users/"+other.id+"/flags/"+strconv.FormatInt(w.flag, 10), url.Values{"decision": {"cleared"}}, http.StatusNotFound)
-	res = s.post(flagPath, url.Values{"decision": {"cleared"}, "note": {"Charity walk"}}, http.StatusSeeOther)
-	assert.Equal(t, page+"?notice=flag-reviewed#flags", res.Header().Get("Location"))
-	body = s.get(page, http.StatusOK)
-	assert.Contains(t, body, "Hợp lệ ·")
-	assert.Contains(t, body, "Charity walk")
+	review := "/step-flags/" + strconv.FormatInt(w.flag, 10) + "/reviews"
+	assert.JSONEq(t, `{"code":"invalid_review"}`, s.change(http.MethodPost, path+review, object{"decision": "maybe"}, http.StatusBadRequest))
+	assert.JSONEq(t, `{"code":"flag_not_found"}`,
+		s.change(http.MethodPost, api+"/users/"+other.id+review, object{"decision": "cleared"}, http.StatusNotFound), "a flag belongs to one user")
+	s.change(http.MethodPost, path+"/step-flags/x/reviews", object{"decision": "cleared"}, http.StatusNotFound)
+	s.change(http.MethodPost, path+review, object{"decision": "cleared", "note": " Charity walk "}, http.StatusNoContent)
+	user = read[userResponse](s, path)
+	require.NotNil(t, user.Flags[0].Review)
+	assert.Equal(t, activity.DecisionCleared, user.Flags[0].Review.Decision)
+	assert.Equal(t, "Charity walk", user.Flags[0].Review.Note)
+	assert.EqualValues(t, 70, user.Balance, "a review should not change points")
 
-	s.get("/admin/users/00000000-0000-4000-8000-000000000099", http.StatusNotFound)
-	s.get("/admin/users/not-an-id", http.StatusNotFound)
-	s.post("/admin/users/00000000-0000-4000-8000-000000000099/earning", url.Values{"suspended": {"true"}, "note": {"x"}}, http.StatusNotFound)
+	const unknown = "/users/00000000-0000-4000-8000-000000000099"
+	assert.JSONEq(t, `{"code":"user_not_found"}`, s.get(api+unknown, http.StatusNotFound))
+	s.get(api+"/users/not-an-id", http.StatusNotFound)
+	s.change(http.MethodPost, api+unknown+"/earning", object{"suspended": true, "note": "x"}, http.StatusNotFound)
 }
 
 func TestUserPageShowsGPSEvidence(t *testing.T) {
@@ -171,17 +178,25 @@ func TestUserPageShowsGPSEvidence(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, s.recordings.Review(ctx))
 
-	page := s.get("/admin/users/"+w.id, http.StatusOK)
-	assert.Contains(t, page, "Dấu hiệu GPS")
-	assert.Contains(t, page, "Quá nhanh")
-	assert.Contains(t, page, "35,6 km/h", "about 10 m/s")
-	assert.Contains(t, page, "GPS: nhanh hơn đi bộ, chạy bộ", "the review raised a flag")
-	assert.Contains(t, page, "10,8 km/h", "the walking limit is shown")
+	body := s.get(api+"/users/"+w.id, http.StatusOK)
+	assert.NotContains(t, body, "106.7", "the route should stay out of the page")
+	user := read[userResponse](s, api+"/users/"+w.id)
+	require.NotNil(t, user.GPS)
+	assert.InDelta(t, 3, user.GPS.Limits.WalkSpeedMPS, 0.001)
+	require.Len(t, user.GPS.Recordings, 1)
+	require.NotNil(t, user.GPS.Recordings[0].SpeedMPS)
+	assert.InDelta(t, 9.9, *user.GPS.Recordings[0].SpeedMPS, 0.2)
+	assert.True(t, user.GPS.Recordings[0].TooFast)
+	require.Len(t, user.GPS.Days, 1)
+	assert.Nil(t, user.GPS.Days[0].Steps, "the phone synced no steps that day")
+	assert.True(t, slices.ContainsFunc(user.Flags, func(f activity.FlagResponse) bool {
+		return f.Rule == activity.RuleGPSSpeed && f.Measured != nil
+	}), "the review raised a flag")
 }
 
 func TestUserPageWithoutRecordings(t *testing.T) {
 	s := newSite(t)
 	s.signInOperator()
 	w := s.createWalker("no-gps")
-	assert.Contains(t, s.get("/admin/users/"+w.id, http.StatusOK), "Người dùng chưa ghi buổi nào.")
+	assert.Contains(t, s.get(api+"/users/"+w.id, http.StatusOK), `"recordings":[],"more_recordings":false,"days":[]`)
 }

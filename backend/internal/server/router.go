@@ -32,8 +32,8 @@ func NewRouter(legalHandler *legal.Handler, authHandler *authhandler.Handler, ac
 	if authHandler != nil {
 		r.Route("/api/v1", func(r chi.Router) {
 			authHandler.Register(r)
+			adminHandler.RegisterAPI(r, authHandler, activityHandler.RegisterAdmin)
 			authHandler.RegisterLinking(r.With(authHandler.RequireAuth, ratelimit.PerUser(10, time.Minute)))
-			authHandler.RegisterAdmin(r, activityHandler.RegisterAdmin)
 			// Signed-in app requests mark the account active for retention reporting.
 			authenticated := r.With(authHandler.RequireAuth, analyticsService.RecordActivity)
 			activityHandler.Register(authenticated)
