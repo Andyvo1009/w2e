@@ -62,7 +62,7 @@ func (f *linkFixture) google(subject string) service.Session {
 
 // newAddress returns an unused address whose code and attempts are removed afterwards.
 func (f *linkFixture) newAddress() string {
-	address := strings.ToLower(rand.Text()) + "@example.com"
+	address := "link-" + strings.ToLower(rand.Text()) + "@example.com"
 	cleanEmailAccount(f.t, f.pool, address)
 	return address
 }
@@ -79,7 +79,7 @@ func (f *linkFixture) post(path string, body any, session service.Session, statu
 func (f *linkFixture) requestCode(address string, session service.Session) string {
 	f.t.Helper()
 	f.post("/email/code", emailCodeRequest{Email: address}, session, http.StatusNoContent, "")
-	require.Equal(f.t, address, f.mail.address)
+	require.Equal(f.t, strings.ToLower(address), f.mail.address)
 	return f.mail.code
 }
 
@@ -105,7 +105,7 @@ func TestLinkEveryMethod(t *testing.T) {
 	assert.Equal(t, []string{"apple", "email"}, methods.Available)
 	assert.True(t, methods.RecentSignIn)
 
-	code := f.requestCode(strings.ToUpper(address[:1])+address[1:], session)
+	code := f.requestCode(strings.ToUpper(address), session)
 	linked := decodeResponse[signInMethods](t, f.post("/email", emailPasswordRequest{Email: address, Code: code, Password: linkPassword}, session, http.StatusOK, ""))
 	assert.Equal(t, []string{"apple"}, linked.Available)
 	f.post("/email", emailPasswordRequest{Email: address, Code: code, Password: linkPassword}, session, http.StatusBadRequest, "invalid_code")
