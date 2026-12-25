@@ -178,18 +178,28 @@ func TestFlagReviews(t *testing.T) {
 		require.NoError(t, json.Unmarshal(res.Body.Bytes(), &got))
 		return got
 	}
-	// Other packages' tests can add flags to the same database, so start at ours.
-	start := fmt.Sprintf("&cursor=%d", flagIDs[2]+1)
-	open := list("?limit=1" + start)
-	require.Len(t, open.Flags, 1)
+	// Other packages' tests can add flags to the same database, even between these, so
+	// start at the newest of ours and read on to the next one that belongs to the walker.
+	next := func(query, cursor string) page {
+		t.Helper()
+		for {
+			got := list(query + "&limit=1&cursor=" + cursor)
+			require.Len(t, got.Flags, 1)
+			if got.Flags[0].UserID == walker {
+				return got
+			}
+			require.NotNil(t, got.NextCursor)
+			cursor = *got.NextCursor
+		}
+	}
+	start := fmt.Sprint(flagIDs[2] + 1)
+	open := next("?status=open", start)
 	assert.Equal(t, fmt.Sprint(flagIDs[2]), open.Flags[0].ID)
 	assert.Equal(t, "2026-12-12", open.Flags[0].Date)
-	assert.Equal(t, walker, open.Flags[0].UserID)
 	assert.Nil(t, open.Flags[0].Review)
 	require.NotNil(t, open.NextCursor)
-	assert.Equal(t, fmt.Sprint(flagIDs[0]), list("?limit=1&cursor=" + *open.NextCursor).Flags[0].ID, "reviewed flags should leave the open list")
-	reviewed := list("?status=reviewed&limit=1" + start)
-	require.Len(t, reviewed.Flags, 1)
+	assert.Equal(t, fmt.Sprint(flagIDs[0]), next("?status=open", *open.NextCursor).Flags[0].ID, "reviewed flags should leave the open list")
+	reviewed := next("?status=reviewed", start)
 	require.NotNil(t, reviewed.Flags[0].Review)
 	assert.Equal(t, "cleared", reviewed.Flags[0].Review.Decision, "the latest review should apply")
 
