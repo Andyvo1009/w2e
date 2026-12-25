@@ -2,6 +2,9 @@ module github.com/Andyvo1009/w2e/backend
 
 go 1.27.4
 
+// npm packages can hold Go files.
+ignore ./admin-web
+
 require (
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/golang-jwt/jwt/v5 v5.4.0
