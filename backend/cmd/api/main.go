@@ -20,6 +20,7 @@ import (
 	"github.com/Andyvo1009/w2e/backend/internal/config"
 	"github.com/Andyvo1009/w2e/backend/internal/database"
 	"github.com/Andyvo1009/w2e/backend/internal/earning"
+	"github.com/Andyvo1009/w2e/backend/internal/legal"
 	"github.com/Andyvo1009/w2e/backend/internal/recording"
 	"github.com/Andyvo1009/w2e/backend/internal/server"
 	"github.com/Andyvo1009/w2e/backend/internal/voucher"
@@ -107,9 +108,14 @@ func run(ctx context.Context) error {
 		}
 	}
 
+	legalHandler, err := legal.NewHandler(cfg.SupportEmail)
+	if err != nil {
+		return fmt.Errorf("set up legal pages: %w", err)
+	}
+
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           server.NewRouter(authHandler, activityHandler, walletHandler, voucherHandler, adminHandler, analyticsService, recordingHandler),
+		Handler:           server.NewRouter(legalHandler, authHandler, activityHandler, walletHandler, voucherHandler, adminHandler, analyticsService, recordingHandler),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

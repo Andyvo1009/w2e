@@ -1,6 +1,6 @@
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -9,10 +9,9 @@ import { controlStyles } from '@/styles/components';
 import { recordingStyles } from '@/styles/recording';
 import { palette, size, spacing } from '@/styles/tokens';
 
+import { hasMap } from './has-map';
 import type { LiveMapProps } from './live-map';
 import { RouteLines } from './route-lines';
-
-export const hasMap = true;
 
 // About 400 meters, enough to recognize the streets around the user.
 const span = 0.004;
@@ -20,10 +19,16 @@ const span = 0.004;
 const city = { latitude: 10.7769, longitude: 106.7009, latitudeDelta: 0.06, longitudeDelta: 0.06 };
 
 // The route so far, filling the view around it. The map follows the user until they move it themselves.
-export function LiveMap({ lines, place, live, covered }: LiveMapProps) {
+export function LiveMap(props: LiveMapProps) {
+  return hasMap ? <MovingMap {...props} /> : null;
+}
+
+function MovingMap({ lines, place, live, covered }: LiveMapProps) {
   const map = useRef<MapView>(null);
   const reducedMotion = useReducedMotion();
-  const safeArea = useSafeAreaInsets();
+  const insets = useSafeAreaInsets();
+  // Behind the controls, the iOS map adds the safe area to its padding by itself.
+  const added = Platform.OS === 'ios' ? insets : { top: 0, bottom: 0 };
   const [following, setFollowing] = useState(true);
   const latitude = place?.latitude;
   const longitude = place?.longitude;
@@ -46,10 +51,9 @@ export function LiveMap({ lines, place, live, covered }: LiveMapProps) {
         ref={map}
         accessibilityLabel="Bản đồ đường đi của bạn"
         initialRegion={known ? { latitude, longitude, latitudeDelta: span, longitudeDelta: span } : city}
-        // Behind the controls, the map adds the safe area to this by itself.
         mapPadding={covered && {
-          top: Math.max(0, covered.top - safeArea.top),
-          bottom: Math.max(0, covered.bottom - safeArea.bottom),
+          top: Math.max(0, covered.top - added.top),
+          bottom: Math.max(0, covered.bottom - added.bottom),
           left: 0,
           right: 0,
         }}
@@ -58,6 +62,10 @@ export function LiveMap({ lines, place, live, covered }: LiveMapProps) {
         rotateEnabled={false}
         // Location is off while paused, so the last recorded place is marked instead.
         showsUserLocation={live}
+        // Android adds its own buttons unless they are turned off.
+        showsMyLocationButton={false}
+        toolbarEnabled={false}
+        zoomControlEnabled={false}
         tintColor={palette.accent}
         userInterfaceStyle="light"
         style={recordingStyles.mapFill}>

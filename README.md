@@ -71,13 +71,14 @@ variables in `apps/.env.local` or the development build environment:
 
 | Variable | Value |
 | --- | --- |
-| `EXPO_PUBLIC_API_URL` | Backend origin reachable by the device, such as your development machine's LAN address and API port |
+| `EXPO_PUBLIC_API_URL` | Backend origin reachable by the device, such as your development machine's LAN address and API port. The app also opens the privacy policy and terms from it |
 | `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | The same OAuth web client ID used by `GOOGLE_CLIENT_ID` |
 | `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | The platform OAuth client ID for iOS |
 | `EXPO_PUBLIC_SUPPORT_EMAIL` | Optional. Public support address that users can email from the app; without it, the app hides the contact action |
 | `EXPO_PUBLIC_APPLE_SIGN_IN` | Optional. `true` offers Apple sign-in on iOS; see [Sign in with Apple](#sign-in-with-apple) |
 | `IOS_BUNDLE_IDENTIFIER` | Bundle identifier registered for the iOS client |
 | `ANDROID_PACKAGE` | Package name registered for the Android client |
+| `GOOGLE_MAPS_ANDROID_API_KEY` | Optional. Google Maps key for the maps on Android, see [below](#google-maps-on-android); without it, the app shows no map there |
 
 Use an iOS or Android development build for Google sign-in. For a local build, run
 `npx expo run:ios` or `npx expo run:android` from `apps/`.
@@ -113,6 +114,24 @@ The API exchanges the authorization code for a refresh token and stores it encry
 revoke it later. Deleting an account does not wait for Apple: the encrypted token moves to
 `apple_revocations` without any link to the user, and a background task revokes it right away
 and then every hour until Apple confirms.
+
+### Google Maps on Android
+
+iOS uses Apple Maps and needs no key. On Android the maps need a Google Maps key:
+
+1. In a Google Cloud project with billing, enable **Maps SDK for Android**.
+2. Under **Credentials**, create an API key. Restrict it to **Android apps** with the app's
+   `ANDROID_PACKAGE` and the SHA-1 of each signing certificate: the development or EAS build
+   keystore, and the app signing key in Play Console for releases.
+3. Under **API restrictions**, allow only **Maps SDK for Android**.
+4. Set `GOOGLE_MAPS_ANDROID_API_KEY` in `apps/.env.local`, or as an environment variable of the
+   EAS build. Never commit it, and do not give it an `EXPO_PUBLIC_` name.
+
+The key is written to the Android manifest when Expo generates the native project. The app
+itself only learns whether there is one, because Google Maps closes an app that shows a map
+without a key. After adding, changing or removing the key, run
+`npx expo prebuild --platform android --clean` from `apps/` before the next local build. An
+older `apps/android` folder keeps the previous manifest, so the app could close.
 
 ### Email and password sign-in
 
@@ -200,6 +219,23 @@ the profile, linked credentials, active sessions, consent, step reports, point
 awards, and pending email
 codes and attempt records for linked email identities. Old access and refresh
 tokens return `401 invalid_session` after deletion.
+
+### Privacy policy, terms and support
+
+The API serves two public Vietnamese pages, `GET /privacy` and `GET /terms`, without
+sign-in, cookies or scripts. Their text is in `backend/internal/legal/templates/`.
+**It is a draft for the closed pilot and still needs the owner's or a lawyer's approval.**
+It describes what the code stores and for how long, so update it and its date together
+with any change to data collection, retention, the earning policy or service providers.
+
+Set `SUPPORT_EMAIL` on the API to a public support address to show a contact section on
+both pages. Without it the section is left out; an invalid address stops the API at start.
+
+The app links the pages from Welcome, the health consent sheet and **Cá nhân**, which also
+has **Hỗ trợ và góp ý** when `EXPO_PUBLIC_SUPPORT_EMAIL` is set. On Android,
+`apps/plugins/with-health-privacy-policy.js` makes the privacy link in Health Connect open
+`/privacy` in the browser. It takes the address from `EXPO_PUBLIC_API_URL` when the native
+project is generated, so run `npx expo prebuild --platform android` again after changing it.
 
 ### Operator access
 
@@ -506,8 +542,7 @@ while a recording continues in the background.
 - With location access, the recording screen looks for a GPS signal before the user starts and
   shows where they are. It does not save that position, and stops when the user leaves the
   screen or the app. Only starting a recording asks for access.
-- The recording screen shows the route on a map as the user moves. On Android it shows only the
-  time and distance, for the reason below.
+- The recording screen shows the route on a map as the user moves.
 - The distance on screen is an estimate. Recording does not change the points a user earns.
 - **Lịch sử buổi tập** in **Cá nhân** lists the user's finished recordings and this week's total. Each
   one shows its route on a map with distance, time and average pace. The pace leaves out the
@@ -515,8 +550,8 @@ while a recording continues in the background.
 - **Chia sẻ buổi tập** previews an image with the route's shape, distance, time and pace, then
   opens the system share sheet. The image has no street map and no time of day. It leaves out
   the route within 200 m of the start and finish unless the user turns that off.
-- The map uses Apple Maps on iOS. Android shows the numbers without a map, because
-  `react-native-maps` needs a Google Maps API key there and closes the app without one.
+- The map uses Apple Maps on iOS and Google Maps on Android. An Android build without a
+  [Google Maps key](#google-maps-on-android) shows the numbers without a map.
 - Recording needs a native build. In the iOS simulator, choose a moving location under
   **Features > Location**, or run `xcrun simctl location booted start`.
 

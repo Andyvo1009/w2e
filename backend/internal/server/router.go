@@ -7,6 +7,7 @@ import (
 	"github.com/Andyvo1009/w2e/backend/internal/admin"
 	"github.com/Andyvo1009/w2e/backend/internal/analytics"
 	authhandler "github.com/Andyvo1009/w2e/backend/internal/auth/handler"
+	"github.com/Andyvo1009/w2e/backend/internal/legal"
 	"github.com/Andyvo1009/w2e/backend/internal/recording"
 	"github.com/Andyvo1009/w2e/backend/internal/voucher"
 	"github.com/Andyvo1009/w2e/backend/internal/wallet"
@@ -14,7 +15,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 )
 
-func NewRouter(authHandler *authhandler.Handler, activityHandler *activity.Handler, walletHandler *wallet.Handler, voucherHandler *voucher.Handler, adminHandler *admin.Handler, analyticsService *analytics.Service, recordingHandler *recording.Handler) http.Handler {
+func NewRouter(legalHandler *legal.Handler, authHandler *authhandler.Handler, activityHandler *activity.Handler, walletHandler *wallet.Handler, voucherHandler *voucher.Handler, adminHandler *admin.Handler, analyticsService *analytics.Service, recordingHandler *recording.Handler) http.Handler {
 	r := chi.NewRouter()
 
 	r.Use(middleware.RequestID)
@@ -25,6 +26,7 @@ func NewRouter(authHandler *authhandler.Handler, activityHandler *activity.Handl
 		w.Header().Set("Content-Type", "application/json")
 		w.Write([]byte(`{"status":"ok"}`))
 	})
+	legalHandler.Register(r)
 	if authHandler != nil {
 		r.Route("/api/v1", func(r chi.Router) {
 			authHandler.Register(r)
