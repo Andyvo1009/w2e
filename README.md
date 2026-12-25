@@ -74,6 +74,7 @@ variables in `apps/.env.local` or the development build environment:
 | `EXPO_PUBLIC_API_URL` | Backend origin reachable by the device, such as your development machine's LAN address and API port |
 | `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | The same OAuth web client ID used by `GOOGLE_CLIENT_ID` |
 | `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | The platform OAuth client ID for iOS |
+| `EXPO_PUBLIC_SUPPORT_EMAIL` | Optional. Public support address that users can email from the app; without it, the app hides the contact action |
 | `IOS_BUNDLE_IDENTIFIER` | Bundle identifier registered for the iOS client |
 | `ANDROID_PACKAGE` | Package name registered for the Android client |
 
@@ -217,7 +218,8 @@ in the Google Cloud console, for each address the pages run on:
   time in an append-only trail. While earning is suspended, steps still sync and
   each day's award is recorded, but no points reach the wallet; the page shows them
   as held. Restoring earning credits the held points at once. Suspension does not
-  stop redemptions with points the user already has, and the app is not told.
+  stop redemptions with points the user already has. The app tells the user that
+  new points are on hold and how many, but never the note, the operator or any flag.
 
 - **Report:** `/admin/analytics` shows, for customers who signed up between two optional
   dates: sign-ups; how many granted health sharing, synced steps, earned points and
@@ -521,6 +523,9 @@ Each `days[]` item from `POST /api/v1/health/sync` and the
 {"date":"2026-12-21","steps":6420,"points":64,"synced_at":"2026-12-21T02:15:00Z"}
 ```
 
+The dashboard response also has `earning_on_hold` and `held_points`; see
+[Wallet and points ledger](#wallet-and-points-ledger).
+
 `points` is `null` when the day has no award, for example before its first sync
 or for steps synced before points were introduced. The next sync of that day
 awards it. A day keeps its highest award: a replay, a concurrent sync, or a
@@ -547,8 +552,14 @@ a time. Other features post inside their own transaction through
 balance, `0` before the first credit:
 
 ```json
-{"balance":340}
+{"balance":340,"earning_on_hold":false,"held_points":0}
 ```
+
+`earning_on_hold` is `true` while an operator has suspended the account's earning.
+`held_points` is then the total of awarded points, from any day, that the wallet has
+not been credited; it is not part of `balance`. Both return to `false` and `0` once
+earning is restored, which credits the held points. `GET /api/v1/dashboard` returns
+the same two fields. While earning is on hold, a day's `points` can include held points.
 
 `GET /api/v1/wallet/transactions` returns the account's history, newest first.
 `limit` is 1 to 50 (default 20). To read the next page, pass `next_cursor` as

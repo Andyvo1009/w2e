@@ -1,5 +1,9 @@
 export type WalletBalance = {
   balance: number;
+  // True while new points are not being added to the wallet.
+  earning_on_hold: boolean;
+  // Awarded points missing from the balance because of the hold.
+  held_points: number;
 };
 
 export type WalletTransaction = {

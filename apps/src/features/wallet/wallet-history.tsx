@@ -12,6 +12,7 @@ import { screenStyles } from '@/styles/screens';
 import { palette } from '@/styles/tokens';
 import { walletStyles } from '@/styles/wallet';
 
+import { HoldNotice } from './hold-notice';
 import { TransactionRow } from './transaction-row';
 import { useWallet, type Wallet, type WalletFeed } from './use-wallet';
 
@@ -63,6 +64,7 @@ function Header({ feed: { state, refreshing, refresh } }: { feed: WalletFeed }) 
         />
       )}
       {state.status === 'ready' && <Balance wallet={state.wallet} />}
+      {state.status === 'ready' && state.wallet.held !== null && <HoldNotice held={state.wallet.held} />}
       {state.status === 'ready' && state.stale && (
         <Message
           alert
@@ -79,20 +81,21 @@ function Header({ feed: { state, refreshing, refresh } }: { feed: WalletFeed }) 
       </Group>
       {state.status === 'ready' && <ThemedText accessibilityRole="header" type="section">Giao dịch gần đây</ThemedText>}
       {state.status === 'ready' && state.wallet.transactions.length === 0 && (
-        <Message title="Chưa có giao dịch nào" body="Điểm từ số bước hợp lệ sẽ xuất hiện ở đây sau khi đồng bộ." />
+        <Message title="Chưa có giao dịch nào" body={state.wallet.held === null ? 'Điểm từ số bước hợp lệ sẽ xuất hiện ở đây sau khi đồng bộ.' : undefined} />
       )}
     </View>
   );
 }
 
-function Balance({ wallet: { balance, today } }: { wallet: Wallet }) {
+function Balance({ wallet: { balance, today, held } }: { wallet: Wallet }) {
   return (
     <View style={screenStyles.card}>
       <View accessible accessibilityLabel={`Số điểm hiện có: ${numberFormat.format(balance)}`}>
         <ThemedText type="small" style={textStyles.secondary}>Số điểm hiện có</ThemedText>
         <ThemedText type="display" numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>{numberFormat.format(balance)}</ThemedText>
       </View>
-      {today !== null && (
+      {/* Today's points can be among those on hold, so they are not shown as earned. */}
+      {today !== null && !held && (
         <>
           <View style={screenStyles.divider} />
           <View accessible style={screenStyles.spread}>
