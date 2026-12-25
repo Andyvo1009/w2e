@@ -6,6 +6,7 @@ module.exports = ({ config }) => {
   const apiURL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '');
   const iosBundleIdentifier = process.env.IOS_BUNDLE_IDENTIFIER;
   const androidPackage = process.env.ANDROID_PACKAGE;
+  const googleMapsKey = process.env.GOOGLE_MAPS_ANDROID_API_KEY;
 
   return {
     ...config,
@@ -14,7 +15,11 @@ module.exports = ({ config }) => {
       ...config.android,
       adaptiveIcon: { ...config.android?.adaptiveIcon, backgroundColor: palette.canvas },
       ...(androidPackage && { package: androidPackage }),
+      // Expo writes the key to the Android manifest and leaves this part out of the config inside the app.
+      ...(googleMapsKey && { config: { ...config.android?.config, googleMaps: { apiKey: googleMapsKey } } }),
     },
+    // Google Maps closes an Android app without a key, so the app checks this before it shows a map.
+    extra: { ...config.extra, hasAndroidMap: Boolean(googleMapsKey) },
     plugins: [
       // Listed first because manifest changes run last to first, and this one edits what
       // the react-native-health-connect plugin in app.json adds.

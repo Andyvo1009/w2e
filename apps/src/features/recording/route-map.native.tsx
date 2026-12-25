@@ -3,6 +3,8 @@ import MapView, { Marker } from 'react-native-maps';
 
 import { recordingStyles } from '@/styles/recording';
 
+import { hasMap } from './has-map';
+import { NoRouteMap } from './no-route-map';
 import { RouteLines } from './route-lines';
 import type { RouteMapProps } from './route-map';
 import type { TrackPoint } from './types';
@@ -11,7 +13,11 @@ import type { TrackPoint } from './types';
 const smallestSpan = 0.003;
 const margin = 1.4;
 
-export function RouteMap({ lines, label }: RouteMapProps) {
+export function RouteMap(props: RouteMapProps) {
+  return hasMap ? <FinishedMap {...props} /> : <NoRouteMap />;
+}
+
+function FinishedMap({ lines, label }: RouteMapProps) {
   const start = lines[0][0];
   const finish = lines[lines.length - 1].at(-1) ?? start;
 
@@ -21,6 +27,9 @@ export function RouteMap({ lines, label }: RouteMapProps) {
         initialRegion={regionOf(lines)}
         pitchEnabled={false}
         rotateEnabled={false}
+        // Android adds its own buttons unless they are turned off.
+        toolbarEnabled={false}
+        zoomControlEnabled={false}
         userInterfaceStyle="light"
         style={recordingStyles.mapFill}>
         <RouteLines lines={lines} />
