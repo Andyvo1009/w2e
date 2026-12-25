@@ -16,6 +16,7 @@ const (
 	maxPointsPrice    = 1_000_000
 	maxValidDays      = 3650
 	maxUnitCostVND    = 100_000_000
+	maxUserLimit      = 1000
 )
 
 var (
@@ -41,6 +42,7 @@ const (
 	FieldStartsAt    Field = "starts_at"
 	FieldEndsAt      Field = "ends_at"
 	FieldUnitCost    Field = "unit_cost_vnd"
+	FieldUserLimit   Field = "limit_per_user"
 )
 
 // InvalidFieldsError lists the inputs that were not accepted. Nothing was saved.
@@ -73,6 +75,8 @@ type CampaignDetails struct {
 	EndsAt      *time.Time
 	// UnitCostVND is what the pilot pays for each redeemed code; nil when unknown.
 	UnitCostVND *int64
+	// UserLimit is how many times one user can redeem the campaign; nil when unlimited.
+	UserLimit *int32
 }
 
 // Campaign is a campaign as operators see it, whether or not users can.
@@ -159,8 +163,9 @@ func (s *Service) CreateCampaign(ctx context.Context, id, partnerID string, deta
 }
 
 // UpdateCampaign applies to redemptions from then on. Codes that users already hold
-// keep the price they paid and their expiry date. A campaign's partner never changes,
-// because its codes belong to that partner.
+// keep the price they paid and their expiry date, even when a user holds more of them
+// than a lowered limit allows. A campaign's partner never changes, because its codes
+// belong to that partner.
 func (s *Service) UpdateCampaign(ctx context.Context, id string, details CampaignDetails) error {
 	if !uuidPattern.MatchString(id) {
 		return ErrNotFound
@@ -214,6 +219,7 @@ func (d *CampaignDetails) clean() (invalid InvalidFieldsError) {
 	check(FieldStartsAt, !d.StartsAt.IsZero())
 	check(FieldEndsAt, d.EndsAt == nil || d.EndsAt.After(d.StartsAt))
 	check(FieldUnitCost, d.UnitCostVND == nil || (*d.UnitCostVND >= 0 && *d.UnitCostVND <= maxUnitCostVND))
+	check(FieldUserLimit, d.UserLimit == nil || (*d.UserLimit >= 1 && *d.UserLimit <= maxUserLimit))
 	return invalid
 }
 

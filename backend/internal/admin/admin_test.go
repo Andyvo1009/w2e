@@ -219,16 +219,19 @@ func TestManageInventory(t *testing.T) {
 	form := url.Values{
 		"id": {id}, "partner_id": {partnerID}, "title": {"Giảm 30.000đ"}, "category": {"coffee"}, "points_price": {"abc"},
 		"terms": {"Một đồ uống"}, "valid_days": {"30"}, "starts_at": {"2026-12-01T08:00"}, "ends_at": {"not a date"},
-		"unit_cost_vnd": {"20 nghìn"},
+		"unit_cost_vnd": {"20 nghìn"}, "limit_per_user": {"một"},
 	}
+	assert.Regexp(t, `name="limit_per_user"[^>]* value="1"`, s.get("/admin/campaigns/new", http.StatusOK), "a new campaign should suggest a limit")
 	rejected := s.post("/admin/campaigns", form, http.StatusUnprocessableEntity).Body.String()
 	assert.Contains(t, rejected, fieldErrors[voucher.FieldPointsPrice])
 	assert.Contains(t, rejected, fieldErrors[voucher.FieldEndsAt])
 	assert.Contains(t, rejected, fieldErrors[voucher.FieldUnitCost])
+	assert.Contains(t, rejected, fieldErrors[voucher.FieldUserLimit])
 	assert.Contains(t, rejected, `value="Giảm 30.000đ"`, "a rejected form should keep its values")
 
 	form.Set("points_price", "1000")
 	form.Set("unit_cost_vnd", "20.000")
+	form.Set("limit_per_user", "2")
 	form.Del("ends_at")
 	path := "/admin/campaigns/" + id
 	created := s.post("/admin/campaigns", form, http.StatusSeeOther)
@@ -264,10 +267,10 @@ func TestManageInventory(t *testing.T) {
 	assert.NotContains(t, page, "SECRET", "saved codes should never be shown")
 	assert.Regexp(t, regexp.MustCompile(`Còn lại</dt><dd>2<`), page)
 
-	_, err = s.vouchers.Get(ctx, id)
+	_, err = s.vouchers.Get(ctx, uuid.New().String(), id)
 	assert.ErrorIs(t, err, voucher.ErrNotFound)
 	s.post(path+"/active", url.Values{"active": {"true"}}, http.StatusSeeOther)
-	visible, err := s.vouchers.Get(ctx, id)
+	visible, err := s.vouchers.Get(ctx, uuid.New().String(), id)
 	require.NoError(t, err)
 	assert.True(t, visible.Available)
 	form.Set("points_price", "1500")
@@ -275,13 +278,16 @@ func TestManageInventory(t *testing.T) {
 	page = s.get("/admin/campaigns", http.StatusOK)
 	assert.Contains(t, page, "1.500")
 	assert.Contains(t, s.get(path, http.StatusOK), `name="unit_cost_vnd" inputmode="numeric" maxlength="20" value="20000"`)
+	assert.Regexp(t, `name="limit_per_user"[^>]* value="2"`, s.get(path, http.StatusOK))
 	form.Set("unit_cost_vnd", "")
+	form.Set("limit_per_user", "")
 	s.post(path, form, http.StatusSeeOther)
 	campaign, err = s.vouchers.Campaign(ctx, id)
 	require.NoError(t, err)
 	assert.Nil(t, campaign.UnitCostVND, "an empty cost should clear it")
+	assert.Nil(t, campaign.UserLimit, "an empty limit should clear it")
 	s.post(path+"/active", url.Values{"active": {"false"}}, http.StatusSeeOther)
-	_, err = s.vouchers.Get(ctx, id)
+	_, err = s.vouchers.Get(ctx, uuid.New().String(), id)
 	assert.ErrorIs(t, err, voucher.ErrNotFound)
 
 	s.get("/admin/campaigns/"+uuid.New().String(), http.StatusNotFound)

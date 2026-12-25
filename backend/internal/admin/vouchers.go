@@ -35,6 +35,7 @@ var fieldErrors = map[voucher.Field]string{
 	voucher.FieldStartsAt:    "Nhập ngày giờ bắt đầu hợp lệ.",
 	voucher.FieldEndsAt:      "Ngày kết thúc phải sau ngày bắt đầu.",
 	voucher.FieldUnitCost:    "Nhập số nguyên từ 0 đến 100.000.000, hoặc để trống.",
+	voucher.FieldUserLimit:   "Nhập số nguyên từ 1 đến 1.000, hoặc để trống.",
 }
 
 type option struct{ Value, Label string }
@@ -105,6 +106,7 @@ type campaignForm struct {
 	StartsAt    string
 	EndsAt      string
 	UnitCost    string
+	UserLimit   string
 }
 
 type campaignData struct {
@@ -122,7 +124,7 @@ type campaignData struct {
 func (h *Handler) newCampaign(w http.ResponseWriter, r *http.Request) {
 	h.renderCampaign(w, r, http.StatusOK, campaignData{Form: campaignForm{
 		ID: uuid.New().String(), PartnerID: r.URL.Query().Get("partner"),
-		ValidDays: "30", StartsAt: time.Now().In(h.location).Format(inputTime),
+		ValidDays: "30", UserLimit: "1", StartsAt: time.Now().In(h.location).Format(inputTime),
 	}})
 }
 
@@ -362,7 +364,7 @@ func (h *Handler) readCampaign(w http.ResponseWriter, r *http.Request) (campaign
 		Description: get(voucher.FieldDescription), Category: get(voucher.FieldCategory),
 		PointsPrice: get(voucher.FieldPointsPrice), Terms: get(voucher.FieldTerms), ValidDays: get(voucher.FieldValidDays),
 		ImageURL: get(voucher.FieldImageURL), StartsAt: get(voucher.FieldStartsAt), EndsAt: get(voucher.FieldEndsAt),
-		UnitCost: get(voucher.FieldUnitCost),
+		UnitCost: get(voucher.FieldUnitCost), UserLimit: get(voucher.FieldUserLimit),
 	}
 	details := voucher.CampaignDetails{
 		Title: form.Title, Description: form.Description, Category: voucher.Category(form.Category), Terms: form.Terms,
@@ -379,6 +381,11 @@ func (h *Handler) readCampaign(w http.ResponseWriter, r *http.Request) (campaign
 			cost = -1
 		}
 		details.UnitCostVND = &cost
+	}
+	if form.UserLimit != "" {
+		// An unreadable limit becomes 0, which the service rejects.
+		limit := parseNumber(form.UserLimit)
+		details.UserLimit = &limit
 	}
 	details.StartsAt, _ = time.ParseInLocation(inputTime, form.StartsAt, h.location)
 	if form.EndsAt != "" {
@@ -411,6 +418,9 @@ func (h *Handler) formOf(c voucher.Campaign) campaignForm {
 	}
 	if c.UnitCostVND != nil {
 		form.UnitCost = strconv.FormatInt(*c.UnitCostVND, 10)
+	}
+	if c.UserLimit != nil {
+		form.UserLimit = strconv.Itoa(int(*c.UserLimit))
 	}
 	return form
 }

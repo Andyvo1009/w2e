@@ -12,7 +12,7 @@ import { rewardStyles } from '@/styles/rewards';
 import { screenStyles } from '@/styles/screens';
 
 import type { Voucher } from './dto';
-import { formatDate, formatPoints } from './format';
+import { formatDate, formatPoints, limitReached } from './format';
 import { RedeemAction } from './redeem-action';
 import { type Redeem, useRedeem } from './use-redeem';
 import { useVoucher } from './use-voucher';
@@ -49,11 +49,13 @@ function Details({ voucher, balance, redeem }: { voucher: Voucher; balance: numb
         <ThemedText type="headline">{voucher.partner}</ThemedText>
         {voucher.description !== '' && <ThemedText style={textStyles.secondary}>{voucher.description}</ThemedText>}
       </View>
-      {balance !== null && <Balance balance={balance} price={voucher.points_price} />}
+      {balance !== null && !limitReached(voucher) && <Balance balance={balance} price={voucher.points_price} />}
       <View>
         <Fact label="Điểm cần đổi" value={formatPoints(voucher.points_price)} />
         {voucher.ends_at !== null && <Fact label="Đổi trước" value={formatDate(voucher.ends_at)} />}
         <Fact label="Hạn sử dụng" value={`${voucher.valid_days} ngày sau khi đổi`} />
+        {voucher.limit_per_user !== null && <Fact label="Mỗi người được đổi" value={`${voucher.limit_per_user} lần`} />}
+        {voucher.limit_per_user !== null && voucher.redeemed_count > 0 && <Fact label="Bạn đã đổi" value={`${voucher.redeemed_count} lần`} />}
       </View>
       <RedeemAction voucher={voucher} balance={balance} redeem={redeem} />
       <Terms text={voucher.terms} />

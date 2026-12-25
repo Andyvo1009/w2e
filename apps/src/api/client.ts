@@ -71,6 +71,8 @@ async function sendSignedIn<Res>(method: Method, url: string, body?: unknown, si
   if (expiring && Date.now() + refreshEarly >= expiring.expiresAt) await session?.refresh();
   const active = session?.current();
   if (!active) throw new ApiError(401);
+  // The session could not be refreshed, so callers handle this like any lost connection.
+  if (Date.now() >= active.expiresAt) throw new Error('The session could not be confirmed');
   try {
     return await send<Res>(method, url, { body, signal, timeout, accessToken: active.accessToken });
   } catch (error) {

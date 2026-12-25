@@ -89,6 +89,11 @@
       </div>
     </div>
 
+    <label for="limit_per_user">Số lần đổi tối đa mỗi người (để trống nếu không giới hạn)</label>
+    <input id="limit_per_user" name="limit_per_user" type="number" min="1" max="1000" step="1" value="{{$form.UserLimit}}" aria-describedby="limit_per_user_hint">
+    <p class="muted" id="limit_per_user_hint">Tính trên cả chiến dịch. Giảm số này không ảnh hưởng đến mã đã đổi.</p>
+    {{template "error" index $errors "limit_per_user"}}
+
     <label for="terms">Điều kiện sử dụng</label>
     <textarea id="terms" name="terms" rows="4" required>{{$form.Terms}}</textarea>
     {{template "error" index $errors "terms"}}

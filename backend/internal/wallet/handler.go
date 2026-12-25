@@ -1,6 +1,7 @@
 package wallet
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -16,12 +17,18 @@ const (
 	maxPageSize     = 50
 )
 
-type Handler struct {
-	service *Service
+// HoldReader reports whether a user's earning is on hold.
+type HoldReader interface {
+	Hold(ctx context.Context, userID string) (Hold, error)
 }
 
-func NewHandler(service *Service) *Handler {
-	return &Handler{service: service}
+type Handler struct {
+	service *Service
+	holds   HoldReader
+}
+
+func NewHandler(service *Service, holds HoldReader) *Handler {
+	return &Handler{service: service, holds: holds}
 }
 
 // Register expects r to require an authenticated session.
@@ -31,7 +38,9 @@ func (h *Handler) Register(r chi.Router) {
 }
 
 type walletResponse struct {
-	Balance int32 `json:"balance"`
+	Balance       int32 `json:"balance"`
+	EarningOnHold bool  `json:"earning_on_hold"`
+	HeldPoints    int64 `json:"held_points"`
 }
 
 func (h *Handler) wallet(w http.ResponseWriter, r *http.Request) {
@@ -41,7 +50,14 @@ func (h *Handler) wallet(w http.ResponseWriter, r *http.Request) {
 		httpjson.WriteError(w, http.StatusInternalServerError, "internal_error")
 		return
 	}
-	httpjson.Write(w, http.StatusOK, walletResponse{Balance: balance})
+	// Read after the balance, so a restore in between never shows points as both
+	// held and in the balance.
+	hold, err := h.holds.Hold(r.Context(), user.ID)
+	if err != nil {
+		httpjson.WriteError(w, http.StatusInternalServerError, "internal_error")
+		return
+	}
+	httpjson.Write(w, http.StatusOK, walletResponse{Balance: balance, EarningOnHold: hold.Active, HeldPoints: hold.Points})
 }
 
 type transactionResponse struct {

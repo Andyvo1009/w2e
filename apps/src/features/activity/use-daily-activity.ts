@@ -4,7 +4,8 @@ import { AppState } from 'react-native';
 
 import { ApiError, hasAPI } from '@/api/client';
 import { allowsStepSharing, fetchHealthConsent } from '@/features/auth/api';
-import { fetchBalance } from '@/features/wallet/api';
+import { onReconnected } from '@/features/auth/session-changes';
+import { fetchBalance, heldPoints } from '@/features/wallet/api';
 import { notifyWalletChanged } from '@/features/wallet/wallet-changes';
 
 import { fetchDashboard, syncSteps } from './api';
@@ -20,6 +21,8 @@ export type DailyActivity = {
   pointsEarned: number | null;
   // Null when the wallet has not loaded yet.
   balance: number | null;
+  // Points on hold; null when earning is not on hold.
+  held: number | null;
 };
 
 export type DailyActivityState =
@@ -48,7 +51,7 @@ export type DailyActivityFeed = {
 // The API accepts today and the 7 days before it.
 const syncDays = 8;
 
-// Syncs on open, when the app returns to the foreground and on refresh.
+// Syncs on open, when the app returns to the foreground or reconnects, and on refresh.
 export function useDailyActivity(): DailyActivityFeed {
   const [state, setState] = useState<DailyActivityState>(() => hasAPI ? { status: 'loading' } : { status: 'unavailable' });
   const [refreshing, setRefreshing] = useState(false);
@@ -96,12 +99,12 @@ export function useDailyActivity(): DailyActivityFeed {
           return;
         }
         // Read the wallet after the sync, which can credit points for any synced day.
-        // If only this request fails, keep the new steps and the last known balance.
-        const balance = await fetchBalance(abort.signal).then(
-          (wallet) => wallet.balance,
+        // If only this request fails, keep the new steps and the last known wallet.
+        const wallet = await fetchBalance(abort.signal).then(
+          (latest) => ({ balance: latest.balance, held: heldPoints(latest) }),
           (error: unknown) => {
             if (abort.signal.aborted) throw error;
-            return lastActivity.current?.balance ?? null;
+            return { balance: lastActivity.current?.balance ?? null, held: lastActivity.current?.held ?? null };
           },
         );
         const activity: DailyActivity = {
@@ -109,7 +112,7 @@ export function useDailyActivity(): DailyActivityFeed {
           syncedAt: new Date(today.synced_at),
           source: result.label,
           pointsEarned: today.points,
-          balance,
+          ...wallet,
         };
         lastActivity.current = activity;
         setState({ status: 'ready', activity, stale: false });
@@ -136,24 +139,26 @@ export function useDailyActivity(): DailyActivityFeed {
     const subscription = AppState.addEventListener('change', (next) => {
       if (next === 'active') sync();
     });
+    const unsubscribe = onReconnected(() => { sync(); });
     return () => {
       subscription.remove();
+      unsubscribe();
       controller.current?.abort();
     };
   }, [sync]);
 
-  // Other tabs can change what is shown here: Cá nhân grants consent and access, and a redemption
-  // spends points.
+  // Other tabs can change what is shown here: Cá nhân grants consent and access, a redemption
+  // spends points, and an operator can put earning on hold or restore it.
   useFocusEffect(useCallback(() => {
     if (status.current === 'consent' || status.current === 'permission') sync();
     if (status.current !== 'ready' || running.current) return;
     const abort = new AbortController();
-    fetchBalance(abort.signal).then(({ balance }) => {
+    fetchBalance(abort.signal).then((wallet) => {
       if (abort.signal.aborted || running.current || !lastActivity.current) return;
-      const activity = { ...lastActivity.current, balance };
+      const activity = { ...lastActivity.current, balance: wallet.balance, held: heldPoints(wallet) };
       lastActivity.current = activity;
       setState((current) => current.status === 'ready' ? { ...current, activity } : current);
-    }, () => undefined); // the last known balance stays
+    }, () => undefined); // the last known wallet stays
     return () => abort.abort();
   }, [sync]));
 

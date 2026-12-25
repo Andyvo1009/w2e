@@ -262,6 +262,127 @@ func TestConcurrentRetriesReturnTheOriginal(t *testing.T) {
 	requireState(t, pool, walker, 100, 1)
 }
 
+func TestRedemptionLimit(t *testing.T) {
+	pool := testPool(t)
+	service := newService(pool)
+	partnerID := createPartner(t, pool)
+	id := createCampaign(t, pool, partnerID, campaign{category: CategoryCoffee, price: 100, codes: make([]bool, 6), limit: 2})
+	unlimited := createCampaign(t, pool, partnerID, campaign{category: CategoryFood, price: 100, codes: make([]bool, 3)})
+	walker, other := createWalker(t, pool, 1000), createWalker(t, pool, 100)
+	redeem := func(userID, voucherID string) (RedeemRequest, error) {
+		t.Helper()
+		request := RedeemRequest{VoucherID: voucherID, PointsPrice: 100, IdempotencyKey: newKey(t, pool)}
+		_, err := service.Redeem(t.Context(), userID, request)
+		return request, err
+	}
+	router, token := signedInRouter(t, pool, walker)
+	call := func(method, path, body string, status int) string {
+		t.Helper()
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+token)
+		res := httptest.NewRecorder()
+		router.ServeHTTP(res, req)
+		require.Equalf(t, status, res.Code, "%s: %s", path, res.Body)
+		return res.Body.String()
+	}
+
+	first, err := redeem(walker, id)
+	require.NoError(t, err)
+	_, err = redeem(walker, id)
+	require.NoError(t, err)
+	_, err = redeem(walker, id)
+	require.ErrorIs(t, err, ErrLimitReached)
+	requireState(t, pool, walker, 800, 2)
+	_, err = service.Redeem(t.Context(), walker, first)
+	require.NoError(t, err, "a retry should return the original redemption at the limit")
+	requireState(t, pool, walker, 800, 2)
+
+	// Neither another user nor another campaign counts towards the limit.
+	_, err = redeem(other, id)
+	require.NoError(t, err)
+	for range 3 {
+		_, err = redeem(walker, unlimited)
+		require.NoError(t, err)
+	}
+	requireState(t, pool, walker, 500, 5)
+
+	body := `{"voucher_id":"` + id + `","points_price":100,"idempotency_key":"` + newKey(t, pool) + `"}`
+	assert.JSONEq(t, `{"code":"redemption_limit_reached"}`, call(http.MethodPost, "/redemptions", body, http.StatusConflict))
+	got := call(http.MethodGet, "/vouchers/"+id, "", http.StatusOK)
+	assert.Contains(t, got, `"limit_per_user":2,"redeemed_count":2`)
+	got = call(http.MethodGet, "/vouchers/"+unlimited, "", http.StatusOK)
+	assert.Contains(t, got, `"limit_per_user":null,"redeemed_count":3`)
+
+	// A lowered limit only blocks further redemptions, and a raised one allows them.
+	setLimit := func(limit int) {
+		t.Helper()
+		_, err := pool.Exec(t.Context(), "UPDATE voucher_campaigns SET limit_per_user = $2 WHERE id = $1", id, limit)
+		require.NoError(t, err)
+	}
+	setLimit(1)
+	_, err = redeem(walker, id)
+	require.ErrorIs(t, err, ErrLimitReached)
+	_, err = service.Redeem(t.Context(), walker, first)
+	require.NoError(t, err)
+	requireState(t, pool, walker, 500, 5)
+	setLimit(3)
+	_, err = redeem(walker, id)
+	require.NoError(t, err)
+	requireState(t, pool, walker, 400, 6)
+}
+
+func TestConcurrentRedemptionsCannotExceedTheLimit(t *testing.T) {
+	pool := testPool(t)
+	partnerID := createPartner(t, pool)
+	// Points and codes for every request, so only the limit can stop them.
+	id := createCampaign(t, pool, partnerID, campaign{category: CategoryCoffee, price: 100, codes: make([]bool, 12), limit: 1})
+	walker := createWalker(t, pool, 1200)
+	keys := make([]string, 12)
+	for i := range keys {
+		keys[i] = newKey(t, pool)
+	}
+
+	// Holding the wallet until several redemptions wait for it makes them overlap.
+	holder, err := pool.Begin(t.Context())
+	require.NoError(t, err)
+	defer func() { _ = holder.Rollback(context.Background()) }()
+	_, err = wallet.NewService(wallet.NewPostgresRepo(pool)).LockTx(t.Context(), holder, walker)
+	require.NoError(t, err)
+	var outcomes []outcome
+	var group sync.WaitGroup
+	group.Go(func() {
+		outcomes = redeemTogether(t, newService(pool), len(keys), func(i int) (string, RedeemRequest) {
+			return walker, RedeemRequest{VoucherID: id, PointsPrice: 100, IdempotencyKey: keys[i]}
+		})
+	})
+	require.Eventually(t, func() bool {
+		// A transaction keeps seeing the same activity until it clears its snapshot.
+		if _, err := holder.Exec(t.Context(), "SELECT pg_stat_clear_snapshot()"); err != nil {
+			return false
+		}
+		var waiting int
+		err := holder.QueryRow(t.Context(), `
+			SELECT COUNT(*) FROM pg_stat_activity
+			WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%wallets%'
+		`).Scan(&waiting)
+		return err == nil && waiting >= 3
+	}, 10*time.Second, 20*time.Millisecond)
+	require.NoError(t, holder.Commit(t.Context()))
+	group.Wait()
+
+	succeeded := 0
+	for _, outcome := range outcomes {
+		if outcome.err == nil {
+			succeeded++
+			continue
+		}
+		assert.ErrorIs(t, outcome.err, ErrLimitReached)
+	}
+	assert.Equal(t, 1, succeeded)
+	requireState(t, pool, walker, 1100, 1)
+	requireAssigned(t, pool, id, 1)
+}
+
 func TestRedeemRejectsInvalidRequests(t *testing.T) {
 	router := chi.NewRouter()
 	NewHandler(NewService(nil, nil)).Register(router)

@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Andyvo1009/w2e/backend/internal/earning"
+	"github.com/Andyvo1009/w2e/backend/internal/wallet"
 )
 
 const (
@@ -30,6 +31,7 @@ type ConsentChecker interface {
 type PointsAwarder interface {
 	AwardDays(ctx context.Context, userID string, totals []earning.DayTotal) ([]earning.Award, error)
 	DayAward(ctx context.Context, userID string, day time.Time) (*earning.Award, error)
+	Hold(ctx context.Context, userID string) (wallet.Hold, error)
 }
 
 type Service struct {
@@ -134,6 +136,11 @@ func (s *Service) Today(ctx context.Context, userID string) (time.Time, *DaySumm
 		summary.Points = &award.Points
 	}
 	return day, summary, nil
+}
+
+// Hold reports whether the user's earning is on hold and the points held.
+func (s *Service) Hold(ctx context.Context, userID string) (wallet.Hold, error) {
+	return s.awarder.Hold(ctx, userID)
 }
 
 func (s *Service) validate(source string, reports []Report) error {

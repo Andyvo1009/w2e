@@ -2,6 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
 import { ApiError, hasAPI } from '@/api/client';
+import { onReconnected } from '@/features/auth/session-changes';
 import { fetchBalance } from '@/features/wallet/api';
 
 import { fetchVoucher } from './api';
@@ -37,7 +38,11 @@ export function useVoucher(id: string) {
 
   useFocusEffect(useCallback(() => {
     void load();
-    return () => controller.current?.abort();
+    const unsubscribe = onReconnected(() => { void load(); });
+    return () => {
+      unsubscribe();
+      controller.current?.abort();
+    };
   }, [load]));
 
   const retry = useCallback(() => {

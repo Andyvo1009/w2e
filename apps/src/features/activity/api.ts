@@ -1,6 +1,6 @@
 import { api } from '@/api/client';
 
-import type { DayTotal, StepSyncRequest, StepSyncResponse } from './dto';
+import type { Dashboard, StepSyncRequest, StepSyncResponse } from './dto';
 import type { StepReading, StepSource } from './step-types';
 
 export function syncSteps(
@@ -20,5 +20,5 @@ export function syncSteps(
 }
 
 export function fetchDashboard(signal?: AbortSignal) {
-  return api.get<DayTotal>('dashboard', signal);
+  return api.get<Dashboard>('dashboard', signal);
 }

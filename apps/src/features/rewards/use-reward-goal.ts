@@ -2,10 +2,12 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
 import { ApiError } from '@/api/client';
+import { onReconnected } from '@/features/auth/session-changes';
 import { useAuth } from '@/features/auth/session-context';
 
 import { fetchVoucher } from './api';
 import type { Voucher } from './dto';
+import { limitReached } from './format';
 import { readRewardGoal, writeRewardGoal } from './reward-goal-store';
 
 // Whether this voucher is the one the user is saving for. Null until it is known.
@@ -38,7 +40,7 @@ export type RewardGoalState =
   | { status: 'error' }
   | { status: 'ready'; voucher: Voucher };
 
-// Loads the chosen voucher each time the screen is focused.
+// Loads the chosen voucher each time the screen is focused and when the app reconnects.
 export function useRewardGoal(): RewardGoalState {
   const { session } = useAuth();
   const userID = session?.user.id;
@@ -56,7 +58,14 @@ export function useRewardGoal(): RewardGoalState {
       }
       try {
         const voucher = await fetchVoucher(id, abort.signal);
-        if (!abort.signal.aborted) setState({ status: 'ready', voucher });
+        if (abort.signal.aborted) return;
+        // The user has no redemptions left, so there is nothing to save for.
+        if (limitReached(voucher)) {
+          await writeRewardGoal(userID, null);
+          setState({ status: 'none' });
+          return;
+        }
+        setState({ status: 'ready', voucher });
       } catch (error) {
         if (abort.signal.aborted) return;
         // The campaign ended, so there is nothing left to save for.
@@ -69,8 +78,15 @@ export function useRewardGoal(): RewardGoalState {
         setState((current) => current.status === 'ready' && current.voucher.id === id ? current : { status: 'error' });
       }
     };
-    load().catch(() => { if (!abort.signal.aborted) setState({ status: 'error' }); });
-    return () => abort.abort();
+    const start = () => {
+      load().catch(() => { if (!abort.signal.aborted) setState({ status: 'error' }); });
+    };
+    start();
+    const unsubscribe = onReconnected(start);
+    return () => {
+      unsubscribe();
+      abort.abort();
+    };
   }, [userID]));
 
   return state;

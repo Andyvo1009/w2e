@@ -1,4 +1,4 @@
-import type { OwnedVoucher } from './dto';
+import type { OwnedVoucher, Voucher } from './dto';
 
 const numberFormat = new Intl.NumberFormat('vi-VN');
 const dateFormat = new Intl.DateTimeFormat('vi-VN', {
@@ -14,6 +14,10 @@ export function formatPoints(points: number) {
 
 export function formatDate(value: string) {
   return dateFormat.format(new Date(value));
+}
+
+export function limitReached(voucher: Voucher) {
+  return voucher.limit_per_user !== null && voucher.redeemed_count >= voucher.limit_per_user;
 }
 
 export const categoryLabels: Record<string, string> = {

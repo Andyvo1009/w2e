@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 import { ApiError } from '@/api/client';
 
 import type { Consent } from './dto';
+import { onReconnected } from './session-changes';
 
 const sessionError = 'Chưa thể xác nhận phiên đăng nhập. Hãy thử lại.';
 
@@ -19,7 +20,8 @@ type Choice = {
   loadError: string;
 };
 
-// A choice about the user's data. Loads on focus and when the app returns to the foreground.
+// A choice about the user's data. Loads on focus and when the app returns to the foreground
+// or reconnects.
 export function useConsent(choice: Choice) {
   const [consent, setConsent] = useState<Consent | null>(null);
   const [error, setError] = useState('');
@@ -48,9 +50,11 @@ export function useConsent(choice: Choice) {
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') void load();
     });
+    const unsubscribe = onReconnected(() => { void load(); });
     return () => {
       read.current?.abort();
       subscription.remove();
+      unsubscribe();
     };
   }, [load]));
 
