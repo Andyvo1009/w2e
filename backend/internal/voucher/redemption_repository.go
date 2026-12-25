@@ -26,10 +26,11 @@ func (r *PostgresRepo) redemption(ctx context.Context, tx pgx.Tx, userID, key st
 	return redemption, err == nil, err
 }
 
-// lockVisible returns a voucher users can currently redeem and stops operators from
-// editing or deactivating its campaign until tx ends. Redemptions share the lock.
-func (r *PostgresRepo) lockVisible(ctx context.Context, tx pgx.Tx, id string) (Voucher, error) {
-	rows, err := tx.Query(ctx, selectVisible+" AND v.id = $1 FOR SHARE OF v", id)
+// lockVisible returns a voucher users can currently redeem, with how often userID
+// already did. It stops operators from editing or deactivating its campaign until tx
+// ends. Redemptions share the lock.
+func (r *PostgresRepo) lockVisible(ctx context.Context, tx pgx.Tx, userID, id string) (Voucher, error) {
+	rows, err := tx.Query(ctx, selectVisible+" AND v.id = $2 FOR SHARE OF v", userID, id)
 	if err != nil {
 		return Voucher{}, err
 	}

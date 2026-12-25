@@ -207,6 +207,9 @@ in the Google Cloud console, for each address the pages run on:
 - **Stock:** pages show how many codes are left and redeemed, never the saved codes.
 - **Cost per code:** optional, in whole VND, what the pilot pays the partner for each
   redeemed code. The report uses it for reward cost.
+- **Limit per user:** optional, 1 to 1,000 redemptions per user over the whole campaign.
+  A new campaign suggests 1; empty means no limit. Lowering it only blocks further
+  redemptions.
 - **Users:** search by email, name or user ID. A user's page shows their balance,
   points history, redeemed vouchers with codes, and step flags. Operators can review
   each flag there, as with the flag endpoints below.
@@ -317,7 +320,9 @@ invalid value returns `400 invalid_request`.
       "valid_days": 30,
       "image_url": null,
       "ends_at": null,
-      "available": true
+      "available": true,
+      "limit_per_user": 1,
+      "redeemed_count": 0
     }
   ],
   "next_cursor": null
@@ -327,6 +332,9 @@ invalid value returns `400 invalid_request`.
 `GET /api/v1/vouchers/{id}` returns one voucher in the same shape, or
 `404 voucher_not_found`. `valid_days` counts from redemption. `available` is
 `false` when every code is assigned; these endpoints never return codes or stock counts.
+`limit_per_user` is how many times one user can redeem the voucher over the whole
+campaign, or `null` for no limit. `redeemed_count` is how many times the signed-in
+user already has; it can exceed a limit that was lowered later.
 
 ### Redeeming a voucher
 
@@ -345,7 +353,7 @@ nothing.
 `points_price` is the price the user saw. `idempotency_key` is a lowercase UUID
 the app creates once per redemption the user confirms. After a timeout or a lost
 response, send the same request again: it returns the original redemption, even if
-the campaign has since ended or sold out.
+the campaign has since ended or sold out, or the user has reached the limit.
 
 ```json
 {
@@ -362,13 +370,13 @@ the campaign has since ended or sold out.
 | --- | --- | --- |
 | 400 | `invalid_request` | A field is missing, malformed or unknown |
 | 404 | `voucher_not_found` | The campaign does not exist or is not active now |
+| 409 | `redemption_limit_reached` | The user already redeemed it `limit_per_user` times |
 | 409 | `price_changed` | The voucher no longer costs `points_price` |
 | 409 | `insufficient_points` | The balance is lower than the price |
 | 409 | `sold_out` | No code is free |
 | 409 | `idempotency_conflict` | The key was used for another voucher or price |
 
-There is no limit on how many times one user can redeem a campaign. Never log
-voucher codes.
+Never log voucher codes.
 
 To add sample vouchers to a local database, run this after `make migrate`:
 

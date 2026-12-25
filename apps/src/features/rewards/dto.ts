@@ -16,6 +16,10 @@ export type Voucher = {
   ends_at: string | null;
   // False when every code has been handed out.
   available: boolean;
+  // How many times one user can redeem it over the whole campaign. Null means no limit.
+  limit_per_user: number | null;
+  // How many times the signed-in user already has. Can exceed a limit that was lowered.
+  redeemed_count: number;
 };
 
 export type VoucherQuery = {

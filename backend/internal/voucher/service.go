@@ -22,11 +22,12 @@ func NewService(repo *PostgresRepo, ledger Ledger) *Service {
 	return &Service{repo: repo, ledger: ledger}
 }
 
-// List returns a page of visible vouchers. Pass nil as after for the first page
-// and the returned next for the one after it; next is nil on the last page.
-func (s *Service) List(ctx context.Context, category Category, after *Position, limit int) (page []Voucher, next *Position, err error) {
+// List returns a page of visible vouchers as userID sees them. Pass nil as
+// after for the first page and the returned next for the one after it; next is nil on
+// the last page.
+func (s *Service) List(ctx context.Context, userID string, category Category, after *Position, limit int) (page []Voucher, next *Position, err error) {
 	// Read one extra voucher to learn whether another page follows.
-	page, err = s.repo.List(ctx, category, after, limit+1)
+	page, err = s.repo.List(ctx, userID, category, after, limit+1)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -39,6 +40,6 @@ func (s *Service) List(ctx context.Context, category Category, after *Position, 
 }
 
 // Get returns ErrNotFound for vouchers that users cannot see at the moment.
-func (s *Service) Get(ctx context.Context, id string) (Voucher, error) {
-	return s.repo.Get(ctx, id)
+func (s *Service) Get(ctx context.Context, userID, id string) (Voucher, error) {
+	return s.repo.Get(ctx, userID, id)
 }
