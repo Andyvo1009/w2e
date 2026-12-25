@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	authhandler "github.com/Andyvo1009/w2e/backend/internal/auth/handler"
 	"github.com/Andyvo1009/w2e/backend/internal/httpjson"
 	"github.com/Andyvo1009/w2e/backend/internal/ratelimit"
 	"github.com/go-chi/chi/v5"
@@ -50,6 +51,9 @@ type voucherResponse struct {
 	ImageURL    *string    `json:"image_url"`
 	EndsAt      *time.Time `json:"ends_at"`
 	Available   bool       `json:"available"`
+	// UserLimit is null when the user can redeem the voucher any number of times.
+	UserLimit *int32 `json:"limit_per_user"`
+	Redeemed  int    `json:"redeemed_count"`
 }
 
 type listResponse struct {
@@ -63,7 +67,8 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		httpjson.WriteError(w, http.StatusBadRequest, "invalid_request")
 		return
 	}
-	page, next, err := h.service.List(r.Context(), category, after, limit)
+	user, _ := authhandler.UserFromContext(r.Context())
+	page, next, err := h.service.List(r.Context(), user.ID, category, after, limit)
 	if err != nil {
 		httpjson.WriteError(w, http.StatusInternalServerError, "internal_error")
 		return
@@ -85,7 +90,8 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 		httpjson.WriteError(w, http.StatusNotFound, "voucher_not_found")
 		return
 	}
-	voucher, err := h.service.Get(r.Context(), id)
+	user, _ := authhandler.UserFromContext(r.Context())
+	voucher, err := h.service.Get(r.Context(), user.ID, id)
 	switch {
 	case errors.Is(err, ErrNotFound):
 		httpjson.WriteError(w, http.StatusNotFound, "voucher_not_found")
@@ -147,6 +153,8 @@ func toResponse(voucher Voucher) voucherResponse {
 		ValidDays:   voucher.ValidDays,
 		ImageURL:    voucher.ImageURL,
 		Available:   voucher.Available,
+		UserLimit:   voucher.UserLimit,
+		Redeemed:    voucher.Redeemed,
 	}
 	if voucher.EndsAt != nil {
 		endsAt := voucher.EndsAt.UTC()

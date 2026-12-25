@@ -8,7 +8,11 @@ import (
 	"net/url"
 	"os"
 	"testing"
+	"time"
 
+	authhandler "github.com/Andyvo1009/w2e/backend/internal/auth/handler"
+	authrepo "github.com/Andyvo1009/w2e/backend/internal/auth/repository"
+	authservice "github.com/Andyvo1009/w2e/backend/internal/auth/service"
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
@@ -52,6 +56,7 @@ type campaign struct {
 	inactive       bool
 	startsIn, ends string // PostgreSQL intervals from now
 	codes          []bool // one per code; true means assigned
+	limit          int32  // redemptions per user; 0 means unlimited
 }
 
 func createCampaign(t *testing.T, pool *pgxpool.Pool, partnerID string, c campaign) string {
@@ -61,10 +66,10 @@ func createCampaign(t *testing.T, pool *pgxpool.Pool, partnerID string, c campai
 	}
 	var id string
 	require.NoError(t, pool.QueryRow(t.Context(), `
-		INSERT INTO voucher_campaigns (partner_id, title, category, points_price, terms, valid_days, active, starts_at, ends_at)
-		VALUES ($1, 'Test voucher', $2, $3, 'Test terms', 30, $4, NOW() + $5::text::interval, NOW() + NULLIF($6::text, '')::interval)
+		INSERT INTO voucher_campaigns (partner_id, title, category, points_price, terms, valid_days, active, starts_at, ends_at, limit_per_user)
+		VALUES ($1, 'Test voucher', $2, $3, 'Test terms', 30, $4, NOW() + $5::text::interval, NOW() + NULLIF($6::text, '')::interval, NULLIF($7::integer, 0))
 		RETURNING id::text
-	`, partnerID, string(c.category), c.price, !c.inactive, c.startsIn, c.ends).Scan(&id))
+	`, partnerID, string(c.category), c.price, !c.inactive, c.startsIn, c.ends, c.limit).Scan(&id))
 	for i, assigned := range c.codes {
 		_, err := pool.Exec(t.Context(), `
 			INSERT INTO voucher_codes (campaign_id, code, assigned_at)
@@ -73,6 +78,23 @@ func createCampaign(t *testing.T, pool *pgxpool.Pool, partnerID string, c campai
 		require.NoError(t, err)
 	}
 	return id
+}
+
+// signedInRouter serves the voucher routes and returns an access token for userID.
+func signedInRouter(t *testing.T, pool *pgxpool.Pool, userID string) (http.Handler, string) {
+	t.Helper()
+	const secret = "voucher-test-secret-with-32-characters"
+	var sessionID string
+	require.NoError(t, pool.QueryRow(t.Context(), `
+		INSERT INTO auth_sessions (id, user_id, refresh_hash, expires_at)
+		VALUES (gen_random_uuid(), $1, $2, NOW() + INTERVAL '1 hour') RETURNING id::text
+	`, userID, []byte(userID)).Scan(&sessionID))
+	token, err := authservice.NewTokenManager(secret, time.Hour).Issue(userID, sessionID)
+	require.NoError(t, err)
+	router := chi.NewRouter()
+	router.Use(authhandler.New(authservice.New(authrepo.New(pool), secret, nil), false, nil).RequireAuth)
+	NewHandler(newService(pool)).Register(router)
+	return router, token
 }
 
 func TestCatalog(t *testing.T) {
@@ -89,12 +111,13 @@ func TestCatalog(t *testing.T) {
 		"ended":       createCampaign(t, pool, partnerID, campaign{category: CategoryCoffee, price: base + 1, ends: "-1 hour", codes: []bool{false}}),
 	}
 
-	router := chi.NewRouter()
-	NewHandler(NewService(NewPostgresRepo(pool), nil)).Register(router)
+	router, token := signedInRouter(t, pool, createWalker(t, pool, 0))
 	get := func(path string, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		res := httptest.NewRecorder()
-		router.ServeHTTP(res, httptest.NewRequest(http.MethodGet, path, nil))
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		router.ServeHTTP(res, req)
 		require.Equalf(t, status, res.Code, "%s: %s", path, res.Body)
 		return res
 	}

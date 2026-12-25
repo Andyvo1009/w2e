@@ -12,6 +12,8 @@ import (
 var (
 	ErrInsufficientPoints = errors.New("not enough points")
 	ErrSoldOut            = errors.New("no voucher codes left")
+	// ErrLimitReached means the user has no redemptions of this voucher left.
+	ErrLimitReached = errors.New("redemption limit reached")
 	// ErrPriceChanged means the voucher no longer costs what the user agreed to.
 	ErrPriceChanged = errors.New("voucher price changed")
 	// ErrIdempotencyConflict means the key was already used for a different redemption.
@@ -42,7 +44,8 @@ type Redemption struct {
 //
 // Locks are always taken in the same order: wallet, campaign, code. Holding the
 // wallet first makes a concurrent retry wait for the original and then find it,
-// even when the original took the last code.
+// even when the original took the last code. It also makes one user's redemptions run
+// one after the other, so together they cannot exceed the limit per user.
 func (s *Service) Redeem(ctx context.Context, userID string, request RedeemRequest) (Redemption, error) {
 	tx, err := s.repo.Begin(ctx)
 	if err != nil {
@@ -65,9 +68,12 @@ func (s *Service) Redeem(ctx context.Context, userID string, request RedeemReque
 		return existing, nil
 	}
 
-	voucher, err := s.repo.lockVisible(ctx, tx, request.VoucherID)
+	voucher, err := s.repo.lockVisible(ctx, tx, userID, request.VoucherID)
 	if err != nil {
 		return Redemption{}, err
+	}
+	if voucher.limitReached() {
+		return Redemption{}, ErrLimitReached
 	}
 	if voucher.PointsPrice != request.PointsPrice {
 		return Redemption{}, ErrPriceChanged

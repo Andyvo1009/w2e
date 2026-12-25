@@ -6,6 +6,7 @@ import { useAuth } from '@/features/auth/session-context';
 
 import { fetchVoucher } from './api';
 import type { Voucher } from './dto';
+import { limitReached } from './format';
 import { readRewardGoal, writeRewardGoal } from './reward-goal-store';
 
 // Whether this voucher is the one the user is saving for. Null until it is known.
@@ -56,7 +57,14 @@ export function useRewardGoal(): RewardGoalState {
       }
       try {
         const voucher = await fetchVoucher(id, abort.signal);
-        if (!abort.signal.aborted) setState({ status: 'ready', voucher });
+        if (abort.signal.aborted) return;
+        // The user has no redemptions left, so there is nothing to save for.
+        if (limitReached(voucher)) {
+          await writeRewardGoal(userID, null);
+          setState({ status: 'none' });
+          return;
+        }
+        setState({ status: 'ready', voucher });
       } catch (error) {
         if (abort.signal.aborted) return;
         // The campaign ended, so there is nothing left to save for.

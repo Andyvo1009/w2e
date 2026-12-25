@@ -53,6 +53,7 @@ func TestCampaignDetailsValidation(t *testing.T) {
 		{"valid", func(*CampaignDetails) {}, nil},
 		{"limits", func(d *CampaignDetails) {
 			d.Title, d.PointsPrice, d.ValidDays = strings.Repeat("ề", 100), 1_000_000, 3650
+			d.UserLimit = new(int32(1000))
 			d.ImageURL = text("https://example.com/a.jpg")
 		}, nil},
 		{"blank title", func(d *CampaignDetails) { d.Title = " " }, InvalidFieldsError{FieldTitle}},
@@ -61,6 +62,8 @@ func TestCampaignDetailsValidation(t *testing.T) {
 		{"free", func(d *CampaignDetails) { d.PointsPrice = 0 }, InvalidFieldsError{FieldPointsPrice}},
 		{"insecure image", func(d *CampaignDetails) { d.ImageURL = text("http://example.com/a.jpg") }, InvalidFieldsError{FieldImageURL}},
 		{"ends at its start", func(d *CampaignDetails) { d.EndsAt = &d.StartsAt }, InvalidFieldsError{FieldEndsAt}},
+		{"no redemptions per user", func(d *CampaignDetails) { d.UserLimit = new(int32(0)) }, InvalidFieldsError{FieldUserLimit}},
+		{"too many redemptions per user", func(d *CampaignDetails) { d.UserLimit = new(int32(1001)) }, InvalidFieldsError{FieldUserLimit}},
 		{"empty", func(d *CampaignDetails) { *d = CampaignDetails{} },
 			InvalidFieldsError{FieldTitle, FieldCategory, FieldPointsPrice, FieldTerms, FieldValidDays, FieldStartsAt}},
 	}
@@ -116,6 +119,7 @@ func TestCampaignLifecycle(t *testing.T) {
 	pool := testPool(t)
 	service := adminService(pool)
 	partnerID, id := createPartner(t, pool), uuid.New().String()
+	walker := createWalker(t, pool, 0)
 	details := validDetails()
 
 	assert.Equal(t, InvalidFieldsError{FieldPartner}, service.CreateCampaign(ctx, id, "", details))
@@ -129,14 +133,14 @@ func TestCampaignLifecycle(t *testing.T) {
 	campaign, err := service.Campaign(ctx, id)
 	require.NoError(t, err)
 	assert.False(t, campaign.Active)
-	_, err = service.Get(ctx, id)
+	_, err = service.Get(ctx, walker, id)
 	assert.ErrorIs(t, err, ErrNotFound, "users should not see a new campaign")
 
 	require.NoError(t, service.SetActive(ctx, id, true))
 	endsAt := time.Now().Add(time.Hour).Truncate(time.Second)
 	details.PointsPrice, details.EndsAt = 1200, &endsAt
 	require.NoError(t, service.UpdateCampaign(ctx, id, details))
-	visible, err := service.Get(ctx, id)
+	visible, err := service.Get(ctx, walker, id)
 	require.NoError(t, err)
 	assert.EqualValues(t, 1200, visible.PointsPrice)
 	assert.True(t, endsAt.Equal(*visible.EndsAt))
@@ -145,7 +149,7 @@ func TestCampaignLifecycle(t *testing.T) {
 	details.Title = ""
 	assert.Equal(t, InvalidFieldsError{FieldTitle}, service.UpdateCampaign(ctx, id, details))
 	require.NoError(t, service.SetActive(ctx, id, false))
-	_, err = service.Get(ctx, id)
+	_, err = service.Get(ctx, walker, id)
 	assert.ErrorIs(t, err, ErrNotFound, "a deactivated campaign should disappear")
 
 	for _, missing := range []string{uuid.New().String(), "x"} {
