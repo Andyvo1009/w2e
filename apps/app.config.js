@@ -5,6 +5,7 @@ module.exports = ({ config }) => {
   const iosClientID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
   const iosBundleIdentifier = process.env.IOS_BUNDLE_IDENTIFIER;
   const androidPackage = process.env.ANDROID_PACKAGE;
+  const googleMapsKey = process.env.GOOGLE_MAPS_ANDROID_API_KEY;
 
   return {
     ...config,
@@ -13,7 +14,11 @@ module.exports = ({ config }) => {
       ...config.android,
       adaptiveIcon: { ...config.android?.adaptiveIcon, backgroundColor: palette.canvas },
       ...(androidPackage && { package: androidPackage }),
+      // Expo writes the key to the Android manifest and leaves this part out of the config inside the app.
+      ...(googleMapsKey && { config: { ...config.android?.config, googleMaps: { apiKey: googleMapsKey } } }),
     },
+    // Google Maps closes an Android app without a key, so the app checks this before it shows a map.
+    extra: { ...config.extra, hasAndroidMap: Boolean(googleMapsKey) },
     plugins: [
       ...(config.plugins ?? []).map((plugin) => (
         Array.isArray(plugin) && plugin[0] === 'expo-splash-screen'

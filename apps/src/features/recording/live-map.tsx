@@ -9,9 +9,7 @@ export type LiveMapProps = {
   covered?: { top: number; bottom: number };
 };
 
-export const hasMap = false;
-
-// Android has no map yet, for the reason in route-map.tsx. iOS uses live-map.ios.tsx.
+// Web has no map. iOS and Android use live-map.native.tsx.
 export function LiveMap(props: LiveMapProps) {
   void props;
   return null;

@@ -4,7 +4,7 @@ import { palette, size } from '@/styles/tokens';
 
 import type { TrackPoint } from './types';
 
-// Only for the iOS maps: see route-map.tsx.
+// Only inside a map: see has-map.ts.
 export function RouteLines({ lines }: { lines: TrackPoint[][] }) {
   return lines.map((line) => (
     <Polyline
