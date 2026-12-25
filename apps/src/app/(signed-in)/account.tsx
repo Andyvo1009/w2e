@@ -9,11 +9,13 @@ import { Group, Row } from '@/components/group';
 import { Sheet } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
 import { connectStepSource } from '@/features/activity/step-source';
-import type { AuthUser } from '@/features/auth/dto';
+import type { AuthUser, SignInProvider } from '@/features/auth/dto';
 import { consentLabel, HealthConsentForm } from '@/features/auth/health-consent-form';
 import { DeleteAccountForm, GoalForm, NameForm } from '@/features/auth/profile-forms';
 import { useAuth } from '@/features/auth/session-context';
+import { AddSignInMethod, methodNames, SignInMethodsGroup } from '@/features/auth/sign-in-methods';
 import { useHealthConsent } from '@/features/auth/use-health-consent';
+import { useSignInMethods } from '@/features/auth/use-sign-in-methods';
 import { uploadLabel, UploadSettings } from '@/features/recording/upload-consent-form';
 import { useUploadConsent } from '@/features/recording/use-upload-consent';
 import { HelpGroup } from '@/features/support/help-group';
@@ -23,7 +25,9 @@ import { screenStyles } from '@/styles/screens';
 
 const numberFormat = new Intl.NumberFormat('vi-VN');
 
-type SheetName = 'name' | 'goal' | 'steps' | 'uploads' | 'delete';
+type SheetName = 'name' | 'goal' | 'steps' | 'uploads' | 'delete' | SignInProvider;
+
+const providers = Object.keys(methodNames) as SignInProvider[];
 
 export default function AccountScreen() {
   const { session } = useAuth();
@@ -37,6 +41,7 @@ function Account({ user }: { user: AuthUser }) {
   const { sheet } = useLocalSearchParams<{ sheet?: SheetName }>();
   const consent = useHealthConsent();
   const uploads = useUploadConsent(user.id);
+  const methods = useSignInMethods();
   const [pending, setPending] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState('');
@@ -94,6 +99,7 @@ function Account({ user }: { user: AuthUser }) {
           <Row label="Sao lưu buổi tập" detail="Lưu đường đi vào tài khoản" value={uploadLabel(uploads)} disabled={signingOut} onPress={() => open('uploads')} />
           <Row label="Vị trí" detail="Chỉ lưu khi bạn ghi buổi tập" value="Cài đặt" onPress={() => void Linking.openSettings()} />
         </Group>
+        <SignInMethodsGroup feed={methods} disabled={signingOut} onAdd={open} />
         <HelpGroup />
         <Group title="Tài khoản">
           <Row label={signingOut ? 'Đang đăng xuất…' : 'Đăng xuất'} opens={false} disabled={signingOut} onPress={() => void handleSignOut()} />
@@ -124,6 +130,16 @@ function Account({ user }: { user: AuthUser }) {
         onClose={close}>
         <UploadSettings feed={uploads} />
       </Sheet>
+      {providers.map((provider) => (
+        <Sheet
+          key={provider}
+          visible={sheet === provider}
+          title={`Thêm ${methodNames[provider]}`}
+          locked={pending}
+          onClose={close}>
+          <AddSignInMethod provider={provider} feed={methods} pending={pending} setPending={setPending} onDone={close} />
+        </Sheet>
+      ))}
       <Sheet
         visible={sheet === 'delete'}
         title="Xóa tài khoản?"
