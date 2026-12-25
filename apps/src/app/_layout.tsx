@@ -30,7 +30,8 @@ function Routes() {
   const signedIn = session !== null;
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    // iOS reads the status bar color from here, not from StatusBar. Without it, dark mode gives white icons.
+    <Stack screenOptions={{ headerShown: false, statusBarStyle: 'dark' }}>
       <Stack.Protected guard={!signedIn || loading}>
         <Stack.Screen name="sign-in" />
         <Stack.Screen name="email-sign-in" />

@@ -1,25 +1,30 @@
 import { useRouter } from 'expo-router';
-import { type ReactNode, useEffect, useState } from 'react';
+import { SymbolView, type SymbolViewProps } from 'expo-symbols';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { useAuth } from '@/features/auth/session-context';
 import { controlStyles, textStyles } from '@/styles/components';
 import { screenStyles } from '@/styles/screens';
-import { palette } from '@/styles/tokens';
+import { palette, size } from '@/styles/tokens';
 
 import { Action, Heading, ProblemMessage, useAction } from './controls';
-import { linesToLatest, usableAccuracy } from './distance';
-import { activityName, formatDistance, formatDuration, spokenDuration } from './format';
+import { linesToLatest } from './distance';
+import { activityName, activityTitle, formatDistance, formatDuration, spokenDuration } from './format';
 import { LiveMap } from './live-map';
 import { finishRecording, pauseRecording, resumeRecording, startRecording } from './recorder';
+import { SignalIcon } from './signal-icon';
 import { recordingStyles } from './styles';
 import { elapsedMs, type Position, type Recording, type RecordingKind } from './types';
 import { useActiveRecording } from './use-active-recording';
 import { useTrack } from './use-track';
 import { useWarmUp } from './use-warm-up';
 
-const signalLostAfter = 15_000;
+const kindIcon: Record<RecordingKind, SymbolViewProps['name']> = {
+  walk: { ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' },
+  run: { ios: 'figure.run', android: 'directions_run', web: 'directions_run' },
+};
 
 export function RecordingScreen() {
   const { state, reload } = useActiveRecording();
@@ -53,16 +58,13 @@ function Start({ searching, position }: { searching: boolean; position: Position
 
   return (
     <>
-      <Heading title="Ghi buổi tập" />
-      {searching && (
-        <>
-          <LiveMap lines={[]} place={position} live />
-          <ThemedText type="small" accessibilityLiveRegion="polite" style={textStyles.secondary}>{signalText(position, now)}</ThemedText>
-        </>
-      )}
+      <Heading title="Ghi buổi tập">
+        {searching && <SignalIcon last={position} now={now} />}
+      </Heading>
+      {searching && <LiveMap lines={[]} place={position} live />}
       <View accessibilityRole="radiogroup" style={recordingStyles.kinds}>
-        <KindOption label="Đi bộ" selected={kind === 'walk'} onPress={() => setKind('walk')} />
-        <KindOption label="Chạy bộ" selected={kind === 'run'} onPress={() => setKind('run')} />
+        <KindOption kind="walk" selected={kind === 'walk'} onPress={() => setKind('walk')} />
+        <KindOption kind="run" selected={kind === 'run'} onPress={() => setKind('run')} />
       </View>
       {problem && <ProblemMessage problem={problem} />}
       <Action
@@ -71,35 +73,23 @@ function Start({ searching, position }: { searching: boolean; position: Position
         label={busy ? 'Đang bắt đầu…' : 'Bắt đầu'}
         onPress={() => void run(async () => session ? startRecording(session.user.id, kind) : undefined)}
       />
-      <View style={[screenStyles.card, recordingStyles.card]}>
-        <ThemedText type="emphasis">Vị trí chỉ được lưu khi đang ghi</ThemedText>
-        <ThemedText type="small" style={textStyles.secondary}>
-          Walk &amp; Earn ghi quãng đường từ lúc bạn bấm bắt đầu, kể cả khi khóa màn hình, và tắt định vị khi bạn tạm dừng hoặc kết thúc.
-        </ThemedText>
-        <ThemedText type="small" style={textStyles.secondary}>
-          Khi màn hình này đang mở, ứng dụng tìm sẵn tín hiệu GPS nhưng không lưu vị trí của bạn.
-        </ThemedText>
-        <ThemedText type="small" style={textStyles.secondary}>
-          Bản ghi được lưu trên điện thoại này. Điểm của bạn vẫn tính theo số bước hằng ngày.
-        </ThemedText>
-      </View>
+      <ThemedText type="small" style={textStyles.secondary}>
+        Vị trí chỉ được lưu khi đang ghi, kể cả lúc khóa màn hình.
+      </ThemedText>
     </>
   );
 }
 
-function KindOption({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+function KindOption({ kind, selected, onPress }: { kind: RecordingKind; selected: boolean; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="radio"
+      accessibilityLabel={activityTitle[kind]}
       accessibilityState={{ checked: selected }}
       onPress={onPress}
-      style={({ pressed }) => [
-        controlStyles.button,
-        recordingStyles.kind,
-        selected ? controlStyles.primary : controlStyles.secondary,
-        pressed && controlStyles.pressed,
-      ]}>
-      <ThemedText type="smallBold" style={controlStyles.buttonText}>{label}</ThemedText>
+      style={({ pressed }) => [recordingStyles.kind, selected && recordingStyles.kindSelected, pressed && controlStyles.pressed]}>
+      <SymbolView name={kindIcon[kind]} tintColor={palette.forest} size={size.tabIcon} />
+      <ThemedText type="smallBold">{activityTitle[kind]}</ThemedText>
     </Pressable>
   );
 }
@@ -111,9 +101,8 @@ function Active({ recording, startedNear }: { recording: Recording; startedNear:
   const now = useNow(recording.status === 'recording');
   const { busy, problem, run } = useAction();
   const paused = recording.status === 'paused';
-  const name = activityName[recording.kind];
 
-  const finish = () => Alert.alert(`Kết thúc ${name}?`, 'Bạn không thể ghi tiếp sau khi kết thúc.', [
+  const finish = () => Alert.alert(`Kết thúc ${activityName[recording.kind]}?`, 'Bạn không thể ghi tiếp sau khi kết thúc.', [
     { text: 'Ghi tiếp', style: 'cancel' },
     {
       text: 'Kết thúc',
@@ -127,13 +116,14 @@ function Active({ recording, startedNear }: { recording: Recording; startedNear:
 
   return (
     <>
-      <Heading title={paused ? 'Đang tạm dừng' : `Đang ghi ${name}`} />
+      <Heading title={paused ? 'Đang tạm dừng' : activityTitle[recording.kind]}>
+        {!paused && <SignalIcon last={track?.last ?? startedNear} now={now} />}
+      </Heading>
       <LiveMap lines={track ? linesToLatest(track) : []} place={track?.latest ?? track?.last ?? startedNear} live={!paused} />
-      <Totals ms={elapsedMs(recording, now)} meters={track?.meters ?? 0}>
-        <ThemedText type="small" accessibilityLiveRegion="polite" style={recordingStyles.onForestMuted}>
-          {paused ? 'Định vị đang tắt.' : signalText(track?.last ?? null, now)}
-        </ThemedText>
-      </Totals>
+      <View style={recordingStyles.stats}>
+        <Total label="Thời gian" value={formatDuration(elapsedMs(recording, now))} spoken={spokenDuration(elapsedMs(recording, now))} />
+        <Total label="Quãng đường" value={formatDistance(track?.meters ?? 0)} />
+      </View>
       {paused && recording.interrupted && (
         <View style={[screenStyles.card, recordingStyles.card]}>
           <ThemedText accessibilityRole="alert">Bản ghi đã bị gián đoạn</ThemedText>
@@ -143,37 +133,28 @@ function Active({ recording, startedNear }: { recording: Recording; startedNear:
         </View>
       )}
       {problem && <ProblemMessage problem={problem} />}
-      <Action
-        primary
-        busy={busy}
-        label={paused ? 'Ghi tiếp' : 'Tạm dừng'}
-        onPress={() => void run(paused ? resumeRecording : pauseRecording)}
-      />
-      <Action busy={busy} label="Kết thúc" onPress={finish} />
+      <View style={recordingStyles.actions}>
+        <View style={recordingStyles.action}>
+          <Action busy={busy} label="Kết thúc" onPress={finish} />
+        </View>
+        <View style={recordingStyles.action}>
+          <Action
+            primary
+            busy={busy}
+            label={paused ? 'Ghi tiếp' : 'Tạm dừng'}
+            onPress={() => void run(paused ? resumeRecording : pauseRecording)}
+          />
+        </View>
+      </View>
     </>
   );
 }
 
-function signalText(last: Position | null, now: number) {
-  if (last === null || now - last.recordedAt > signalLostAfter) return 'Đang tìm tín hiệu GPS…';
-  if (last.accuracy === null || last.accuracy > usableAccuracy) return 'Tín hiệu GPS yếu. Quãng đường có thể thiếu.';
-  return 'Tín hiệu GPS tốt.';
-}
-
-function Totals({ ms, meters, children }: { ms: number; meters: number; children: ReactNode }) {
+function Total({ label, value, spoken = value }: { label: string; value: string; spoken?: string }) {
   return (
-    <View style={[screenStyles.card, recordingStyles.timer]}>
-      <View style={recordingStyles.stats}>
-        <View accessible accessibilityLabel={`Thời gian ${spokenDuration(ms)}`} style={recordingStyles.stat}>
-          <ThemedText type="small" style={recordingStyles.onForestMuted}>Thời gian</ThemedText>
-          <ThemedText type="title" numberOfLines={1} adjustsFontSizeToFit style={recordingStyles.onForest}>{formatDuration(ms)}</ThemedText>
-        </View>
-        <View accessible style={recordingStyles.stat}>
-          <ThemedText type="small" style={recordingStyles.onForestMuted}>Quãng đường</ThemedText>
-          <ThemedText type="title" numberOfLines={1} adjustsFontSizeToFit style={recordingStyles.onForest}>{formatDistance(meters)}</ThemedText>
-        </View>
-      </View>
-      {children}
+    <View accessible accessibilityLabel={`${label}: ${spoken}`} style={recordingStyles.stat}>
+      <ThemedText type="title" numberOfLines={1} adjustsFontSizeToFit style={recordingStyles.total}>{value}</ThemedText>
+      <ThemedText type="small" style={textStyles.secondary}>{label}</ThemedText>
     </View>
   );
 }

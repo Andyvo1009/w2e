@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
@@ -25,6 +25,7 @@ export default function SignInScreen() {
   const [error, setError] = useState<string | null>(null);
   const googleUnavailable = authUnavailableReason ?? googleUnavailableReason;
   const busy = loading || pending;
+  const statusBarStyle = lightStatusBar && width <= size.contentWidth ? 'light' : 'dark';
 
   async function attempt(action: () => Promise<void>) {
     setPending(true);
@@ -42,7 +43,8 @@ export default function SignInScreen() {
 
   return (
     <SafeAreaView edges={['bottom']} style={screenStyles.screen}>
-      <StatusBar style={lightStatusBar && width <= size.contentWidth ? 'light' : 'dark'} />
+      <Stack.Screen options={{ statusBarStyle }} />
+      <StatusBar style={statusBarStyle} />
       <ScrollView
         contentInsetAdjustmentBehavior="never"
         keyboardShouldPersistTaps="handled"
