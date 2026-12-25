@@ -27,6 +27,12 @@ type Store interface {
 	PendingAppleRevocations(ctx context.Context, retryAfter time.Duration, limit int) ([]AppleRevocation, error)
 	FinishAppleRevocation(ctx context.Context, id string) error
 
+	SignInMethods(ctx context.Context, userID string) ([]SignInMethod, error)
+	CheckRecentSignIn(ctx context.Context, session SessionRecord, window time.Duration) error
+	LinkIdentity(ctx context.Context, session SessionRecord, window time.Duration, identity Identity) error
+	LinkEmail(ctx context.Context, session SessionRecord, window time.Duration, email string, codeHash []byte, hashPassword func() (string, error)) error
+	RevokeUnusedAppleToken(ctx context.Context, identity Identity) error
+
 	UpdateProfile(ctx context.Context, userID, fullName string, dailyStepGoal *int32) (User, error)
 	CompleteOnboarding(ctx context.Context, userID string) (User, error)
 	HealthConsent(ctx context.Context, userID string) (HealthConsent, error)

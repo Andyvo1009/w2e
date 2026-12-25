@@ -31,11 +31,11 @@ func (r *Postgres) ConsumeEmailCode(ctx context.Context, email, purpose string, 
 	return consumeEmailCode(ctx, r.db, email, purpose, hash)
 }
 
-type emailCodeReader interface {
+type rowQuerier interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 }
 
-func consumeEmailCode(ctx context.Context, db emailCodeReader, email, purpose string, hash []byte) error {
+func consumeEmailCode(ctx context.Context, db rowQuerier, email, purpose string, hash []byte) error {
 	var matched bool
 	err := db.QueryRow(ctx, `
 		UPDATE auth_email_codes
@@ -44,6 +44,19 @@ func consumeEmailCode(ctx context.Context, db emailCodeReader, email, purpose st
 		RETURNING code_hash = $3
 	`, email, purpose, hash).Scan(&matched)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !matched) {
+		return service.ErrInvalidCode
+	}
+	return err
+}
+
+// claimEmailCode expires an accepted code. It fails if the code was replaced or if account
+// deletion removed it after it was accepted.
+func claimEmailCode(ctx context.Context, tx pgx.Tx, email, purpose string, hash []byte) error {
+	tag, err := tx.Exec(ctx, `
+		UPDATE auth_email_codes SET expires_at = NOW()
+		WHERE email = $1 AND purpose = $2 AND code_hash = $3 AND attempts_remaining = 0 AND expires_at > NOW()
+	`, email, purpose, hash)
+	if err == nil && tag.RowsAffected() == 0 {
 		return service.ErrInvalidCode
 	}
 	return err
