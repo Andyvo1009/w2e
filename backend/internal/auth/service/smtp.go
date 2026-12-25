@@ -61,7 +61,7 @@ func (s SMTPSender) SendCode(ctx context.Context, email, code string) error {
 	if err != nil {
 		return err
 	}
-	message := fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: Walk & Earn sign-in code\r\n\r\nYour sign-in code is %s. It expires in 10 minutes.\r\n", s.From, email, code)
+	message := fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: Dibo sign-in code\r\n\r\nYour sign-in code is %s. It expires in 10 minutes.\r\n", s.From, email, code)
 	if _, err := io.WriteString(writer, message); err != nil {
 		return err
 	}

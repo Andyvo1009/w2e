@@ -49,6 +49,7 @@ export const recordingStyles = StyleSheet.create({
 export const shareStyles = StyleSheet.create({
   frame: { borderRadius: radius.card, overflow: 'hidden' },
   card: { backgroundColor: palette.accent, padding: spacing.xl, gap: spacing.xl },
+  logo: { height: size.shareLogo, aspectRatio: size.logoRatio },
   route: { alignSelf: 'center' },
   stroke: { position: 'absolute', borderRadius: radius.round },
 });

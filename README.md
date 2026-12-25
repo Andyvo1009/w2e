@@ -1,4 +1,4 @@
-# Walk & Earn Vietnam
+# Dibo
 
 - [apps/](apps/) contains the Expo mobile app.
 - [backend/](backend/) contains the Go API.

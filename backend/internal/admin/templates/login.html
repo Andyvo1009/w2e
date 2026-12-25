@@ -2,7 +2,7 @@
 {{define "content"}}
 <div class="login">
   <h1>Trang vận hành</h1>
-  <p class="muted">Chỉ dành cho nhân viên vận hành Walk &amp; Earn.</p>
+  <p class="muted">Chỉ dành cho nhân viên vận hành Dibo.</p>
   {{with .Data.Error}}<p class="error" role="alert">{{.}}</p>{{end}}
   {{if .Data.GoogleClientID}}
   <div id="g_id_onload" data-client_id="{{.Data.GoogleClientID}}" data-login_uri="{{.Data.GoogleLoginURL}}" data-ux_mode="redirect" data-auto_prompt="false"></div>

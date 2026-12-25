@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "w2e",
+    "name": "Dibo",
     "slug": "w2e",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -10,7 +10,7 @@
     "ios": {
       "icon": "./assets/expo.icon",
       "infoPlist": {
-        "NSPhotoLibraryAddUsageDescription": "Walk & Earn lưu ảnh buổi tập vào Ảnh khi bạn chọn Lưu hình ảnh."
+        "NSPhotoLibraryAddUsageDescription": "Dibo lưu ảnh buổi tập vào Ảnh khi bạn chọn Lưu hình ảnh."
       }
     },
     "android": {
@@ -50,7 +50,7 @@
       [
         "@kingstinct/react-native-healthkit",
         {
-          "NSHealthShareUsageDescription": "Walk & Earn đọc số bước mỗi ngày để hiển thị tiến độ và tính điểm cho bạn.",
+          "NSHealthShareUsageDescription": "Dibo đọc số bước mỗi ngày để hiển thị tiến độ và tính điểm cho bạn.",
           "NSHealthUpdateUsageDescription": false,
           "background": false
         }
@@ -59,7 +59,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Walk & Earn hiện vị trí của bạn trên màn hình ghi và ghi lại quãng đường khi bạn bắt đầu một buổi đi bộ hoặc chạy bộ, và dừng khi bạn tạm dừng hoặc kết thúc.",
+          "locationWhenInUsePermission": "Dibo hiện vị trí của bạn trên màn hình ghi và ghi lại quãng đường khi bạn bắt đầu một buổi đi bộ hoặc chạy bộ, và dừng khi bạn tạm dừng hoặc kết thúc.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
           "motionUsagePermission": false,

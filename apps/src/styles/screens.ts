@@ -45,5 +45,9 @@ export const screenStyles = StyleSheet.create({
     justifyContent: 'center',
     zIndex: 1,
   },
-  splashContent: { alignItems: 'center', gap: spacing.lg },
+  splashContent: { alignItems: 'center' },
+  // As tall as the logo on the native splash screen, so the shoe print keeps its size.
+  splashLogo: { height: size.splashLogo, aspectRatio: size.logoRatio },
+  // Outside the layout, so the logo stays in the middle of the screen.
+  splashSpinner: { position: 'absolute', top: '100%', marginTop: spacing.lg },
 });

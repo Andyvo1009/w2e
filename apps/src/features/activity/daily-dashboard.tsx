@@ -22,7 +22,7 @@ const timeFormat = new Intl.DateTimeFormat('vi-VN', {
 
 // iOS never says that the user refused access, so an empty day has to mention it.
 const noStepsHint = Platform.select({
-  ios: 'Nếu bạn đã đi bộ, hãy mở ứng dụng Sức khỏe và kiểm tra Walk & Earn được phép đọc Bước.',
+  ios: 'Nếu bạn đã đi bộ, hãy mở ứng dụng Sức khỏe và kiểm tra Dibo được phép đọc Bước.',
   android: 'Nếu bạn đã đi bộ, hãy kiểm tra ứng dụng đếm bước của bạn đã chia sẻ dữ liệu với Health Connect.',
   default: 'Kéo xuống để đồng bộ lại sau khi bạn đi bộ.',
 });
@@ -72,8 +72,8 @@ function Problem({ feed: { state, refreshing, refresh, connect } }: { feed: Dail
         <Message
           title="Bước chân của bạn có giá trị"
           body={state.settings
-            ? 'Bạn đã từ chối quyền đọc số bước. Hãy mở Health Connect và cho phép Walk & Earn đọc Bước.'
-            : 'Kết nối dữ liệu bước chân để Walk & Earn ghi nhận các buổi đi bộ của bạn mỗi ngày.'}
+            ? 'Bạn đã từ chối quyền đọc số bước. Hãy mở Health Connect và cho phép Dibo đọc Bước.'
+            : 'Kết nối dữ liệu bước chân để Dibo ghi nhận các buổi đi bộ của bạn mỗi ngày.'}
           action={refreshing ? 'Đang kết nối…' : state.settings ? 'Mở Health Connect' : 'Kết nối dữ liệu sức khỏe'}
           busy={refreshing}
           onPress={connect}
@@ -83,7 +83,7 @@ function Problem({ feed: { state, refreshing, refresh, connect } }: { feed: Dail
       return (
         <Message
           title="Cần Health Connect"
-          body="Hãy cài đặt hoặc cập nhật Health Connect để Walk & Earn đọc được số bước của bạn."
+          body="Hãy cài đặt hoặc cập nhật Health Connect để Dibo đọc được số bước của bạn."
           action="Mở Google Play"
           busy={refreshing}
           onPress={connect}
@@ -93,7 +93,7 @@ function Problem({ feed: { state, refreshing, refresh, connect } }: { feed: Dail
       return (
         <Message
           title="Bạn chưa cho phép chia sẻ số bước"
-          body="Walk & Earn chỉ đọc và đồng bộ số bước sau khi bạn đồng ý. Bạn có thể rút lại đồng ý bất cứ lúc nào."
+          body="Dibo chỉ đọc và đồng bộ số bước sau khi bạn đồng ý. Bạn có thể rút lại đồng ý bất cứ lúc nào."
           action="Xem lựa chọn chia sẻ"
           onPress={() => router.navigate({ pathname: '/account', params: { sheet: 'steps' } })}
         />

@@ -86,7 +86,7 @@ function startLocation(kind: RecordingKind) {
     showsBackgroundLocationIndicator: true,
     foregroundService: {
       notificationTitle: kind === 'run' ? 'Đang ghi buổi chạy bộ' : 'Đang ghi buổi đi bộ',
-      notificationBody: 'Mở Walk & Earn để tạm dừng hoặc kết thúc.',
+      notificationBody: 'Mở Dibo để tạm dừng hoặc kết thúc.',
       notificationColor: palette.accent,
     },
   });

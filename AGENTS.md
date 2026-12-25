@@ -2,7 +2,7 @@
 
 ## 1. Project
 
-Walk & Earn Vietnam helps users build a walking habit, earn points from eligible steps, and redeem points for vouchers from local partners. The MVP goal is to validate that flow in a closed beta in Ho Chi Minh City.
+Dibo (formerly Walk & Earn Vietnam) helps users build a walking habit, earn points from eligible steps, and redeem points for vouchers from local partners. The MVP goal is to validate that flow in a closed beta in Ho Chi Minh City.
 
 - Mobile uses Expo, React Native, TypeScript, and Expo Router. The planned backend stack is Go with Chi and PostgreSQL accessed through pgx/pgxpool.
 - P0 covers account and consent flows, HealthKit on iOS, Health Connect on Android, step sync, earning and wallet, voucher redemption, pilot operations, and analytics. Use foreground sync on open or resume and provide manual refresh.

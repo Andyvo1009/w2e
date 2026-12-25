@@ -1,4 +1,4 @@
-# Walk & Earn Vietnam
+# Dibo (formerly Walk & Earn Vietnam)
 
 ## MVP implementation plan \| Epics, feature estimates and delivery roadmap
 

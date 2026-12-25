@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import type { Ref } from 'react';
 import { type HostInstance, View } from 'react-native';
 
@@ -27,7 +28,7 @@ export function ShareCard({ ref, activity, track, lines }: ShareCardProps) {
       accessibilityLabel={`Ảnh sẽ chia sẻ: ${title}, ${day}, ${formatDistance(track.meters)}, ${spokenDuration(activity.recordedMs)}`}
       style={shareStyles.frame}>
       <View ref={ref} collapsable={false} style={shareStyles.card}>
-        <ThemedText type="headline" allowFontScaling={false} style={textStyles.onDark}>Walk & Earn</ThemedText>
+        <Image source={require('@/assets/images/dibo-logo/dibo-logo-white.svg')} style={shareStyles.logo} />
         {lines.length > 0 && <RouteShape lines={lines} side={size.shareRoute} thickness={size.shareLine} color={palette.surface} />}
         <View>
           <ThemedText type="amount" allowFontScaling={false} style={textStyles.onDark}>{formatDistance(track.meters)}</ThemedText>

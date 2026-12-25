@@ -28,6 +28,10 @@ export const size = {
   tabBar: 62,
   thumbnail: 56,
   contentWidth: 480,
+  // Width divided by height of the Dibo logo.
+  logoRatio: 473 / 240,
+  splashLogo: 96,
+  shareLogo: 44,
   welcomeHero: 280,
   homeHero: 320,
   voucherHero: 290,

@@ -105,7 +105,7 @@ function Account({ user }: { user: AuthUser }) {
       <Sheet
         visible={sheet === 'steps'}
         title="Bước chân của bạn có giá trị"
-        subtitle="Walk & Earn xin phép dùng số bước mỗi ngày của bạn. Bạn có thể rút lại đồng ý bất cứ lúc nào."
+        subtitle="Dibo xin phép dùng số bước mỗi ngày của bạn. Bạn có thể rút lại đồng ý bất cứ lúc nào."
         locked={consent.saving}
         onClose={close}>
         <HealthConsentForm feed={consent} onSaved={handleConsent} onClose={close} />
