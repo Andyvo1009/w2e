@@ -1,5 +1,5 @@
 export const apiURL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '');
-const timeout = 12_000;
+const defaultTimeout = 12_000;
 
 // Release builds only talk to an HTTPS API; development builds may use a local HTTP server.
 export const hasAPI = Boolean(apiURL && (__DEV__ || apiURL.startsWith('https://')));
@@ -29,7 +29,7 @@ export const refreshEarly = 60_000;
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 // A fixed path, or segments such as ['vouchers', id]. The client encodes each segment.
 type Path = string | string[];
-type Send = <Res>(method: Method, url: string, body?: unknown, signal?: AbortSignal) => Promise<Res>;
+type Send = <Res>(method: Method, url: string, body?: unknown, signal?: AbortSignal, timeout?: number) => Promise<Res>;
 
 // One function per kind of call. Name the response DTO first and the request DTO second:
 //   api.get<VoucherPage, VoucherQuery>('vouchers', signal, query)
@@ -39,9 +39,9 @@ function createCalls(send: Send) {
     // Reads a resource or a list. Null and undefined query values are left out.
     get: <Res, Query extends object = never>(path: Path, signal?: AbortSignal, query?: Query) =>
       send<Res>('GET', buildURL(path, query), undefined, signal),
-    // Creates a resource or runs an action.
-    post: <Res, Req>(path: Path, body: Req, signal?: AbortSignal) =>
-      send<Res>('POST', buildURL(path), body, signal),
+    // Creates a resource or runs an action. A large body can get more time than usual.
+    post: <Res, Req>(path: Path, body: Req, signal?: AbortSignal, timeout?: number) =>
+      send<Res>('POST', buildURL(path), body, signal, timeout),
     // Updates a resource.
     put: <Res, Req>(path: Path, body: Req, signal?: AbortSignal) =>
       send<Res>('PUT', buildURL(path), body, signal),
@@ -54,7 +54,7 @@ function createCalls(send: Send) {
 // Calls as the signed-in user.
 export const api = createCalls(sendSignedIn);
 // Calls that work without a session, such as signing in.
-export const publicAPI = createCalls((method, url, body, signal) => send(method, url, { body, signal }));
+export const publicAPI = createCalls((method, url, body, signal, timeout) => send(method, url, { body, signal, timeout }));
 
 function buildURL(path: Path, query: object = {}) {
   const url = typeof path === 'string' ? path : path.map(encodeURIComponent).join('/');
@@ -66,7 +66,7 @@ function buildURL(path: Path, query: object = {}) {
 
 // Refreshes a session that is about to expire. A 401 response refreshes it once and
 // retries, so callers only see the error if the session cannot be restored.
-async function sendSignedIn<Res>(method: Method, url: string, body?: unknown, signal?: AbortSignal): Promise<Res> {
+async function sendSignedIn<Res>(method: Method, url: string, body?: unknown, signal?: AbortSignal, timeout?: number): Promise<Res> {
   const expiring = session?.current();
   if (expiring && Date.now() + refreshEarly >= expiring.expiresAt) await session?.refresh();
   const active = session?.current();
@@ -74,7 +74,7 @@ async function sendSignedIn<Res>(method: Method, url: string, body?: unknown, si
   // The session could not be refreshed, so callers handle this like any lost connection.
   if (Date.now() >= active.expiresAt) throw new Error('The session could not be confirmed');
   try {
-    return await send<Res>(method, url, { body, signal, accessToken: active.accessToken });
+    return await send<Res>(method, url, { body, signal, timeout, accessToken: active.accessToken });
   } catch (error) {
     if (!(error instanceof ApiError && error.status === 401)) throw error;
     // Another call may have refreshed the session already.
@@ -82,7 +82,7 @@ async function sendSignedIn<Res>(method: Method, url: string, body?: unknown, si
     const restored = session?.current();
     // Never repeat a call as a different user.
     if (!restored || restored.accessToken === active.accessToken || restored.userID !== active.userID) throw error;
-    return send<Res>(method, url, { body, signal, accessToken: restored.accessToken });
+    return send<Res>(method, url, { body, signal, timeout, accessToken: restored.accessToken });
   }
 }
 
@@ -91,7 +91,7 @@ async function sendSignedIn<Res>(method: Method, url: string, body?: unknown, si
 async function send<Res>(
   method: Method,
   url: string,
-  { body, signal, accessToken }: { body?: unknown; signal?: AbortSignal; accessToken?: string },
+  { body, signal, timeout = defaultTimeout, accessToken }: { body?: unknown; signal?: AbortSignal; timeout?: number; accessToken?: string },
 ): Promise<Res> {
   if (!hasAPI) throw new Error('Missing or insecure EXPO_PUBLIC_API_URL');
 

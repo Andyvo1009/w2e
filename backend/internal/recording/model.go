@@ -13,7 +13,18 @@ var (
 	ErrNotFound   = errors.New("recording not found")
 	ErrInvalid    = errors.New("invalid recording")
 	ErrIDConflict = errors.New("recording id belongs to another account")
+	// ErrConsentRequired means the user has not agreed to upload recordings.
+	ErrConsentRequired       = errors.New("recording consent required")
+	ErrInvalidConsentVersion = errors.New("invalid recording consent version")
 )
+
+// Consent is the user's choice about uploading recordings: not_set, granted, denied
+// or revoked. PolicyVersion says which description of the upload they agreed to.
+type Consent struct {
+	Status        string     `json:"status"`
+	PolicyVersion *int       `json:"policy_version"`
+	UpdatedAt     *time.Time `json:"updated_at"`
+}
 
 type Kind string
 
@@ -29,7 +40,7 @@ const (
 	QualityGood Quality = "good"
 	QualityFair Quality = "fair"
 	QualityPoor Quality = "poor"
-	QualityNone Quality = "none" // fewer than two usable points: no route or distance
+	QualityNone Quality = "none" // no move between usable points: no route or distance
 )
 
 // Point is one location fix from the device.
@@ -51,7 +62,10 @@ type Upload struct {
 	Kind      Kind
 	StartedAt time.Time
 	EndedAt   time.Time
-	Points    []Point
+	// ActiveSeconds is the app's timer, pauses left out. Nil means from each
+	// segment's first point to its last.
+	ActiveSeconds *int
+	Points        []Point
 }
 
 // Summary is what remains of a recording after its route is deleted.

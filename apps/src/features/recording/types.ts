@@ -1,5 +1,24 @@
 export type RecordingKind = 'walk' | 'run';
 
+export type UploadState =
+  // Never sent, and stays on this phone.
+  | 'kept'
+  // Finished, but it is not known yet whether the user had agreed to uploads by then.
+  | 'new'
+  | 'pending'
+  | 'uploaded'
+  // The server refused it, or the user withdrew before the upload was confirmed. The server may have it.
+  | 'stopped';
+
+// What the server returned for a recording that is not on this phone.
+export type SavedCopy = {
+  meters: number;
+  // The server deletes the route when its retention ends, and has none when there was no move.
+  route: 'stored' | 'none' | 'deleted';
+  // Empty until the recording is opened.
+  lines: TrackPoint[][];
+};
+
 export type Recording = {
   id: string;
   kind: RecordingKind;
@@ -10,6 +29,9 @@ export type Recording = {
   // Time in finished segments, and when the current one started. All times are epoch milliseconds.
   recordedMs: number;
   segmentStartedAt: number | null;
+  upload: UploadState;
+  // Only for a recording that is not on this phone.
+  saved?: SavedCopy;
 };
 
 export type TrackPoint = {

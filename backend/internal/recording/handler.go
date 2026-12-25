@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	authhandler "github.com/Andyvo1009/w2e/backend/internal/auth/handler"
+	"github.com/Andyvo1009/w2e/backend/internal/auth/service"
 	"github.com/Andyvo1009/w2e/backend/internal/httpjson"
 	"github.com/Andyvo1009/w2e/backend/internal/ratelimit"
 	"github.com/go-chi/chi/v5"
@@ -21,6 +22,9 @@ const (
 	maxUploadSize   = 2 << 20
 	defaultPageSize = 20
 	maxPageSize     = 50
+	// uploadTime replaces the server's shorter timeouts, so a long recording can
+	// arrive over a slow mobile connection.
+	uploadTime = time.Minute
 )
 
 type Handler struct {
@@ -36,6 +40,8 @@ func (h *Handler) Register(r chi.Router) {
 	r.Get("/recordings", h.list)
 	r.Get("/recordings/{id}", h.get)
 	r.Delete("/recordings/{id}", h.remove)
+	r.Get("/me/recording-consent", h.consent)
+	r.Put("/me/recording-consent", h.updateConsent)
 }
 
 type pointRequest struct {
@@ -50,11 +56,13 @@ type pointRequest struct {
 }
 
 type uploadRequest struct {
-	ID        string         `json:"id"`
-	Kind      Kind           `json:"kind"`
-	StartedAt time.Time      `json:"started_at"`
-	EndedAt   time.Time      `json:"ended_at"`
-	Points    []pointRequest `json:"points"`
+	ID        string    `json:"id"`
+	Kind      Kind      `json:"kind"`
+	StartedAt time.Time `json:"started_at"`
+	EndedAt   time.Time `json:"ended_at"`
+	// ActiveSeconds is the app's timer, pauses left out; omitted means from the points.
+	ActiveSeconds *int           `json:"active_seconds"`
+	Points        []pointRequest `json:"points"`
 }
 
 type summaryResponse struct {
@@ -63,7 +71,7 @@ type summaryResponse struct {
 	StartedAt       time.Time `json:"started_at"`
 	EndedAt         time.Time `json:"ended_at"`
 	DurationSeconds int64     `json:"duration_seconds"` // from started_at to ended_at, pauses included
-	ActiveSeconds   int32     `json:"active_seconds"`   // each segment's first to last point, pauses left out
+	ActiveSeconds   int32     `json:"active_seconds"`   // pauses left out
 	MovingSeconds   int32     `json:"moving_seconds"`
 	DistanceMeters  int32     `json:"distance_meters"`
 	Quality         Quality   `json:"quality"`
@@ -80,12 +88,16 @@ type recordingResponse struct {
 }
 
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
+	// Test recorders do not support deadlines; the server's own timeouts then stay.
+	deadlines, now := http.NewResponseController(w), time.Now()
+	_ = deadlines.SetReadDeadline(now.Add(uploadTime))
+	_ = deadlines.SetWriteDeadline(now.Add(uploadTime + 30*time.Second))
 	var request uploadRequest
 	if !httpjson.ReadLimit(w, r, &request, maxUploadSize) || request.StartedAt.IsZero() || request.EndedAt.IsZero() {
 		httpjson.WriteError(w, http.StatusBadRequest, "invalid_request")
 		return
 	}
-	upload := Upload{ID: request.ID, Kind: request.Kind, StartedAt: request.StartedAt, EndedAt: request.EndedAt}
+	upload := Upload{ID: request.ID, Kind: request.Kind, StartedAt: request.StartedAt, EndedAt: request.EndedAt, ActiveSeconds: request.ActiveSeconds}
 	for _, p := range request.Points {
 		if p.RecordedAt.IsZero() || p.Latitude == nil || p.Longitude == nil || p.AccuracyMeters == nil {
 			httpjson.WriteError(w, http.StatusBadRequest, "invalid_request")
@@ -106,6 +118,8 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, ErrInvalid):
 		httpjson.WriteError(w, http.StatusBadRequest, "invalid_request")
+	case errors.Is(err, ErrConsentRequired):
+		httpjson.WriteError(w, http.StatusForbidden, "consent_required")
 	case errors.Is(err, ErrIDConflict):
 		httpjson.WriteError(w, http.StatusConflict, "idempotency_conflict")
 	case err != nil:
@@ -178,6 +192,39 @@ func (h *Handler) remove(w http.ResponseWriter, r *http.Request) {
 		httpjson.WriteError(w, http.StatusInternalServerError, "internal_error")
 	default:
 		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func (h *Handler) consent(w http.ResponseWriter, r *http.Request) {
+	user, _ := authhandler.UserFromContext(r.Context())
+	consent, err := h.service.Consent(r.Context(), user.ID)
+	writeConsent(w, consent, err)
+}
+
+func (h *Handler) updateConsent(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Granted       *bool `json:"granted"`
+		PolicyVersion *int  `json:"policy_version"`
+	}
+	if !httpjson.Read(w, r, &request) || request.Granted == nil {
+		httpjson.WriteError(w, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	user, _ := authhandler.UserFromContext(r.Context())
+	consent, err := h.service.UpdateConsent(r.Context(), user.ID, *request.Granted, request.PolicyVersion)
+	writeConsent(w, consent, err)
+}
+
+func writeConsent(w http.ResponseWriter, consent Consent, err error) {
+	switch {
+	case errors.Is(err, ErrInvalidConsentVersion):
+		httpjson.WriteError(w, http.StatusBadRequest, "invalid_consent_version")
+	case errors.Is(err, service.ErrInvalidSession):
+		httpjson.WriteError(w, http.StatusUnauthorized, "invalid_session")
+	case err != nil:
+		httpjson.WriteError(w, http.StatusInternalServerError, "internal_error")
+	default:
+		httpjson.Write(w, http.StatusOK, consent)
 	}
 }
 

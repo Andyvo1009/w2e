@@ -158,7 +158,7 @@ function Controls({ recording, elapsed, meters, signal }: { recording: Recording
       style: 'destructive',
       onPress: () => void run(async () => {
         const finished = await finishRecording();
-        if (finished) router.replace({ pathname: '/activities/[id]', params: { id: finished.id } });
+        if (finished) router.replace({ pathname: '/activities/[id]', params: { id: finished.id, finished: '1' } });
       }),
     },
   ]);

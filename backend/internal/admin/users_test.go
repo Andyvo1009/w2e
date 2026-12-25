@@ -163,7 +163,10 @@ func TestUserPageShowsGPSEvidence(t *testing.T) {
 		points[i] = recording.Point{RecordedAt: started.Add(time.Duration(i) * 3 * time.Second),
 			Latitude: 10.7769 + float64(i)*30/111_195, Longitude: 106.7009, AccuracyMeters: 8, Segment: 1}
 	}
-	_, err := s.recordings.Save(ctx, w.id, recording.Upload{ID: uuid.New().String(), Kind: recording.KindWalk,
+	consentVersion := 1
+	_, err := s.recordings.UpdateConsent(ctx, w.id, true, &consentVersion)
+	require.NoError(t, err)
+	_, err = s.recordings.Save(ctx, w.id, recording.Upload{ID: uuid.New().String(), Kind: recording.KindWalk,
 		StartedAt: started, EndedAt: started.Add(3 * time.Minute), Points: points})
 	require.NoError(t, err)
 	require.NoError(t, s.recordings.Review(ctx))
@@ -171,7 +174,7 @@ func TestUserPageShowsGPSEvidence(t *testing.T) {
 	page := s.get("/admin/users/"+w.id, http.StatusOK)
 	assert.Contains(t, page, "Dấu hiệu GPS")
 	assert.Contains(t, page, "Quá nhanh")
-	assert.Contains(t, page, "35,8 km/h", "about 10 m/s, as PostGIS measures it")
+	assert.Contains(t, page, "35,6 km/h", "about 10 m/s")
 	assert.Contains(t, page, "GPS: nhanh hơn đi bộ, chạy bộ", "the review raised a flag")
 	assert.Contains(t, page, "10,8 km/h", "the walking limit is shown")
 }
