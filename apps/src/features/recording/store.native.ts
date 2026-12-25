@@ -34,10 +34,14 @@ function open() {
         latitude REAL NOT NULL,
         longitude REAL NOT NULL,
         accuracy REAL,
+        speed REAL,
         PRIMARY KEY (recording_id, recorded_at),
         FOREIGN KEY (recording_id, segment) REFERENCES segments (recording_id, number) ON DELETE CASCADE
       ) WITHOUT ROWID;
     `);
+    // Phones that recorded before speed was saved.
+    const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(points)');
+    if (!columns.some(({ name }) => name === 'speed')) await db.execAsync('ALTER TABLE points ADD COLUMN speed REAL');
     return db;
   })().catch((error: unknown) => {
     database = null;
@@ -122,8 +126,8 @@ export async function insertPoints(recording: StoredRecording, points: Omit<Trac
   await db.withTransactionAsync(async () => {
     for (const point of points) {
       await db.runAsync(
-        'INSERT OR IGNORE INTO points (recording_id, segment, recorded_at, latitude, longitude, accuracy) VALUES (?, ?, ?, ?, ?, ?)',
-        recording.id, recording.segment, point.recordedAt, point.latitude, point.longitude, point.accuracy,
+        'INSERT OR IGNORE INTO points (recording_id, segment, recorded_at, latitude, longitude, accuracy, speed) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        recording.id, recording.segment, point.recordedAt, point.latitude, point.longitude, point.accuracy, point.speed,
       );
     }
   });
@@ -135,10 +139,10 @@ export async function lastPointAt(id: string) {
   return row?.at ?? null;
 }
 
-export async function listPoints(id: string) {
+export async function listPoints(id: string, after = 0) {
   const db = await open();
   return db.getAllAsync<TrackPoint>(
-    'SELECT segment, latitude, longitude, accuracy, recorded_at AS recordedAt FROM points WHERE recording_id = ? ORDER BY recorded_at', id);
+    'SELECT segment, latitude, longitude, accuracy, speed, recorded_at AS recordedAt FROM points WHERE recording_id = ? AND recorded_at > ? ORDER BY recorded_at', id, after);
 }
 
 export async function removeRecording(id: string) {

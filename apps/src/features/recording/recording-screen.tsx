@@ -9,18 +9,21 @@ import { screenStyles } from '@/styles/screens';
 import { palette } from '@/styles/tokens';
 
 import { Action, Heading, ProblemMessage, useAction } from './controls';
-import { usableAccuracy } from './distance';
+import { linesToLatest, usableAccuracy } from './distance';
 import { activityName, formatDistance, formatDuration, spokenDuration } from './format';
+import { LiveMap } from './live-map';
 import { finishRecording, pauseRecording, resumeRecording, startRecording } from './recorder';
 import { recordingStyles } from './styles';
-import { elapsedMs, type Recording, type RecordingKind, type TrackPoint } from './types';
+import { elapsedMs, type Position, type Recording, type RecordingKind } from './types';
 import { useActiveRecording } from './use-active-recording';
 import { useTrack } from './use-track';
+import { useWarmUp } from './use-warm-up';
 
 const signalLostAfter = 15_000;
 
 export function RecordingScreen() {
   const { state, reload } = useActiveRecording();
+  const { searching, position } = useWarmUp(state.status === 'ready' && state.recording === null);
 
   if (state.status === 'loading') {
     return (
@@ -38,30 +41,28 @@ export function RecordingScreen() {
     );
   }
   return state.recording
-    ? <Active key={state.recording.id} recording={state.recording} />
-    : <Start />;
+    ? <Active key={state.recording.id} recording={state.recording} startedNear={position} />
+    : <Start searching={searching} position={position} />;
 }
 
-function Start() {
+function Start({ searching, position }: { searching: boolean; position: Position | null }) {
   const { session } = useAuth();
   const [kind, setKind] = useState<RecordingKind>('walk');
   const { busy, problem, run } = useAction();
+  const now = useNow(searching);
 
   return (
     <>
       <Heading title="Ghi buổi tập" />
+      {searching && (
+        <>
+          <LiveMap lines={[]} place={position} live />
+          <ThemedText type="small" accessibilityLiveRegion="polite" style={textStyles.secondary}>{signalText(position, now)}</ThemedText>
+        </>
+      )}
       <View accessibilityRole="radiogroup" style={recordingStyles.kinds}>
         <KindOption label="Đi bộ" selected={kind === 'walk'} onPress={() => setKind('walk')} />
         <KindOption label="Chạy bộ" selected={kind === 'run'} onPress={() => setKind('run')} />
-      </View>
-      <View style={[screenStyles.card, recordingStyles.card]}>
-        <ThemedText type="emphasis">Vị trí chỉ được dùng khi đang ghi</ThemedText>
-        <ThemedText type="small" style={textStyles.secondary}>
-          Walk &amp; Earn ghi quãng đường từ lúc bạn bấm bắt đầu, kể cả khi khóa màn hình, và tắt định vị khi bạn tạm dừng hoặc kết thúc.
-        </ThemedText>
-        <ThemedText type="small" style={textStyles.secondary}>
-          Bản ghi được lưu trên điện thoại này. Điểm của bạn vẫn tính theo số bước hằng ngày.
-        </ThemedText>
       </View>
       {problem && <ProblemMessage problem={problem} />}
       <Action
@@ -70,6 +71,18 @@ function Start() {
         label={busy ? 'Đang bắt đầu…' : 'Bắt đầu'}
         onPress={() => void run(async () => session ? startRecording(session.user.id, kind) : undefined)}
       />
+      <View style={[screenStyles.card, recordingStyles.card]}>
+        <ThemedText type="emphasis">Vị trí chỉ được lưu khi đang ghi</ThemedText>
+        <ThemedText type="small" style={textStyles.secondary}>
+          Walk &amp; Earn ghi quãng đường từ lúc bạn bấm bắt đầu, kể cả khi khóa màn hình, và tắt định vị khi bạn tạm dừng hoặc kết thúc.
+        </ThemedText>
+        <ThemedText type="small" style={textStyles.secondary}>
+          Khi màn hình này đang mở, ứng dụng tìm sẵn tín hiệu GPS nhưng không lưu vị trí của bạn.
+        </ThemedText>
+        <ThemedText type="small" style={textStyles.secondary}>
+          Bản ghi được lưu trên điện thoại này. Điểm của bạn vẫn tính theo số bước hằng ngày.
+        </ThemedText>
+      </View>
     </>
   );
 }
@@ -91,7 +104,7 @@ function KindOption({ label, selected, onPress }: { label: string; selected: boo
   );
 }
 
-function Active({ recording }: { recording: Recording }) {
+function Active({ recording, startedNear }: { recording: Recording; startedNear: Position | null }) {
   const router = useRouter();
   const { state } = useTrack(recording);
   const track = state.status === 'ready' ? state.track : null;
@@ -115,6 +128,7 @@ function Active({ recording }: { recording: Recording }) {
   return (
     <>
       <Heading title={paused ? 'Đang tạm dừng' : `Đang ghi ${name}`} />
+      <LiveMap lines={track ? linesToLatest(track) : []} place={track?.latest ?? track?.last ?? startedNear} live={!paused} />
       <Totals ms={elapsedMs(recording, now)} meters={track?.meters ?? 0}>
         <ThemedText type="small" accessibilityLiveRegion="polite" style={recordingStyles.onForestMuted}>
           {paused ? 'Định vị đang tắt.' : signalText(track?.last ?? null, now)}
@@ -140,7 +154,7 @@ function Active({ recording }: { recording: Recording }) {
   );
 }
 
-function signalText(last: TrackPoint | null, now: number) {
+function signalText(last: Position | null, now: number) {
   if (last === null || now - last.recordedAt > signalLostAfter) return 'Đang tìm tín hiệu GPS…';
   if (last.accuracy === null || last.accuracy > usableAccuracy) return 'Tín hiệu GPS yếu. Quãng đường có thể thiếu.';
   return 'Tín hiệu GPS tốt.';
@@ -149,13 +163,15 @@ function signalText(last: TrackPoint | null, now: number) {
 function Totals({ ms, meters, children }: { ms: number; meters: number; children: ReactNode }) {
   return (
     <View style={[screenStyles.card, recordingStyles.timer]}>
-      <View accessible accessibilityLabel={`Thời gian ${spokenDuration(ms)}`}>
-        <ThemedText type="small" style={recordingStyles.onForestMuted}>Thời gian</ThemedText>
-        <ThemedText type="display" numberOfLines={1} adjustsFontSizeToFit style={recordingStyles.onForest}>{formatDuration(ms)}</ThemedText>
-      </View>
-      <View accessible>
-        <ThemedText type="small" style={recordingStyles.onForestMuted}>Quãng đường</ThemedText>
-        <ThemedText type="title" style={recordingStyles.onForest}>{formatDistance(meters)}</ThemedText>
+      <View style={recordingStyles.stats}>
+        <View accessible accessibilityLabel={`Thời gian ${spokenDuration(ms)}`} style={recordingStyles.stat}>
+          <ThemedText type="small" style={recordingStyles.onForestMuted}>Thời gian</ThemedText>
+          <ThemedText type="title" numberOfLines={1} adjustsFontSizeToFit style={recordingStyles.onForest}>{formatDuration(ms)}</ThemedText>
+        </View>
+        <View accessible style={recordingStyles.stat}>
+          <ThemedText type="small" style={recordingStyles.onForestMuted}>Quãng đường</ThemedText>
+          <ThemedText type="title" numberOfLines={1} adjustsFontSizeToFit style={recordingStyles.onForest}>{formatDistance(meters)}</ThemedText>
+        </View>
       </View>
       {children}
     </View>

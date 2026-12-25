@@ -18,8 +18,13 @@ export type TrackPoint = {
   latitude: number;
   longitude: number;
   accuracy: number | null;
+  // Meters per second as measured by the phone, or null when it cannot tell.
+  speed: number | null;
   recordedAt: number;
 };
+
+// Where the phone is before a recording starts. It is only shown, never saved.
+export type Position = Pick<TrackPoint, 'latitude' | 'longitude' | 'accuracy' | 'recordedAt'>;
 
 export type StartResult =
   | 'started'

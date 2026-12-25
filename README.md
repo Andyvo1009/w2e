@@ -426,7 +426,7 @@ in development.
 
 ### Recording a walk or run
 
-The app records a route only after the user taps **Bắt đầu** on the recording screen, and
+The app saves a route only after the user taps **Bắt đầu** on the recording screen, and
 turns location off when they pause or finish. It asks for location access while using the
 app, not all the time. iOS shows the location indicator and Android shows a notification
 while a recording continues in the background.
@@ -436,6 +436,11 @@ while a recording continues in the background.
   recordings from the phone.
 - If the app is closed during a recording, the recording is paused at its last location
   and the user can continue or finish it. The app does not record while it is closed.
+- With location access, the recording screen looks for a GPS signal before the user starts and
+  shows where they are. It does not save that position, and stops when the user leaves the
+  screen or the app. Only starting a recording asks for access.
+- The recording screen shows the route on a map as the user moves. On Android it shows only the
+  time and distance, for the reason below.
 - The distance on screen is an estimate. Recording does not change the points a user earns.
 - **Xem các buổi tập đã ghi** on the home screen lists the user's finished recordings. Each
   one shows its route on a map with distance, time and average pace. The pace leaves out the

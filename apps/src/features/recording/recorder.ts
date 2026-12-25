@@ -1,4 +1,4 @@
-import type { Recording, RecordingKind, StartResult, TrackPoint } from './types';
+import type { Position, Recording, RecordingKind, StartResult, TrackPoint } from './types';
 
 // Web cannot record. iOS and Android use recorder.native.ts, which exports the same functions.
 
@@ -12,8 +12,9 @@ export async function readFinishedRecordings(userID: string): Promise<Recording[
   return [];
 }
 
-export async function readTrack(id: string): Promise<TrackPoint[]> {
+export async function readTrack(id: string, after?: number): Promise<TrackPoint[]> {
   void id;
+  void after;
   return [];
 }
 
@@ -42,3 +43,8 @@ export async function deleteUserRecordings(userID: string): Promise<void> {
 }
 
 export async function checkRecordingAccess(): Promise<void> {}
+
+export async function watchPosition(onChange: (position: Position) => void): Promise<(() => void) | null> {
+  void onChange;
+  return null;
+}

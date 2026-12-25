@@ -8,13 +8,13 @@ import { palette } from '@/styles/tokens';
 
 import { notifyRecordingChanged } from './recording-changes';
 import * as store from './store.native';
-import type { Recording, RecordingKind, StartResult } from './types';
+import type { Position, Recording, RecordingKind, StartResult } from './types';
 
 const taskName = 'walk-earn.recording';
-const updateInterval = 3_000;
-// iOS sends an update every second. The gap is a little shorter so that Android updates are all kept.
-const smallestGap = 2_500;
-// Updates arrive every few seconds, so a longer silence at launch means the app was closed.
+const updateInterval = 1_000;
+// A little shorter than the interval, because updates do not arrive exactly on time.
+const smallestGap = 800;
+// Updates arrive every second, so a longer silence at launch means the app was closed.
 const interruptedAfter = 60_000;
 
 // Runs one change at a time, so a late location update cannot land after a pause or finish.
@@ -61,7 +61,14 @@ async function savePoints(locations: Location.LocationObject[]) {
   for (const { coords, timestamp } of locations) {
     const recordedAt = Math.round(timestamp);
     if (recordedAt < active.segmentStartedAt || (last !== null && recordedAt - last < smallestGap)) continue;
-    points.push({ recordedAt, latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy });
+    points.push({
+      recordedAt,
+      latitude: coords.latitude,
+      longitude: coords.longitude,
+      accuracy: coords.accuracy,
+      // iOS reports an unknown speed as a negative one.
+      speed: coords.speed !== null && coords.speed >= 0 ? coords.speed : null,
+    });
     last = recordedAt;
   }
   if (points.length === 0) return;
@@ -123,6 +130,7 @@ export function readFinishedRecordings(userID: string): Promise<Recording[]> {
   return store.findFinished(userID);
 }
 
+// Only the points after the given time, or all of them.
 export const readTrack = store.listPoints;
 
 export async function startRecording(userID: string, kind: RecordingKind): Promise<StartResult> {
@@ -206,14 +214,33 @@ export async function deleteUserRecordings(userID: string) {
   notifyRecordingChanged();
 }
 
-// Pauses when the user turned location off in settings during a recording.
-export async function checkRecordingAccess() {
-  if (isExpoGo) return;
+async function hasAccess() {
   const [permission, services] = await Promise.all([
     Location.getForegroundPermissionsAsync(),
     Location.hasServicesEnabledAsync(),
   ]);
-  if (permission.granted && isPrecise(permission) && services) return;
+  return permission.granted && isPrecise(permission) && services;
+}
+
+// Reports where the phone is, without saving it, so GPS is ready when a recording starts. Returns
+// how to stop, or null without access: only starting a recording asks for that.
+export async function watchPosition(onChange: (position: Position) => void): Promise<(() => void) | null> {
+  if (isExpoGo || !await hasAccess()) return null;
+  const subscription = await Location.watchPositionAsync(
+    { accuracy: Location.Accuracy.Highest, timeInterval: updateInterval, distanceInterval: 0 },
+    ({ coords, timestamp }) => onChange({
+      latitude: coords.latitude,
+      longitude: coords.longitude,
+      accuracy: coords.accuracy,
+      recordedAt: timestamp,
+    }),
+  );
+  return () => subscription.remove();
+}
+
+// Pauses when the user turned location off in settings during a recording.
+export async function checkRecordingAccess() {
+  if (isExpoGo || await hasAccess()) return;
   const paused = await inOrder(async () => {
     const active = await store.findActive();
     if (active?.status !== 'recording') return false;
