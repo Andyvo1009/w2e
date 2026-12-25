@@ -41,7 +41,7 @@ func TestPolicyFor(t *testing.T) {
 func TestAwardDays(t *testing.T) {
 	ctx := t.Context()
 	pool := testPool(t)
-	service := testService(pool)
+	service := testService(t, pool)
 	walker, other := createUser(t, pool), createUser(t, pool)
 	day := date(2026, 12, 21)
 
@@ -125,7 +125,7 @@ func TestAwardDaysUsesThePolicyForEachDay(t *testing.T) {
 	})
 	userID := createUser(t, pool)
 
-	awards, err := testService(pool).AwardDays(ctx, userID, []DayTotal{
+	awards, err := testService(t, pool).AwardDays(ctx, userID, []DayTotal{
 		{date(2098, 12, 31), 1_000},
 		{date(2099, 1, 1), 1_000},
 	})
@@ -151,14 +151,14 @@ func TestAwardDaysRollsBackWhenCreditFails(t *testing.T) {
 	walker := createUser(t, pool)
 	day := date(2026, 12, 18)
 
-	_, err := NewService(NewPostgresRepo(pool), failingLedger{}).AwardDays(ctx, walker, []DayTotal{{day, 5_000}})
+	_, err := NewService(NewPostgresRepo(pool), failingLedger{}, testService(t, pool).challenges).AwardDays(ctx, walker, []DayTotal{{day, 5_000}})
 	require.Error(t, err)
 
-	award, err := testService(pool).DayAward(ctx, walker, day)
+	award, err := testService(t, pool).DayAward(ctx, walker, day)
 	require.NoError(t, err)
 	assert.Nil(t, award, "an award should not be saved without its credit")
 
-	awards, err := testService(pool).AwardDays(ctx, walker, []DayTotal{{day, 5_000}})
+	awards, err := testService(t, pool).AwardDays(ctx, walker, []DayTotal{{day, 5_000}})
 	require.NoError(t, err, "the client's retry should award and credit the day")
 	require.Len(t, awards, 1)
 	assert.EqualValues(t, 50, requireBalanceMatchesAwards(t, pool, walker))

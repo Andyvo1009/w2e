@@ -14,6 +14,7 @@ import (
 	authhandler "github.com/Andyvo1009/w2e/backend/internal/auth/handler"
 	authrepo "github.com/Andyvo1009/w2e/backend/internal/auth/repository"
 	authservice "github.com/Andyvo1009/w2e/backend/internal/auth/service"
+	"github.com/Andyvo1009/w2e/backend/internal/challenge"
 	"github.com/Andyvo1009/w2e/backend/internal/legal"
 	"github.com/Andyvo1009/w2e/backend/internal/recording"
 	"github.com/Andyvo1009/w2e/backend/internal/voucher"
@@ -41,7 +42,7 @@ func TestLinkingIsLimitedPerUser(t *testing.T) {
 	legalHandler, err := legal.NewHandler("")
 	require.NoError(t, err)
 	// Only the auth routes are called.
-	router := NewRouter(legalHandler, authhandler.New(auth, true, nil, nil), activity.NewHandler(nil), wallet.NewHandler(nil, nil), voucher.NewHandler(nil), adminHandler, nil, recording.NewHandler(nil))
+	router := NewRouter(legalHandler, authhandler.New(auth, true, nil, nil), activity.NewHandler(nil), wallet.NewHandler(nil, nil), voucher.NewHandler(nil), adminHandler, nil, recording.NewHandler(nil), challenge.NewHandler(nil))
 
 	link := func(token string) int {
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/me/sign-in-methods/google", strings.NewReader(`{"id_token":"forged"}`))

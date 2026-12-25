@@ -15,7 +15,7 @@ import (
 
 const (
 	campaignsPerPage = 50
-	maxCampaignPage  = 10_000
+	maxPage          = 10_000
 	maxImportSize    = 2 << 20
 	maxListedLines   = 10
 )
@@ -139,14 +139,21 @@ func newCampaignResponse(c voucher.Campaign, now time.Time) campaignResponse {
 	}
 }
 
+// readPage reads the optional page number of a list, which starts at 1.
+func readPage(r *http.Request) (int, bool) {
+	query := r.URL.Query()
+	if !query.Has("page") {
+		return 1, true
+	}
+	page, err := strconv.Atoi(query.Get("page"))
+	return page, err == nil && page >= 1 && page <= maxPage
+}
+
 func (h *Handler) campaigns(w http.ResponseWriter, r *http.Request) {
-	page := 1
-	if query := r.URL.Query(); query.Has("page") {
-		var err error
-		if page, err = strconv.Atoi(query.Get("page")); err != nil || page < 1 || page > maxCampaignPage {
-			httpjson.WriteError(w, http.StatusBadRequest, "invalid_request")
-			return
-		}
+	page, ok := readPage(r)
+	if !ok {
+		httpjson.WriteError(w, http.StatusBadRequest, "invalid_request")
+		return
 	}
 	campaigns, more, err := h.vouchers.Campaigns(r.Context(), page, campaignsPerPage)
 	if err != nil {

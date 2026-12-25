@@ -23,7 +23,7 @@ func balance(t *testing.T, pool *pgxpool.Pool, userID string) int32 {
 func TestSuspendHoldsPointsUntilRestored(t *testing.T) {
 	ctx := t.Context()
 	pool := testPool(t)
-	service := testService(pool)
+	service := testService(t, pool)
 	walker := createUser(t, pool)
 	first, second := date(2026, 12, 20), date(2026, 12, 21)
 
@@ -77,7 +77,7 @@ func TestSuspendHoldsPointsUntilRestored(t *testing.T) {
 func TestSuspensionRejections(t *testing.T) {
 	ctx := t.Context()
 	pool := testPool(t)
-	service := testService(pool)
+	service := testService(t, pool)
 	walker := createUser(t, pool)
 
 	for name, note := range map[string]string{
@@ -102,7 +102,7 @@ func TestSuspensionRejections(t *testing.T) {
 func TestRestoreRacingSyncsCreditsEachPointOnce(t *testing.T) {
 	ctx := t.Context()
 	pool := testPool(t)
-	service := testService(pool)
+	service := testService(t, pool)
 	walker := createUser(t, pool)
 	require.NoError(t, service.SetSuspended(ctx, walker, operatorID, true, "Review"))
 
@@ -129,7 +129,7 @@ func TestRestoreRacingSyncsCreditsEachPointOnce(t *testing.T) {
 func TestStatusChangesAreAppendOnly(t *testing.T) {
 	ctx := t.Context()
 	pool := testPool(t)
-	service := testService(pool)
+	service := testService(t, pool)
 	walker := createUser(t, pool)
 	require.NoError(t, service.SetSuspended(ctx, walker, operatorID, true, "Review"))
 

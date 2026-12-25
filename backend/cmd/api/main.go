@@ -17,6 +17,7 @@ import (
 	authhandler "github.com/Andyvo1009/w2e/backend/internal/auth/handler"
 	authrepo "github.com/Andyvo1009/w2e/backend/internal/auth/repository"
 	authservice "github.com/Andyvo1009/w2e/backend/internal/auth/service"
+	"github.com/Andyvo1009/w2e/backend/internal/challenge"
 	"github.com/Andyvo1009/w2e/backend/internal/config"
 	"github.com/Andyvo1009/w2e/backend/internal/database"
 	"github.com/Andyvo1009/w2e/backend/internal/earning"
@@ -62,6 +63,7 @@ func run(ctx context.Context) error {
 	var analyticsService *analytics.Service
 	var recordingService *recording.Service
 	var recordingHandler *recording.Handler
+	var challengeHandler *challenge.Handler
 	if authConfig.JWTSecret != "" {
 		verifier := authservice.NewGoogleVerifier(authConfig.GoogleClientID)
 		auth := authservice.New(authrepo.New(db), authConfig.JWTSecret, verifier)
@@ -84,7 +86,12 @@ func run(ctx context.Context) error {
 		authHandler = authhandler.New(auth, authConfig.GoogleClientID != "", email, apple)
 
 		walletService := wallet.NewService(wallet.NewPostgresRepo(db))
-		earningService := earning.NewService(earning.NewPostgresRepo(db), walletService)
+		challengeService, err := challenge.NewService(challenge.NewPostgresRepo(db))
+		if err != nil {
+			return fmt.Errorf("set up challenges: %w", err)
+		}
+		challengeHandler = challenge.NewHandler(challengeService)
+		earningService := earning.NewService(earning.NewPostgresRepo(db), walletService, challengeService)
 		activityService, err := activity.NewService(activity.NewPostgresRepo(db), auth, earningService)
 		if err != nil {
 			return fmt.Errorf("set up activity: %w", err)
@@ -100,7 +107,7 @@ func run(ctx context.Context) error {
 			return fmt.Errorf("set up analytics: %w", err)
 		}
 		adminHandler, err = admin.NewHandler(admin.Services{
-			Auth: auth, Vouchers: voucherService, Activity: activityService, Wallet: walletService, Earning: earningService,
+			Auth: auth, Vouchers: voucherService, Activity: activityService, Wallet: walletService, Earning: earningService, Challenges: challengeService,
 			Analytics: analyticsService, Recordings: recordingService,
 		}, authConfig.GoogleClientID)
 		if err != nil {
@@ -115,7 +122,7 @@ func run(ctx context.Context) error {
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           server.NewRouter(legalHandler, authHandler, activityHandler, walletHandler, voucherHandler, adminHandler, analyticsService, recordingHandler),
+		Handler:           server.NewRouter(legalHandler, authHandler, activityHandler, walletHandler, voucherHandler, adminHandler, analyticsService, recordingHandler, challengeHandler),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

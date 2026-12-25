@@ -20,6 +20,7 @@ const (
 	ReasonDailyAward Reason = "daily_award"
 	ReasonRedemption Reason = "redemption"
 	ReasonAdjustment Reason = "adjustment"
+	ReasonChallenge  Reason = "challenge" // the reference is the challenge
 )
 
 const maxKeyLength = 200
@@ -85,5 +86,5 @@ func (e Entry) validate() error {
 }
 
 func (r Reason) valid() bool {
-	return r == ReasonDailyAward || r == ReasonRedemption || r == ReasonAdjustment
+	return r == ReasonDailyAward || r == ReasonRedemption || r == ReasonAdjustment || r == ReasonChallenge
 }

@@ -22,6 +22,7 @@ import (
 	authhandler "github.com/Andyvo1009/w2e/backend/internal/auth/handler"
 	"github.com/Andyvo1009/w2e/backend/internal/auth/repository"
 	"github.com/Andyvo1009/w2e/backend/internal/auth/service"
+	"github.com/Andyvo1009/w2e/backend/internal/challenge"
 	"github.com/Andyvo1009/w2e/backend/internal/earning"
 	"github.com/Andyvo1009/w2e/backend/internal/recording"
 	"github.com/Andyvo1009/w2e/backend/internal/voucher"
@@ -62,14 +63,16 @@ func newSite(t *testing.T) *site {
 	}
 	auth := service.New(repository.New(pool), strings.Repeat("t", 32), verify)
 	walletService := wallet.NewService(wallet.NewPostgresRepo(pool))
-	earningService := earning.NewService(earning.NewPostgresRepo(pool), walletService)
+	challengeService, err := challenge.NewService(challenge.NewPostgresRepo(pool))
+	require.NoError(t, err)
+	earningService := earning.NewService(earning.NewPostgresRepo(pool), walletService, challengeService)
 	activityService, err := activity.NewService(activity.NewPostgresRepo(pool), auth, earningService)
 	require.NoError(t, err)
 	analyticsService, err := analytics.NewService(analytics.NewPostgresRepo(pool))
 	require.NoError(t, err)
 	s.recordings = recording.NewService(recording.NewPostgresRepo(pool), activityService)
 	handler, err := NewHandler(Services{
-		Auth: auth, Vouchers: s.vouchers, Activity: activityService, Wallet: walletService, Earning: earningService,
+		Auth: auth, Vouchers: s.vouchers, Activity: activityService, Wallet: walletService, Earning: earningService, Challenges: challengeService,
 		Analytics: analyticsService, Recordings: s.recordings,
 	}, "client-id")
 	require.NoError(t, err)
@@ -179,6 +182,7 @@ func TestEndpointsNeedAnOperator(t *testing.T) {
 		{"GET", "/partners"}, {"POST", "/partners"}, {"PUT", "/partners/" + id},
 		{"GET", "/campaigns"}, {"POST", "/campaigns"}, {"GET", "/campaigns/" + id}, {"PUT", "/campaigns/" + id},
 		{"PUT", "/campaigns/" + id + "/active"}, {"POST", "/campaigns/" + id + "/codes"},
+		{"GET", "/challenges"}, {"POST", "/challenges"}, {"GET", "/challenges/" + id}, {"PUT", "/challenges/" + id}, {"PUT", "/challenges/" + id + "/active"},
 		{"GET", "/users"}, {"GET", "/users/" + id}, {"POST", "/users/" + id + "/earning"}, {"POST", "/users/" + id + "/step-flags/1/reviews"},
 		{"GET", "/analytics"}, {"GET", "/step-flags"}, {"POST", "/step-flags/1/reviews"},
 	}

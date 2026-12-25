@@ -54,6 +54,12 @@ func (r *PostgresRepo) SaveAwards(
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
+	// The rows below refer to the user. Locking it first makes deleting the account wait
+	// here, instead of holding the user while it waits for these rows.
+	if _, err := tx.Exec(ctx, "SELECT 1 FROM users WHERE id = $1 FOR KEY SHARE", userID); err != nil {
+		return nil, err
+	}
+
 	// Rows are written in day order so concurrent batches lock them consistently.
 	_, err = tx.Exec(ctx, `
 		INSERT INTO daily_point_awards AS current (user_id, day, policy_version, eligible_steps, points)

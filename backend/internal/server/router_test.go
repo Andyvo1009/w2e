@@ -20,6 +20,7 @@ import (
 	authhandler "github.com/Andyvo1009/w2e/backend/internal/auth/handler"
 	authrepo "github.com/Andyvo1009/w2e/backend/internal/auth/repository"
 	authservice "github.com/Andyvo1009/w2e/backend/internal/auth/service"
+	"github.com/Andyvo1009/w2e/backend/internal/challenge"
 	"github.com/Andyvo1009/w2e/backend/internal/earning"
 	"github.com/Andyvo1009/w2e/backend/internal/legal"
 	"github.com/Andyvo1009/w2e/backend/internal/recording"
@@ -62,20 +63,22 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 
 	authService := authservice.New(authrepo.New(pool), secret, nil)
 	walletService := wallet.NewService(wallet.NewPostgresRepo(pool))
-	earningService := earning.NewService(earning.NewPostgresRepo(pool), walletService)
+	challengeService, err := challenge.NewService(challenge.NewPostgresRepo(pool))
+	require.NoError(t, err)
+	earningService := earning.NewService(earning.NewPostgresRepo(pool), walletService, challengeService)
 	activityService, err := activity.NewService(activity.NewPostgresRepo(pool), authService, earningService)
 	require.NoError(t, err)
 	voucherService := voucher.NewService(voucher.NewPostgresRepo(pool), walletService)
 	analyticsService, err := analytics.NewService(analytics.NewPostgresRepo(pool))
 	require.NoError(t, err)
 	adminHandler, err := admin.NewHandler(admin.Services{
-		Auth: authService, Vouchers: voucherService, Activity: activityService, Wallet: walletService, Earning: earningService,
+		Auth: authService, Vouchers: voucherService, Activity: activityService, Wallet: walletService, Earning: earningService, Challenges: challengeService,
 		Analytics: analyticsService,
 	}, "")
 	require.NoError(t, err)
 	legalHandler, err := legal.NewHandler("")
 	require.NoError(t, err)
-	router := NewRouter(legalHandler, authhandler.New(authService, false, nil, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService, earningService), voucher.NewHandler(voucherService), adminHandler, analyticsService, recording.NewHandler(recording.NewService(recording.NewPostgresRepo(pool), nil)))
+	router := NewRouter(legalHandler, authhandler.New(authService, false, nil, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService, earningService), voucher.NewHandler(voucherService), adminHandler, analyticsService, recording.NewHandler(recording.NewService(recording.NewPostgresRepo(pool), nil)), challenge.NewHandler(challengeService))
 	call := func(method, path, body, token string, status int) string {
 		t.Helper()
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -125,6 +128,7 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 
 	call(http.MethodPost, "/api/v1/health/sync", body, "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/dashboard", "", "", http.StatusUnauthorized)
+	call(http.MethodGet, "/api/v1/challenge", "", "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/streak", "", "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/wallet", "", "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/vouchers", "", "", http.StatusUnauthorized)
@@ -357,20 +361,22 @@ func TestAdminRoutesRequireOperator(t *testing.T) {
 	tokens := authservice.NewTokenManager(secret, time.Minute)
 	authService := authservice.New(authrepo.New(pool), secret, nil)
 	walletService := wallet.NewService(wallet.NewPostgresRepo(pool))
-	earningService := earning.NewService(earning.NewPostgresRepo(pool), walletService)
+	challengeService, err := challenge.NewService(challenge.NewPostgresRepo(pool))
+	require.NoError(t, err)
+	earningService := earning.NewService(earning.NewPostgresRepo(pool), walletService, challengeService)
 	activityService, err := activity.NewService(activity.NewPostgresRepo(pool), authService, earningService)
 	require.NoError(t, err)
 	voucherService := voucher.NewService(voucher.NewPostgresRepo(pool), walletService)
 	analyticsService, err := analytics.NewService(analytics.NewPostgresRepo(pool))
 	require.NoError(t, err)
 	adminHandler, err := admin.NewHandler(admin.Services{
-		Auth: authService, Vouchers: voucherService, Activity: activityService, Wallet: walletService, Earning: earningService,
+		Auth: authService, Vouchers: voucherService, Activity: activityService, Wallet: walletService, Earning: earningService, Challenges: challengeService,
 		Analytics: analyticsService,
 	}, "")
 	require.NoError(t, err)
 	legalHandler, err := legal.NewHandler("")
 	require.NoError(t, err)
-	router := NewRouter(legalHandler, authhandler.New(authService, false, nil, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService, earningService), voucher.NewHandler(voucherService), adminHandler, analyticsService, recording.NewHandler(recording.NewService(recording.NewPostgresRepo(pool), nil)))
+	router := NewRouter(legalHandler, authhandler.New(authService, false, nil, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService, earningService), voucher.NewHandler(voucherService), adminHandler, analyticsService, recording.NewHandler(recording.NewService(recording.NewPostgresRepo(pool), nil)), challenge.NewHandler(challengeService))
 
 	var userID, sessionID string
 	require.NoError(t, pool.QueryRow(t.Context(),
