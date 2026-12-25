@@ -624,6 +624,42 @@ lower revised total cannot reduce it or award it twice. Points are recorded per
 day in `daily_point_awards`, and each increase is credited to the wallet in the
 same transaction.
 
+### Daily streak
+
+`GET /api/v1/streak` requires a bearer access token and returns the account's run of
+consecutive days that reached the daily goal:
+
+```json
+{
+  "current_streak": 2,
+  "longest_streak": 5,
+  "today_done": false,
+  "days": [
+    {"date":"2026-12-15","steps":null,"goal":8000,"reached":false},
+    {"date":"2026-12-16","steps":7100,"goal":8000,"reached":false},
+    {"date":"2026-12-17","steps":4200,"goal":8000,"reached":false},
+    {"date":"2026-12-18","steps":2600,"goal":6000,"reached":false},
+    {"date":"2026-12-19","steps":6400,"goal":6000,"reached":true},
+    {"date":"2026-12-20","steps":8250,"goal":6000,"reached":true},
+    {"date":"2026-12-21","steps":3100,"goal":6000,"reached":false}
+  ]
+}
+```
+
+`days` holds today and the 6 days before it, oldest first; `steps` is `null` when nothing
+was synced for the day. A day in `Asia/Ho_Chi_Minh` counts when the same reconciled total
+that earns points reaches the goal, so steps typed in by hand and rejected totals do not
+count. `current_streak` ends today, or yesterday while today's goal is not reached yet.
+A streak earns no points.
+
+The streak is calculated from the stored totals on each request, so a late or corrected
+sync can lengthen or shorten it. A day keeps its own goal, stored in `step_goal_changes`:
+
+- The last goal set during a day applies to that whole day and the days after it, never to earlier days.
+- A goal set on the day the account was created also covers the days before it.
+- Without a goal, 8,000 steps apply, the number the app suggests.
+- Goals from before this table existed are unknown, so the goal at that time covers all earlier days.
+
 ### Wallet and points ledger
 
 Every change to a user's points is an entry in `points_ledger_entries`: a

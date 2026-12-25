@@ -36,7 +36,7 @@ export function StreakDetail() {
         ? <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={palette.accent} colors={[palette.accent]} />
         : undefined}>
       <BackButton />
-      <Heading title="Chuỗi ngày đạt mục tiêu" />
+      <Heading title="Chuỗi ngày" />
       {state.status === 'loading' && <Loading label="Đang tải chuỗi ngày" />}
       {state.status === 'unavailable' && (
         <Message title="Chưa có dữ liệu chuỗi ngày" body="Chuỗi ngày chưa sẵn sàng trong phiên bản này." />
@@ -58,7 +58,7 @@ export function StreakDetail() {
       )}
       {sharingOff && (
         <Message
-          title="Bạn đang tắt chia sẻ số bước"
+          title="Bạn chưa cho phép chia sẻ số bước"
           body="Chuỗi ngày chỉ cập nhật khi bạn cho phép Dibo đọc số bước."
           action="Xem lựa chọn chia sẻ"
           onPress={() => router.dismissTo({ pathname: '/account', params: { sheet: 'steps' } })}
