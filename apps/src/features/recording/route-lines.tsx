@@ -10,7 +10,7 @@ export function RouteLines({ lines }: { lines: TrackPoint[][] }) {
     <Polyline
       key={line[0].segment}
       coordinates={line}
-      strokeColor={palette.forest}
+      strokeColor={palette.accent}
       strokeWidth={size.routeLine}
       lineCap="round"
       lineJoin="round"

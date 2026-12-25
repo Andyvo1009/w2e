@@ -2,7 +2,7 @@ import palette from './palette.json';
 
 export { palette };
 
-// Canva: Walk & Earn Vietnam — Mobile UI, page 13.
+// Canva: Walk & Earn Vietnam — Mobile UI, page 25.
 export const spacing = {
   xs: 4,
   sm: 8,
@@ -12,39 +12,53 @@ export const spacing = {
 } as const;
 
 export const radius = {
-  input: spacing.md,
-  card: 24,
+  small: 12,
+  card: 22,
   pill: 26,
+  // Fully round, whatever the height.
+  round: 999,
 } as const;
 
 export const size = {
   control: 52,
   minTouch: 44,
-  tabIcon: 22,
-  tabBar: 66,
-  tabBarWidth: 366,
+  icon: 22,
+  smallIcon: 14,
+  recordIcon: 28,
+  tabBar: 62,
+  thumbnail: 56,
   contentWidth: 480,
-  welcomeImageHeight: 280,
-  mapHeight: 320,
+  welcomeHero: 280,
+  homeHero: 320,
+  voucherHero: 290,
+  map: 270,
   routeLine: 5,
-  shareRoute: 240,
+  shareRoute: 250,
+  shareLine: 5,
+  smallRoute: 36,
+  smallRouteLine: 3,
+  // Distance between two marks of the step goal ruler.
+  rulerStep: 14,
 } as const;
 
-const font = {
-  regular: 'BeVietnamPro_400Regular',
-  medium: 'BeVietnamPro_500Medium',
-  bold: 'BeVietnamPro_700Bold',
-} as const;
+// Milliseconds.
+export const duration = { fade: 150, move: 250, sheet: 260, fill: 600 } as const;
 
-export { font };
+const weight = { regular: '400', semibold: '600', bold: '700' } as const;
 
+// No font family, so iOS uses SF Pro and Android uses Roboto.
 export const typography = {
-  display: { fontFamily: font.bold, fontSize: 64, lineHeight: 76 },
-  title: { fontFamily: font.bold, fontSize: 30, lineHeight: 38 },
-  welcomeTitle: { fontFamily: font.bold, fontSize: 36, lineHeight: 40, letterSpacing: -0.6 },
-  emphasis: { fontFamily: font.bold, fontSize: 18, lineHeight: 22 },
-  default: { fontFamily: font.regular, fontSize: 16, lineHeight: 24 },
-  small: { fontFamily: font.regular, fontSize: 14, lineHeight: 20 },
-  smallBold: { fontFamily: font.medium, fontSize: 14, lineHeight: 20 },
-  caption: { fontFamily: font.medium, fontSize: 12, lineHeight: 16 },
+  hero: { fontWeight: weight.bold, fontSize: 72, lineHeight: 80, letterSpacing: -1.5 },
+  display: { fontWeight: weight.bold, fontSize: 60, lineHeight: 70, letterSpacing: -1 },
+  amount: { fontWeight: weight.bold, fontSize: 40, lineHeight: 48 },
+  welcomeTitle: { fontWeight: weight.bold, fontSize: 36, lineHeight: 42 },
+  title: { fontWeight: weight.bold, fontSize: 32, lineHeight: 38 },
+  value: { fontWeight: weight.bold, fontSize: 26, lineHeight: 32 },
+  section: { fontWeight: weight.bold, fontSize: 20, lineHeight: 26 },
+  headline: { fontWeight: weight.semibold, fontSize: 17, lineHeight: 22 },
+  default: { fontWeight: weight.regular, fontSize: 17, lineHeight: 22 },
+  small: { fontWeight: weight.regular, fontSize: 15, lineHeight: 20 },
+  smallBold: { fontWeight: weight.semibold, fontSize: 15, lineHeight: 20 },
+  caption: { fontWeight: weight.regular, fontSize: 13, lineHeight: 18 },
+  tab: { fontWeight: weight.semibold, fontSize: 11, lineHeight: 14 },
 } as const;

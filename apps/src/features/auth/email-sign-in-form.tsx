@@ -1,12 +1,17 @@
 import { StatusBar } from 'expo-status-bar';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiError } from '@/api/client';
+import { BackButton } from '@/components/back-button';
+import { Button, TextAction } from '@/components/button';
+import { FieldRow } from '@/components/field-row';
+import { Group } from '@/components/group';
+import { Heading } from '@/components/heading';
 import { ThemedText } from '@/components/themed-text';
-import { controlStyles, textStyles } from '@/styles/components';
+import { groupStyles, textStyles } from '@/styles/components';
 import { screenStyles } from '@/styles/screens';
 import { palette, size } from '@/styles/tokens';
 
@@ -19,7 +24,7 @@ const maximumPasswordLength = 128;
 type Stage = 'signIn' | 'requestCode' | 'setPassword';
 
 const headings = {
-  signIn: 'Đăng nhập qua email',
+  signIn: 'Đăng nhập',
   requestCode: 'Tạo hoặc đặt lại mật khẩu',
   setPassword: 'Đặt mật khẩu',
 } as const;
@@ -49,7 +54,7 @@ export function EmailSignInForm({ onBack }: { onBack: () => void }) {
     (creatingPassword && (code.length !== 8 || !passwordValid));
   const passwordLabel = creatingPassword ? 'Mật khẩu mới' : 'Mật khẩu';
   const subtitle = stage === 'signIn'
-    ? 'Từng đăng nhập bằng mã qua email? Hãy tạo mật khẩu cho tài khoản đó trước.'
+    ? 'Nếu bạn từng đăng nhập bằng mã qua email, hãy tạo mật khẩu trước.'
     : creatingPassword ? `Mã xác nhận đã được gửi đến ${email.trim()}.` : 'Nhập email để nhận mã xác nhận.';
 
   function moveTo(next: Stage) {
@@ -122,76 +127,43 @@ export function EmailSignInForm({ onBack }: { onBack: () => void }) {
   return (
     <SafeAreaView style={screenStyles.screen}>
       <StatusBar style="dark" />
-      <ScrollView
-        contentContainerStyle={screenStyles.content}
-        keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Quay lại"
-          disabled={pending}
-          onPress={back}
-          style={({ pressed }) => [controlStyles.back, pressed && controlStyles.pressed]}>
-          <SymbolView
-            name={{ ios: 'chevron.left', android: 'chevron_left', web: 'chevron_left' }}
-            size={size.tabIcon}
-            tintColor={palette.forest}
-          />
-        </Pressable>
-
-        <View style={screenStyles.formHeading}>
-          <ThemedText accessibilityRole="header" type="title">{headings[stage]}</ThemedText>
-          <ThemedText style={textStyles.secondary}>
-            {subtitle}
-          </ThemedText>
-        </View>
-
-        {creatingPassword ? (
-          <View style={screenStyles.field}>
-            <ThemedText type="smallBold">Mã xác nhận</ThemedText>
-            <TextInput
-              key="code"
-              accessibilityLabel="Mã xác nhận"
-              autoComplete="one-time-code"
-              inputMode="numeric"
-              editable={!pending}
-              maxLength={8}
-              onChangeText={(value) => { setCode(value.replace(/\D/g, '')); setError(''); }}
-              placeholder="8 chữ số"
-              placeholderTextColor={palette.secondaryText}
-              style={controlStyles.input}
-              value={code}
-            />
-          </View>
-        ) : (
-          <View style={screenStyles.field}>
-            <ThemedText type="smallBold">Địa chỉ email</ThemedText>
-            <TextInput
-              key="email"
-              accessibilityLabel="Địa chỉ email"
-              autoCapitalize="none"
-              autoComplete="email"
-              autoCorrect={false}
-              inputMode="email"
-              editable={!pending}
-              maxLength={254}
-              onChangeText={(value) => { setEmail(value); setError(''); }}
-              onSubmitEditing={stage === 'requestCode' && !disabled ? () => void submit() : undefined}
-              placeholder="ten@example.com"
-              placeholderTextColor={palette.secondaryText}
-              style={controlStyles.input}
-              value={email}
-            />
-          </View>
-        )}
-
-        {stage !== 'requestCode' && (
-          <View style={screenStyles.field}>
-            <ThemedText type="smallBold">{passwordLabel}</ThemedText>
-            <View style={controlStyles.passwordRow}>
-              <TextInput
+      <KeyboardAvoidingView behavior="padding" style={screenStyles.flex}>
+        <ScrollView contentContainerStyle={screenStyles.content} keyboardShouldPersistTaps="handled">
+          <BackButton disabled={pending} onPress={back} />
+          <Heading title={headings[stage]} subtitle={subtitle} />
+          <Group>
+            {creatingPassword ? (
+              <FieldRow
+                key="code"
+                label="Mã xác nhận"
+                autoComplete="one-time-code"
+                inputMode="numeric"
+                editable={!pending}
+                maxLength={8}
+                onChangeText={(value) => { setCode(value.replace(/\D/g, '')); setError(''); }}
+                placeholder="8 chữ số"
+                value={code}
+              />
+            ) : (
+              <FieldRow
+                key="email"
+                label="Email"
+                autoCapitalize="none"
+                autoComplete="email"
+                autoCorrect={false}
+                inputMode="email"
+                editable={!pending}
+                maxLength={254}
+                onChangeText={(value) => { setEmail(value); setError(''); }}
+                onSubmitEditing={stage === 'requestCode' && !disabled ? () => void submit() : undefined}
+                placeholder="ten@example.com"
+                value={email}
+              />
+            )}
+            {stage !== 'requestCode' && (
+              <FieldRow
                 key={stage}
-                accessibilityLabel={passwordLabel}
+                label={passwordLabel}
                 autoCapitalize="none"
                 autoComplete={creatingPassword ? 'new-password' : 'current-password'}
                 autoCorrect={false}
@@ -200,61 +172,37 @@ export function EmailSignInForm({ onBack }: { onBack: () => void }) {
                 onChangeText={(value) => { setPassword(value); setError(''); }}
                 onSubmitEditing={() => { if (!disabled) void submit(); }}
                 returnKeyType="done"
-                style={controlStyles.passwordInput}
-                value={password}
-              />
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={visiblePassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                onPress={() => setVisiblePassword((visible) => !visible)}
-                style={controlStyles.passwordVisibility}>
-                <SymbolView
-                  name={visiblePassword
-                    ? { ios: 'eye.slash', android: 'visibility_off', web: 'visibility_off' }
-                    : { ios: 'eye', android: 'visibility', web: 'visibility' }}
-                  size={size.tabIcon}
-                  tintColor={palette.forest}
-                />
-              </Pressable>
-            </View>
-            {creatingPassword && (
-              <ThemedText type="caption" style={textStyles.secondary}>
-                Từ {minimumPasswordLength} đến {maximumPasswordLength} ký tự.
-              </ThemedText>
+                value={password}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={visiblePassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  onPress={() => setVisiblePassword((visible) => !visible)}
+                  style={groupStyles.fieldAction}>
+                  <SymbolView
+                    name={visiblePassword
+                      ? { ios: 'eye.slash', android: 'visibility_off', web: 'visibility_off' }
+                      : { ios: 'eye', android: 'visibility', web: 'visibility' }}
+                    size={size.icon}
+                    tintColor={palette.secondary}
+                  />
+                </Pressable>
+              </FieldRow>
             )}
-          </View>
-        )}
-
-        {error !== '' && <ThemedText accessibilityRole="alert" type="small" style={textStyles.error}>{error}</ThemedText>}
-        {notice !== '' && <ThemedText accessibilityLiveRegion="polite" type="small">{notice}</ThemedText>}
-
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ busy: pending, disabled }}
-          disabled={disabled}
-          onPress={() => void submit()}
-          style={({ pressed }) => [
-            controlStyles.button,
-            controlStyles.primary,
-            disabled && controlStyles.disabled,
-            pressed && controlStyles.pressed,
-          ]}>
-          <ThemedText type="smallBold" style={[controlStyles.buttonText, disabled && textStyles.secondary]}>
-            {pending ? 'Đang xử lý…' : actions[stage]}
-          </ThemedText>
-        </Pressable>
-
-        {stage === 'signIn' && (
-          <Pressable accessibilityRole="button" disabled={pending} onPress={() => moveTo('requestCode')} style={controlStyles.textAction}>
-            <ThemedText type="smallBold">Tạo hoặc đặt lại mật khẩu</ThemedText>
-          </Pressable>
-        )}
-        {creatingPassword && (
-          <Pressable accessibilityRole="button" disabled={pending} onPress={() => void submit('requestCode')} style={controlStyles.textAction}>
-            <ThemedText type="smallBold">Gửi lại mã</ThemedText>
-          </Pressable>
-        )}
-      </ScrollView>
+          </Group>
+          {creatingPassword && (
+            <ThemedText type="small" style={textStyles.secondary}>
+              Mật khẩu dài từ {minimumPasswordLength} đến {maximumPasswordLength} ký tự.
+            </ThemedText>
+          )}
+          {error !== '' && <ThemedText accessibilityRole="alert" type="small" style={textStyles.error}>{error}</ThemedText>}
+          {notice !== '' && <ThemedText accessibilityLiveRegion="polite" type="small">{notice}</ThemedText>}
+          {stage === 'signIn' && <TextAction label="Tạo hoặc đặt lại mật khẩu" disabled={pending} onPress={() => moveTo('requestCode')} />}
+          {creatingPassword && <TextAction label="Gửi lại mã" disabled={pending} onPress={() => void submit('requestCode')} />}
+        </ScrollView>
+        <View style={screenStyles.footer}>
+          <Button label={pending ? 'Đang xử lý…' : actions[stage]} busy={pending} disabled={disabled} onPress={() => void submit()} />
+        </View>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

@@ -1,10 +1,9 @@
-import { type ReactNode, useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { useState } from 'react';
+import { Linking, View } from 'react-native';
 
+import { TextAction } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
-import { controlStyles, textStyles } from '@/styles/components';
-import { recordingStyles } from '@/styles/recording';
-import { screenStyles } from '@/styles/screens';
+import { textStyles } from '@/styles/components';
 
 import type { StartResult } from './types';
 
@@ -43,45 +42,12 @@ export function useAction() {
   return { busy, problem, run };
 }
 
-export function Heading({ title, children }: { title: string; children?: ReactNode }) {
-  return (
-    <View style={recordingStyles.heading}>
-      <ThemedText type="title" accessibilityRole="header" style={screenStyles.flex}>{title}</ThemedText>
-      {children}
-    </View>
-  );
-}
-
 export function ProblemMessage({ problem }: { problem: Problem }) {
   const { text, settings } = problems[problem];
   return (
     <View>
       <ThemedText accessibilityRole="alert" type="small" style={textStyles.error}>{text}</ThemedText>
-      {settings && (
-        <Pressable accessibilityRole="button" onPress={() => void Linking.openSettings()} style={controlStyles.textAction}>
-          <ThemedText type="smallBold">Mở Cài đặt</ThemedText>
-        </Pressable>
-      )}
+      {settings && <TextAction label="Mở Cài đặt" onPress={() => void Linking.openSettings()} />}
     </View>
-  );
-}
-
-type ActionProps = { label: string; onPress: () => void; primary?: boolean; busy?: boolean };
-
-export function Action({ label, onPress, primary = false, busy = false }: ActionProps) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ busy, disabled: busy }}
-      disabled={busy}
-      onPress={onPress}
-      style={({ pressed }) => [
-        controlStyles.button,
-        primary ? controlStyles.primary : controlStyles.secondary,
-        busy && controlStyles.disabled,
-        pressed && controlStyles.pressed,
-      ]}>
-      <ThemedText type="smallBold" style={controlStyles.buttonText}>{label}</ThemedText>
-    </Pressable>
   );
 }

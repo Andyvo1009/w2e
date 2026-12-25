@@ -1,21 +1,26 @@
 import { useRouter } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, View } from 'react-native';
 
+import { useTabBarSpace } from '@/components/app-tabs';
+import { TextAction } from '@/components/button';
+import { Chevron } from '@/components/chevron';
+import { Loading } from '@/components/loading';
+import { Message } from '@/components/message';
 import { ThemedText } from '@/components/themed-text';
+import { TitleBar } from '@/components/title-bar';
 import { controlStyles, textStyles } from '@/styles/components';
 import { rewardStyles } from '@/styles/rewards';
 import { screenStyles } from '@/styles/screens';
-import { palette, size } from '@/styles/tokens';
+import { palette } from '@/styles/tokens';
 
 import type { OwnedVoucher } from './dto';
 import { expiryText } from './format';
-import { Message } from './message';
 import { useMyVouchers } from './use-my-vouchers';
 import { VoucherImage } from './voucher-image';
 
 export function MyVouchers({ onBack, onBrowse }: { onBack: () => void; onBrowse: () => void }) {
   const { state, refreshing, refresh, more, loadMore } = useMyVouchers();
+  const paddingBottom = useTabBarSpace();
   const vouchers = state.status === 'ready' ? state.list.vouchers : [];
 
   return (
@@ -23,28 +28,15 @@ export function MyVouchers({ onBack, onBrowse }: { onBack: () => void; onBrowse:
       data={vouchers}
       keyExtractor={(voucher) => voucher.id}
       renderItem={({ item }) => <OwnedRow voucher={item} />}
-      contentContainerStyle={screenStyles.content}
+      contentContainerStyle={[screenStyles.content, screenStyles.spaced, { paddingBottom }]}
       onEndReached={more === 'idle' ? loadMore : undefined}
       onEndReachedThreshold={0.5}
       refreshControl={state.status === 'ready' || state.status === 'error'
-        ? <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={palette.forest} />
+        ? <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={palette.accent} colors={[palette.accent]} />
         : undefined}
       ListHeaderComponent={
-        <View style={rewardStyles.header}>
-          <View style={rewardStyles.titleBar}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Quay lại"
-              onPress={onBack}
-              style={({ pressed }) => [controlStyles.back, pressed && controlStyles.pressed]}>
-              <SymbolView
-                name={{ ios: 'chevron.left', android: 'chevron_left', web: 'chevron_left' }}
-                size={size.tabIcon}
-                tintColor={palette.forest}
-              />
-            </Pressable>
-            <ThemedText accessibilityRole="header" type="emphasis" style={screenStyles.flex}>Ưu đãi của tôi</ThemedText>
-          </View>
+        <View style={screenStyles.spaced}>
+          <TitleBar title="Voucher của tôi" onBack={onBack} />
           {state.status === 'ready' && state.stale && (
             <ThemedText accessibilityRole="alert" type="small" style={textStyles.error}>
               Chưa thể cập nhật danh sách. Kéo xuống để thử lại.
@@ -54,31 +46,20 @@ export function MyVouchers({ onBack, onBrowse }: { onBack: () => void; onBrowse:
       }
       ListEmptyComponent={
         state.status === 'loading' ? (
-          <View style={rewardStyles.centered}>
-            <ActivityIndicator accessibilityLabel="Đang tải ưu đãi của bạn" color={palette.forest} />
-          </View>
+          <Loading label="Đang tải voucher của bạn" />
         ) : state.status === 'error' ? (
-          <Message alert title="Chưa thể tải ưu đãi của bạn" body="Hãy kiểm tra kết nối rồi thử lại." action="Thử lại" onPress={refresh} />
+          <Message alert title="Chưa thể tải voucher của bạn" body="Hãy kiểm tra kết nối rồi thử lại." action="Thử lại" busy={refreshing} onPress={refresh} />
         ) : state.status === 'unavailable' ? (
-          <Message title="Chưa có ưu đãi" body="Máy chủ chưa được cấu hình." />
+          <Message title="Chưa có voucher" body="Máy chủ chưa được cấu hình." />
         ) : (
-          <Message
-            title="Bạn chưa đổi ưu đãi nào"
-            body="Mã ưu đãi bạn đổi bằng điểm sẽ được lưu ở đây."
-            action="Khám phá ưu đãi"
-            onPress={onBrowse}
-          />
+          <Message title="Bạn chưa đổi voucher nào" body="Mã bạn đổi bằng điểm sẽ được lưu ở đây." action="Xem ưu đãi" onPress={onBrowse} />
         )
       }
       ListFooterComponent={
         more === 'loading' ? (
-          <View style={rewardStyles.centered}>
-            <ActivityIndicator accessibilityLabel="Đang tải thêm ưu đãi" color={palette.forest} />
-          </View>
+          <Loading label="Đang tải thêm voucher" />
         ) : more === 'error' ? (
-          <Pressable accessibilityRole="button" onPress={loadMore} style={({ pressed }) => [controlStyles.textAction, pressed && controlStyles.pressed]}>
-            <ThemedText type="smallBold">Chưa tải được thêm. Thử lại</ThemedText>
-          </Pressable>
+          <TextAction label="Chưa tải được thêm. Thử lại" onPress={loadMore} />
         ) : undefined
       }
     />
@@ -88,24 +69,21 @@ export function MyVouchers({ onBack, onBrowse }: { onBack: () => void; onBrowse:
 function OwnedRow({ voucher }: { voucher: OwnedVoucher }) {
   const router = useRouter();
   const expired = voucher.status === 'expired';
+  const muted = expired && textStyles.secondary;
 
   return (
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={`${voucher.voucher.title}, ${voucher.voucher.partner}. ${expiryText(voucher)}`}
-      onPress={() => router.push({ pathname: '/explore/my-vouchers/[id]', params: { id: voucher.id } })}
-      style={({ pressed }) => [screenStyles.listRow, pressed && controlStyles.pressed]}>
-      <VoucherImage voucher={voucher.voucher} style={[rewardStyles.ownedThumb, expired && rewardStyles.expired]} />
-      <View style={rewardStyles.ownedText}>
-        <ThemedText numberOfLines={2} style={[rewardStyles.tileTitle, expired && textStyles.secondary]}>{voucher.voucher.title}</ThemedText>
-        <ThemedText type="caption" numberOfLines={1} style={textStyles.secondary}>{voucher.voucher.partner}</ThemedText>
-        <ThemedText type="caption" style={expired ? textStyles.secondary : undefined}>{expiryText(voucher)}</ThemedText>
+      onPress={() => router.push({ pathname: '/wallet/my-vouchers/[id]', params: { id: voucher.id } })}
+      style={({ pressed }) => [rewardStyles.owned, pressed && controlStyles.pressed]}>
+      <VoucherImage voucher={voucher.voucher} style={[screenStyles.thumbnail, expired && rewardStyles.expired]} />
+      <View style={screenStyles.flex}>
+        <ThemedText type="headline" numberOfLines={2} style={muted}>{voucher.voucher.title}</ThemedText>
+        <ThemedText type="small" numberOfLines={1} style={textStyles.secondary}>{voucher.voucher.partner}</ThemedText>
+        <ThemedText type="caption" style={muted}>{expiryText(voucher)}</ThemedText>
       </View>
-      <SymbolView
-        name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
-        size={size.tabIcon}
-        tintColor={palette.secondaryText}
-      />
+      <Chevron />
     </Pressable>
   );
 }

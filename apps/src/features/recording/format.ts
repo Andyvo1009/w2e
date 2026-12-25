@@ -18,6 +18,8 @@ const day = new Intl.DateTimeFormat('vi-VN', {
   year: 'numeric',
   timeZone: 'Asia/Ho_Chi_Minh',
 });
+const shortDay = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
+const weekday = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', timeZone: 'Asia/Ho_Chi_Minh' });
 const kilometers = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export function formatDuration(ms: number) {
@@ -45,10 +47,32 @@ export function formatDay(at: number) {
   return day.format(new Date(at));
 }
 
+// For example "thứ sáu, 25/12".
+export function formatWeekday(at: number) {
+  const date = new Date(at);
+  // Without the year, vi-VN writes 25-12 instead of the usual 25/12.
+  return `${weekday.format(date).toLocaleLowerCase('vi-VN')}, ${shortDay.format(date).replace('-', '/')}`;
+}
+
+// For example "1 giờ 26 phút".
+export function formatMinutes(ms: number) {
+  const minutes = Math.floor(ms / 60_000);
+  const hours = Math.floor(minutes / 60);
+  return hours > 0 ? `${hours} giờ ${minutes % 60} phút` : `${minutes} phút`;
+}
+
 // Too short a distance gives a pace that is mostly GPS error.
 const shortestForPace = 100;
 
 // Milliseconds per kilometer, or null when the distance is too short to tell.
 export function paceOf(ms: number, meters: number) {
   return meters < shortestForPace ? null : ms / (meters / 1000);
+}
+
+export function formatPace(pace: number) {
+  return `${formatDuration(pace)} /km`;
+}
+
+export function spokenPace(pace: number) {
+  return `${spokenDuration(pace)} mỗi ki lô mét`;
 }

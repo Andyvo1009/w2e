@@ -1,42 +1,48 @@
 import { useRouter } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { Pressable } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
-import { controlStyles } from '@/styles/components';
+import { Button } from '@/components/button';
+import { controlStyles, tabStyles } from '@/styles/components';
+import { palette, size } from '@/styles/tokens';
 
+import { activityName } from './format';
 import { useActiveRecording } from './use-active-recording';
 
-export function RecordButton({ secondary = false }: { secondary?: boolean }) {
+function useRecordLink() {
   const router = useRouter();
   const { state } = useActiveRecording();
   const recording = state.status === 'ready' ? state.recording : null;
-  const activity = recording?.kind === 'run' ? 'buổi chạy bộ' : 'buổi đi bộ';
-  const label = recording === null ? 'Bắt đầu đi bộ' : recording.status === 'paused' ? `Đang tạm dừng ${activity}` : `Đang ghi ${activity}`;
+  const label = recording === null
+    ? 'Bắt đầu đi bộ'
+    : `${recording.status === 'paused' ? 'Đang tạm dừng' : 'Đang ghi'} ${activityName[recording.kind]}`;
 
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityHint={recording === null ? undefined : 'Mở màn hình ghi'}
-      onPress={() => router.push('/record')}
-      style={({ pressed }) => [
-        controlStyles.button,
-        secondary && recording === null ? controlStyles.secondary : controlStyles.primary,
-        pressed && controlStyles.pressed,
-      ]}>
-      <ThemedText type="smallBold" style={controlStyles.buttonText}>{label}</ThemedText>
-    </Pressable>
-  );
+  return { recording, label, hint: recording === null ? undefined : 'Mở màn hình ghi', open: () => router.push('/record') };
 }
 
-export function ActivitiesLink() {
-  const router = useRouter();
+export function RecordButton({ secondary = false }: { secondary?: boolean }) {
+  const { recording, label, hint, open } = useRecordLink();
+  return <Button variant={secondary && recording === null ? 'secondary' : 'primary'} label={label} hint={hint} onPress={open} />;
+}
+
+// The round button next to the tabs.
+export function RecordTab() {
+  const { recording, label, hint, open } = useRecordLink();
 
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={() => router.push('/activities')}
-      style={({ pressed }) => [controlStyles.textAction, pressed && controlStyles.pressed]}>
-      <ThemedText type="smallBold">Xem các buổi tập đã ghi</ThemedText>
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      onPress={open}
+      style={({ pressed }) => [controlStyles.round, controlStyles.floating, tabStyles.record, pressed && controlStyles.pressed]}>
+      <SymbolView
+        name={recording?.kind === 'run'
+          ? { ios: 'figure.run', android: 'directions_run', web: 'directions_run' }
+          : { ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' }}
+        tintColor={palette.surface}
+        size={size.recordIcon}
+      />
     </Pressable>
   );
 }

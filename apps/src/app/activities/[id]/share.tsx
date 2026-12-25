@@ -16,7 +16,7 @@ export default function ShareActivityScreen() {
   return (
     <SafeAreaView style={screenStyles.screen}>
       <StatusBar style="dark" />
-      <ScrollView contentContainerStyle={screenStyles.content}>
+      <ScrollView contentContainerStyle={[screenStyles.content, screenStyles.fill]}>
         <BackButton />
         <ShareActivity userID={session.user.id} id={id} />
       </ScrollView>

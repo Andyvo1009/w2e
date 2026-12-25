@@ -4,14 +4,14 @@ import { palette, radius, size, spacing, typography } from './tokens';
 
 export const textStyles = StyleSheet.create({
   ...typography,
-  forest: { color: palette.forest },
-  secondary: { color: palette.secondaryText },
+  ink: { color: palette.ink },
+  secondary: { color: palette.secondary },
+  accent: { color: palette.accent },
   error: { color: palette.error },
-  // Text on forest-green surfaces.
-  onForest: { color: palette.surface },
-  onForestMuted: { color: palette.forestText },
-  accent: { color: palette.lime },
-  eyebrow: { letterSpacing: 1 },
+  // Text on a photo or on the accent color.
+  onDark: { color: palette.surface },
+  center: { textAlign: 'center' },
+  end: { textAlign: 'right' },
   // Digits keep the same width, so changing numbers do not jump.
   tabular: { fontVariant: ['tabular-nums'] },
 });
@@ -20,82 +20,147 @@ export const controlStyles = StyleSheet.create({
   button: {
     minHeight: size.control,
     borderRadius: radius.pill,
+    flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
+    gap: spacing.sm,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
   },
-  primary: { backgroundColor: palette.lime },
-  secondary: { backgroundColor: palette.secondaryButton },
-  disabled: { backgroundColor: palette.backControl },
+  primary: { backgroundColor: palette.accent },
+  secondary: { backgroundColor: palette.fill },
+  outline: { backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.googleBorder },
+  // A button without a background.
+  plain: { minHeight: size.minTouch, paddingVertical: spacing.sm },
+  disabled: { backgroundColor: palette.fill },
   pressed: { opacity: 0.65 },
-  buttonText: { textAlign: 'center' },
-  google: {
-    backgroundColor: palette.surface,
-    borderWidth: 1,
-    borderColor: palette.googleBorder,
-    flexDirection: 'row',
-    gap: spacing.md,
-  },
-  googleText: { color: palette.googleText, flexShrink: 1 },
-  googleIcon: { width: typography.small.lineHeight, height: typography.small.lineHeight },
-  input: {
-    ...typography.default,
-    minHeight: size.control,
-    borderRadius: radius.input,
-    borderWidth: 1,
-    borderColor: palette.divider,
-    backgroundColor: palette.surface,
-    color: palette.forest,
-    paddingHorizontal: spacing.lg,
-  },
-  passwordRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: size.control,
-    borderRadius: radius.input,
-    borderWidth: 1,
-    borderColor: palette.divider,
-    backgroundColor: palette.surface,
-  },
-  passwordInput: {
-    ...typography.default,
-    flex: 1,
-    minHeight: size.control,
-    paddingHorizontal: spacing.lg,
-    color: palette.forest,
-  },
-  passwordVisibility: {
-    width: size.minTouch,
-    minHeight: size.minTouch,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  buttonText: { textAlign: 'center', flexShrink: 1 },
+  // Lets a fading label wrap instead of pushing out of its button or title.
+  shrink: { flexShrink: 1 },
+  googleIcon: { width: size.icon, height: size.icon },
   textAction: { justifyContent: 'center', minHeight: size.minTouch, alignSelf: 'flex-start' },
-  back: {
+  round: {
     width: size.minTouch,
     height: size.minTouch,
-    borderRadius: radius.pill,
-    backgroundColor: palette.backControl,
-    alignSelf: 'flex-start',
+    borderRadius: radius.round,
+    backgroundColor: palette.fill,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Controls that lie on top of a map or a list.
+  floating: {
+    backgroundColor: palette.surface,
+    shadowColor: palette.ink,
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 4,
+  },
+});
+
+export const segmentStyles = StyleSheet.create({
+  track: { flexDirection: 'row', padding: spacing.xs, borderRadius: radius.pill, backgroundColor: palette.fill },
+  option: {
+    flexGrow: 1,
+    minHeight: size.minTouch,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  // The white pill behind the selected option.
+  highlight: { position: 'absolute', top: spacing.xs, bottom: spacing.xs, borderRadius: radius.card, backgroundColor: palette.surface },
+});
+
+export const progressStyles = StyleSheet.create({
+  track: { height: spacing.sm, borderRadius: radius.round, backgroundColor: palette.track, overflow: 'hidden' },
+  trackOnPhoto: { backgroundColor: palette.photoTrack },
+  fill: { height: '100%', borderRadius: radius.round, backgroundColor: palette.accent },
+  fillOnPhoto: { backgroundColor: palette.onPhoto },
+});
+
+// Rows grouped on one white card.
+export const groupStyles = StyleSheet.create({
+  section: { gap: spacing.sm },
+  group: { backgroundColor: palette.surface, borderRadius: radius.card, overflow: 'hidden' },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    minHeight: size.thumbnail,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+  },
+  divider: {
+    position: 'absolute',
+    top: 0,
+    left: spacing.lg,
+    right: 0,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: palette.track,
+  },
+  text: { flex: 1 },
+  value: { flexShrink: 1, maxWidth: '50%' },
+  fieldLabel: { minWidth: 104 },
+  input: {
+    ...typography.default,
+    // The text field centers a single line by itself.
+    lineHeight: undefined,
+    flex: 1,
+    alignSelf: 'stretch',
+    paddingVertical: 0,
+    color: palette.ink,
+  },
+  fieldAction: { width: size.minTouch, height: size.minTouch, marginVertical: -spacing.md, alignItems: 'center', justifyContent: 'center' },
+});
+
+export const factStyles = StyleSheet.create({
+  fact: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    columnGap: spacing.lg,
+    paddingVertical: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: palette.track,
+  },
+  // Inside a card, where the card already gives the spacing.
+  compact: { paddingVertical: 0, borderBottomWidth: 0 },
+});
+
+export const sheetStyles = StyleSheet.create({
+  root: { flex: 1, justifyContent: 'flex-end' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: palette.scrim },
+  sheet: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: size.contentWidth,
+    backgroundColor: palette.canvas,
+    borderTopLeftRadius: radius.pill,
+    borderTopRightRadius: radius.pill,
+  },
+  // Fills the gap that the keyboard's rounded corners leave under the sheet.
+  underlay: { position: 'absolute', top: '100%', left: 0, right: 0, height: spacing.xl * 2, backgroundColor: palette.canvas },
+  handle: { alignItems: 'center', paddingTop: spacing.sm, paddingBottom: spacing.lg },
+  grabber: { width: 36, height: spacing.sm, borderRadius: radius.round, backgroundColor: palette.track },
+  scroll: { flexGrow: 0 },
+  content: { gap: spacing.lg, paddingHorizontal: spacing.lg },
 });
 
 export const tabStyles = StyleSheet.create({
   bar: {
-    backgroundColor: palette.surface,
-    alignSelf: 'center',
-    width: '100%',
-    maxWidth: size.tabBarWidth,
-    borderTopWidth: 0,
-    borderTopLeftRadius: radius.card,
-    borderTopRightRadius: radius.card,
-    elevation: 0,
-    paddingHorizontal: spacing.xs,
-    paddingTop: spacing.xs,
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
   },
-  item: { borderRadius: radius.pill, overflow: 'hidden' },
-  label: typography.caption,
+  tabs: { flex: 1, maxWidth: 360, height: size.tabBar, flexDirection: 'row', padding: spacing.xs, borderRadius: radius.round },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: radius.round },
+  selected: { backgroundColor: palette.canvas },
+  record: { width: size.tabBar, height: size.tabBar, backgroundColor: palette.accent },
 });

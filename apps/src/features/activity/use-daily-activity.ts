@@ -1,4 +1,3 @@
-import type { ImageProps } from 'expo-image';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
@@ -14,13 +13,6 @@ import type { DayTotal } from './dto';
 import { connectStepSource, readDailySteps } from './step-source';
 import { recentVietnamDays } from './vietnam-days';
 
-export type NextReward = {
-  title: string;
-  partner: string;
-  cost: number;
-  image: ImageProps['source'];
-};
-
 export type DailyActivity = {
   steps: number;
   syncedAt: Date;
@@ -28,8 +20,6 @@ export type DailyActivity = {
   pointsEarned: number | null;
   // Null when the wallet has not loaded yet.
   balance: number | null;
-  // Rewards arrive with #14.
-  nextReward: NextReward | null;
 };
 
 export type DailyActivityState =
@@ -120,7 +110,6 @@ export function useDailyActivity(): DailyActivityFeed {
           source: result.label,
           pointsEarned: today.points,
           balance,
-          nextReward: null,
         };
         lastActivity.current = activity;
         setState({ status: 'ready', activity, stale: false });
@@ -153,9 +142,19 @@ export function useDailyActivity(): DailyActivityFeed {
     };
   }, [sync]);
 
-  // Granting consent happens on the Cá nhân tab, so sync again when the user comes back.
+  // Other tabs can change what is shown here: Cá nhân grants consent and access, and a redemption
+  // spends points.
   useFocusEffect(useCallback(() => {
-    if (status.current === 'consent') sync();
+    if (status.current === 'consent' || status.current === 'permission') sync();
+    if (status.current !== 'ready' || running.current) return;
+    const abort = new AbortController();
+    fetchBalance(abort.signal).then(({ balance }) => {
+      if (abort.signal.aborted || running.current || !lastActivity.current) return;
+      const activity = { ...lastActivity.current, balance };
+      lastActivity.current = activity;
+      setState((current) => current.status === 'ready' ? { ...current, activity } : current);
+    }, () => undefined); // the last known balance stays
+    return () => abort.abort();
   }, [sync]));
 
   const refresh = useCallback(() => {

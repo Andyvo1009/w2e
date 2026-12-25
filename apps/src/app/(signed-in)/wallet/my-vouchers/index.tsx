@@ -14,11 +14,7 @@ export default function MyVouchersScreen() {
   return (
     <SafeAreaView style={screenStyles.screen} edges={['top', 'left', 'right']}>
       <StatusBar style="dark" />
-      <MyVouchers
-        key={session.user.id}
-        onBack={() => router.dismissTo('/explore')}
-        onBrowse={() => router.dismissTo('/explore')}
-      />
+      <MyVouchers key={session.user.id} onBack={() => router.dismissTo('/wallet')} onBrowse={() => router.navigate('/explore')} />
     </SafeAreaView>
   );
 }

@@ -40,7 +40,7 @@ Keep generated `expo-env.d.ts` and `.expo/` files out of Git.
 ## UI styles
 
 - The approved app design is the Canva design "Walk & Earn Vietnam — Mobile UI" (design ID `DAHePtrpj4M`), shared with the team in Canva. Follow its screens for new UI; ask for exported pages if you cannot open it. Never commit Canva edit links.
-- Use Canva page 13 as the design reference. Keep palette values in `src/styles/palette.json` and typography, spacing, radii, and sizes in `src/styles/tokens.ts`.
+- Use Canva page 25 as the design reference. Keep palette values in `src/styles/palette.json` and typography, spacing, radii, and sizes in `src/styles/tokens.ts`.
 - Define every style in `src/styles/`; lint rejects `StyleSheet.create` anywhere else. Check `components.ts` (text, controls, navigation) and `screens.ts` (layout, cards, lists, progress bars) first. Put a style only one area uses in that area's file, such as `recording.ts`, and move it to a shared file once a second area needs it.
 - Keep static style declarations out of screens and reuse a token when a design value repeats.
 

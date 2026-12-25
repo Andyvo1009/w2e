@@ -1,0 +1,51 @@
+import { useRouter } from 'expo-router';
+import { Pressable, View } from 'react-native';
+
+import { Group, Row } from '@/components/group';
+import { ProgressBar } from '@/components/progress-bar';
+import { ThemedText } from '@/components/themed-text';
+import { dashboardStyles } from '@/styles/activity';
+import { controlStyles, textStyles } from '@/styles/components';
+import { screenStyles } from '@/styles/screens';
+
+import { formatPoints } from './format';
+import { useRewardGoal } from './use-reward-goal';
+import { VoucherImage } from './voucher-image';
+
+// The voucher the user is saving for, on Hôm nay.
+export function RewardGoalCard({ balance }: { balance: number | null }) {
+  const router = useRouter();
+  const state = useRewardGoal();
+
+  if (state.status === 'none') {
+    return (
+      <Group>
+        <Row label="Chọn ưu đãi để theo dõi" detail="Xem bạn còn thiếu bao nhiêu điểm ngay tại đây." onPress={() => router.navigate('/explore')} />
+      </Group>
+    );
+  }
+  if (state.status !== 'ready') return null;
+
+  const { voucher } = state;
+  const missing = balance === null ? null : Math.max(0, voucher.points_price - balance);
+  return (
+    <Pressable
+      accessibilityRole="link"
+      onPress={() => router.navigate({ pathname: '/explore/[id]', params: { id: voucher.id } }, { withAnchor: true })}
+      style={({ pressed }) => [screenStyles.card, dashboardStyles.reward, pressed && controlStyles.pressed]}>
+      <View style={dashboardStyles.rewardHeader}>
+        <View style={screenStyles.flex}>
+          <ThemedText type="caption" style={textStyles.secondary}>Mục tiêu tiếp theo</ThemedText>
+          <ThemedText type="section" numberOfLines={2}>{voucher.title}</ThemedText>
+          <ThemedText type="small" style={textStyles.secondary}>{voucher.partner}</ThemedText>
+        </View>
+        <VoucherImage voucher={voucher} style={screenStyles.thumbnail} />
+      </View>
+      {balance !== null && <ProgressBar label="Tiến độ đổi ưu đãi" value={balance} total={voucher.points_price} />}
+      <View style={screenStyles.spread}>
+        {missing !== null && <ThemedText type="smallBold">{missing > 0 ? `Còn ${formatPoints(missing)}` : 'Đã đủ điểm'}</ThemedText>}
+        <ThemedText type="small" style={textStyles.secondary}>{formatPoints(voucher.points_price)}</ThemedText>
+      </View>
+    </Pressable>
+  );
+}

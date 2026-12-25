@@ -1,53 +1,56 @@
 import { useRouter } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, View } from 'react-native';
 
+import { useTabBarSpace } from '@/components/app-tabs';
+import { TextAction } from '@/components/button';
+import { Loading } from '@/components/loading';
+import { Message } from '@/components/message';
+import { Segmented } from '@/components/segmented';
 import { ThemedText } from '@/components/themed-text';
 import { controlStyles, textStyles } from '@/styles/components';
 import { rewardStyles } from '@/styles/rewards';
 import { screenStyles } from '@/styles/screens';
-import { palette, size } from '@/styles/tokens';
+import { palette } from '@/styles/tokens';
 
 import { categories, type Category, type Voucher } from './dto';
 import { categoryLabels, formatPoints } from './format';
-import { Message } from './message';
 import { useVouchers } from './use-vouchers';
 import { VoucherImage } from './voucher-image';
 
+const filters: { value: Category | null; label: string }[] = [
+  { value: null, label: 'Tất cả' },
+  ...categories.map((category) => ({ value: category, label: categoryLabels[category] })),
+];
+
 export function VoucherCatalog() {
   const { state, category, choose, balance, refreshing, refresh, more, loadMore } = useVouchers();
+  const paddingBottom = useTabBarSpace();
   const vouchers = state.status === 'ready' ? state.catalog.vouchers : [];
-  // A blank cell keeps the last voucher at half width when the count is odd.
-  const cells: (Voucher | null)[] = vouchers.length % 2 === 1 ? [...vouchers, null] : vouchers;
 
   return (
     <FlatList
-      data={cells}
-      keyExtractor={(voucher) => voucher?.id ?? 'blank'}
-      numColumns={2}
-      columnWrapperStyle={screenStyles.spaced}
-      contentContainerStyle={screenStyles.content}
-      renderItem={({ item }) => item ? <VoucherTile voucher={item} /> : <View style={rewardStyles.tile} />}
+      data={vouchers}
+      keyExtractor={(voucher) => voucher.id}
+      contentContainerStyle={[screenStyles.content, screenStyles.list, { paddingBottom }]}
+      renderItem={({ item, index }) => index === 0
+        ? <VoucherHero voucher={item} />
+        : <VoucherRow voucher={item} first={index === 1} last={index === vouchers.length - 1} />}
       onEndReached={more === 'idle' ? loadMore : undefined}
       onEndReachedThreshold={0.5}
-      refreshControl={state.status === 'ready' || state.status === 'error'
-        ? <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={palette.forest} />
-        : undefined}
+      // Kept while loading, because adding or removing it builds the whole list again.
+      refreshControl={state.status === 'unavailable'
+        ? undefined
+        : <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={palette.accent} colors={[palette.accent]} />}
+      ListHeaderComponentStyle={vouchers.length === 0 && screenStyles.emptyListHeader}
       ListHeaderComponent={
-        <View style={rewardStyles.header}>
-          <View>
-            <View style={rewardStyles.heading}>
-              <ThemedText accessibilityRole="header" type="title">Khám phá</ThemedText>
-              {balance !== null && (
-                <View accessible accessibilityLabel={`Bạn có ${formatPoints(balance)}`} style={rewardStyles.balance}>
-                  <ThemedText type="smallBold">{formatPoints(balance)}</ThemedText>
-                </View>
-              )}
-            </View>
-            <ThemedText type="small" style={textStyles.secondary}>Ưu đãi cà phê, ăn uống và đời sống quanh bạn</ThemedText>
+        <View style={[screenStyles.listHeader, screenStyles.spaced]}>
+          <View style={screenStyles.spread}>
+            <ThemedText accessibilityRole="header" type="title">Ưu đãi</ThemedText>
+            {balance !== null && (
+              <ThemedText accessibilityLabel={`Bạn có ${formatPoints(balance)}`} type="headline" style={textStyles.accent}>{formatPoints(balance)}</ThemedText>
+            )}
           </View>
-          <MyVouchersLink />
-          <CategoryFilter selected={category} onSelect={choose} />
+          <Segmented options={filters} selected={category} onSelect={choose} />
           {state.status === 'ready' && state.stale && (
             <ThemedText accessibilityRole="alert" type="small" style={textStyles.error}>
               Chưa thể cập nhật ưu đãi. Kéo xuống để thử lại.
@@ -57,11 +60,9 @@ export function VoucherCatalog() {
       }
       ListEmptyComponent={
         state.status === 'loading' ? (
-          <View style={rewardStyles.centered}>
-            <ActivityIndicator accessibilityLabel="Đang tải ưu đãi" color={palette.forest} />
-          </View>
+          <Loading label="Đang tải ưu đãi" />
         ) : state.status === 'error' ? (
-          <Message alert title="Chưa thể tải ưu đãi" body="Hãy kiểm tra kết nối rồi thử lại." action="Thử lại" onPress={refresh} />
+          <Message alert title="Chưa thể tải ưu đãi" body="Hãy kiểm tra kết nối rồi thử lại." action="Thử lại" busy={refreshing} onPress={refresh} />
         ) : state.status === 'unavailable' ? (
           <Message title="Chưa có ưu đãi" body="Máy chủ chưa được cấu hình." />
         ) : (
@@ -73,75 +74,60 @@ export function VoucherCatalog() {
       }
       ListFooterComponent={
         more === 'loading' ? (
-          <View style={rewardStyles.centered}>
-            <ActivityIndicator accessibilityLabel="Đang tải thêm ưu đãi" color={palette.forest} />
-          </View>
+          <Loading label="Đang tải thêm ưu đãi" />
         ) : more === 'error' ? (
-          <Pressable accessibilityRole="button" onPress={loadMore} style={({ pressed }) => [controlStyles.textAction, pressed && controlStyles.pressed]}>
-            <ThemedText type="smallBold">Chưa tải được thêm. Thử lại</ThemedText>
-          </Pressable>
+          <TextAction label="Chưa tải được thêm. Thử lại" onPress={loadMore} />
         ) : undefined
       }
     />
   );
 }
 
-function CategoryFilter({ selected, onSelect }: { selected: Category | null; onSelect: (category: Category | null) => void }) {
-  return (
-    <View style={rewardStyles.chips}>
-      {[null, ...categories].map((category) => (
-        <Pressable
-          key={category ?? 'all'}
-          accessibilityRole="button"
-          accessibilityState={{ selected: category === selected }}
-          onPress={() => onSelect(category)}
-          style={({ pressed }) => [rewardStyles.chip, category === selected && rewardStyles.chipSelected, pressed && controlStyles.pressed]}>
-          <ThemedText type="smallBold" style={category === selected && textStyles.onForest}>
-            {category ? categoryLabels[category] : 'Tất cả'}
-          </ThemedText>
-        </Pressable>
-      ))}
-    </View>
-  );
+function useOpenVoucher(id: string) {
+  const router = useRouter();
+  return () => router.push({ pathname: '/explore/[id]', params: { id } });
 }
 
-function VoucherTile({ voucher }: { voucher: Voucher }) {
-  const router = useRouter();
-  const label = categoryLabels[voucher.category];
-
+function VoucherHero({ voucher }: { voucher: Voucher }) {
   return (
     <Pressable
       accessibilityRole="link"
-      onPress={() => router.push({ pathname: '/explore/[id]', params: { id: voucher.id } })}
-      style={({ pressed }) => [rewardStyles.tile, pressed && controlStyles.pressed]}>
-      <View>
-        <VoucherImage voucher={voucher} style={rewardStyles.tileImage} />
-        {!voucher.available && (
-          <View style={rewardStyles.soldOut}>
-            <ThemedText type="caption">Tạm hết</ThemedText>
-          </View>
-        )}
+      onPress={useOpenVoucher(voucher.id)}
+      style={({ pressed }) => [rewardStyles.hero, pressed && controlStyles.pressed]}>
+      <VoucherImage voucher={voucher} large style={rewardStyles.image} />
+      <View style={screenStyles.heroShade} />
+      <View style={rewardStyles.heroText}>
+        <ThemedText type="value" numberOfLines={2} style={textStyles.onDark}>{voucher.title}</ThemedText>
+        <View style={screenStyles.spread}>
+          <ThemedText style={textStyles.onDark}>{voucher.partner}</ThemedText>
+          <ThemedText type="headline" style={textStyles.onDark}>{formatPoints(voucher.points_price)}</ThemedText>
+        </View>
       </View>
-      <ThemedText numberOfLines={2} style={rewardStyles.tileTitle}>{voucher.title}</ThemedText>
-      <ThemedText type="caption" numberOfLines={2} style={textStyles.secondary}>
-        {label ? `${label} · ${voucher.partner}` : voucher.partner}
-      </ThemedText>
-      <ThemedText type="smallBold">{formatPoints(voucher.points_price)}</ThemedText>
+      {!voucher.available && (
+        <View style={rewardStyles.soldOut}>
+          <ThemedText type="caption">Tạm hết mã</ThemedText>
+        </View>
+      )}
     </Pressable>
   );
 }
 
-function MyVouchersLink() {
-  const router = useRouter();
-
+function VoucherRow({ voucher, first, last }: { voucher: Voucher; first: boolean; last: boolean }) {
   return (
     <Pressable
       accessibilityRole="link"
-      accessibilityHint="Xem mã ưu đãi bạn đã đổi"
-      onPress={() => router.push('/explore/my-vouchers')}
-      style={({ pressed }) => [rewardStyles.link, pressed && controlStyles.pressed]}>
-      <SymbolView name={{ ios: 'ticket', android: 'local_activity', web: 'local_activity' }} size={size.tabIcon} tintColor={palette.forest} />
-      <ThemedText type="smallBold">Ưu đãi của tôi</ThemedText>
+      onPress={useOpenVoucher(voucher.id)}
+      style={({ pressed }) => [rewardStyles.row, first && rewardStyles.rowFirst, last && rewardStyles.rowLast, pressed && controlStyles.pressed]}>
+      <VoucherImage voucher={voucher} style={screenStyles.thumbnail} />
+      <View style={screenStyles.flex}>
+        <ThemedText type="headline" numberOfLines={2}>{voucher.title}</ThemedText>
+        <ThemedText type="small" numberOfLines={1} style={textStyles.secondary}>{voucher.partner}</ThemedText>
+      </View>
+      <View>
+        <ThemedText type="small" style={[textStyles.secondary, textStyles.end]}>{formatPoints(voucher.points_price)}</ThemedText>
+        {!voucher.available && <ThemedText type="caption" style={[textStyles.secondary, textStyles.end]}>Tạm hết mã</ThemedText>}
+      </View>
+      {!first && <View style={rewardStyles.rowDivider} />}
     </Pressable>
   );
 }
