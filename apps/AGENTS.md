@@ -33,7 +33,8 @@ Keep generated `expo-env.d.ts` and `.expo/` files out of Git.
 
 - Put a feature's API calls in `src/features/<feature>/api.ts` and its request and response types in `dto.ts` beside it. Give every request body and response a named type there; do not write them inline or export them from `api.ts`.
 - Reuse another feature's call instead of repeating it, for example `fetchBalance` from `features/wallet/api`.
-- `src/api/client.ts` owns the host, auth header, timeout, and errors. Only it may call `fetch`, and only `api.ts` files may call `apiRequest`; lint enforces both.
+- Call the API through `api` from `src/api/client.ts`: `api.get` to read, `api.post` to create or run an action, `api.put` to update, and `api.delete`. Name the response DTO first and the request DTO second, and pass URL parameters as `query`.
+- `src/api/client.ts` owns the host, auth header, timeout, and errors. Only it may call `fetch`, and only `api.ts` files may import `api`; lint enforces both.
 
 ## UI styles
 

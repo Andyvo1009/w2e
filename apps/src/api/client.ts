@@ -11,15 +11,49 @@ export class ApiError extends Error {
 }
 
 type RequestOptions = {
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
-  body?: unknown;
   accessToken?: string;
   signal?: AbortSignal;
 };
 
+type ReadOptions = RequestOptions & {
+  // Null and undefined values are left out of the URL.
+  query?: Record<string, string | number | null | undefined>;
+};
+
+// One function per kind of call. Name the DTOs it uses, response first:
+//   api.get<VoucherPage>('vouchers', { accessToken, signal, query: { limit: 20 } })
+//   api.post<Session, PasswordSignInRequest>('auth/email/password', { email, password })
+// Use `void` as the response when the API returns 204.
+export const api = {
+  // Reads a resource or a list.
+  get: <Res>(path: string, { query, ...options }: ReadOptions = {}) =>
+    send<Res>('GET', path + queryString(query), undefined, options),
+  // Creates a resource or runs an action.
+  post: <Res, Req>(path: string, body: Req, options?: RequestOptions) =>
+    send<Res>('POST', path, body, options),
+  // Updates a resource.
+  put: <Res, Req>(path: string, body: Req, options?: RequestOptions) =>
+    send<Res>('PUT', path, body, options),
+  // Deletes a resource.
+  delete: <Res = void>(path: string, options?: RequestOptions) =>
+    send<Res>('DELETE', path, undefined, options),
+};
+
+function queryString(query: ReadOptions['query'] = {}) {
+  const pairs = Object.entries(query).flatMap(([name, value]) => (
+    value === null || value === undefined ? [] : [`${name}=${encodeURIComponent(value)}`]
+  ));
+  return pairs.length > 0 ? `?${pairs.join('&')}` : '';
+}
+
 // Sends one request to `/api/v1/<path>` and returns the decoded JSON response.
 // Failed responses throw ApiError with the API's machine-readable `code` when it has one.
-export async function apiRequest<T>(path: string, { method = 'GET', body, accessToken, signal }: RequestOptions = {}): Promise<T> {
+async function send<T>(
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  path: string,
+  body: unknown,
+  { accessToken, signal }: RequestOptions = {},
+): Promise<T> {
   if (!hasAPI) throw new Error('Missing or insecure EXPO_PUBLIC_API_URL');
 
   const controller = new AbortController();

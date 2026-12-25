@@ -1,4 +1,4 @@
-import { apiRequest } from '@/api/client';
+import { api } from '@/api/client';
 
 import type {
   AuthUser,
@@ -14,35 +14,35 @@ import type {
 } from './dto';
 
 export function exchangeGoogleToken(idToken: string) {
-  return apiRequest<Session>('auth/google', { method: 'POST', body: { id_token: idToken } satisfies GoogleSignInRequest });
+  return api.post<Session, GoogleSignInRequest>('auth/google', { id_token: idToken });
 }
 
 export function requestPasswordCode(email: string) {
-  return apiRequest<void>('auth/email/password/code', { method: 'POST', body: { email } satisfies PasswordCodeRequest });
+  return api.post<void, PasswordCodeRequest>('auth/email/password/code', { email });
 }
 
 export function setEmailPassword(email: string, code: string, password: string) {
-  return apiRequest<void>('auth/email/password/reset', { method: 'POST', body: { email, code, password } satisfies PasswordResetRequest });
+  return api.post<void, PasswordResetRequest>('auth/email/password/reset', { email, code, password });
 }
 
 export function exchangeEmailPassword(email: string, password: string) {
-  return apiRequest<Session>('auth/email/password', { method: 'POST', body: { email, password } satisfies PasswordSignInRequest });
+  return api.post<Session, PasswordSignInRequest>('auth/email/password', { email, password });
 }
 
 export function refreshSession(refreshToken: string) {
-  return apiRequest<Session>('auth/refresh', { method: 'POST', body: { refresh_token: refreshToken } satisfies RefreshTokenRequest });
+  return api.post<Session, RefreshTokenRequest>('auth/refresh', { refresh_token: refreshToken });
 }
 
 export function revokeSession(refreshToken: string) {
-  return apiRequest<void>('auth/logout', { method: 'POST', body: { refresh_token: refreshToken } satisfies RefreshTokenRequest });
+  return api.post<void, RefreshTokenRequest>('auth/logout', { refresh_token: refreshToken });
 }
 
 export function saveProfile(accessToken: string, profile: ProfileUpdate) {
-  return apiRequest<AuthUser>('me', { method: 'PUT', body: profile, accessToken });
+  return api.put<AuthUser, ProfileUpdate>('me', profile, { accessToken });
 }
 
 export function fetchHealthConsent(accessToken: string, signal: AbortSignal) {
-  return apiRequest<HealthConsent>('me/health-consent', { accessToken, signal });
+  return api.get<HealthConsent>('me/health-consent', { accessToken, signal });
 }
 
 // Version 1 describes sharing step counts for goal progress and earning points.
@@ -54,10 +54,13 @@ export function allowsStepSharing(consent: HealthConsent) {
 }
 
 export function saveHealthConsent(accessToken: string, granted: boolean) {
-  const body: HealthConsentUpdate = granted ? { granted, policy_version: healthConsentVersion } : { granted };
-  return apiRequest<HealthConsent>('me/health-consent', { method: 'PUT', body, accessToken });
+  return api.put<HealthConsent, HealthConsentUpdate>(
+    'me/health-consent',
+    granted ? { granted, policy_version: healthConsentVersion } : { granted },
+    { accessToken },
+  );
 }
 
 export function deleteCurrentAccount(accessToken: string) {
-  return apiRequest<void>('me', { method: 'DELETE', accessToken });
+  return api.delete('me', { accessToken });
 }

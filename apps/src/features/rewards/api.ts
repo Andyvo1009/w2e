@@ -1,4 +1,4 @@
-import { apiRequest } from '@/api/client';
+import { api } from '@/api/client';
 
 import type {
   Category,
@@ -13,33 +13,27 @@ import type {
 type ListOptions = { category: Category | null; cursor?: string; limit: number; signal?: AbortSignal };
 
 export function fetchVouchers(accessToken: string, { category, cursor, limit, signal }: ListOptions) {
-  const query = [
-    `limit=${limit}`,
-    ...(category ? [`category=${category}`] : []),
-    ...(cursor ? [`cursor=${encodeURIComponent(cursor)}`] : []),
-  ].join('&');
-  return apiRequest<VoucherPage>(`vouchers?${query}`, { accessToken, signal });
+  return api.get<VoucherPage>('vouchers', { accessToken, signal, query: { limit, category, cursor } });
 }
 
 export function fetchVoucher(accessToken: string, id: string, signal?: AbortSignal) {
-  return apiRequest<Voucher>(`vouchers/${encodeURIComponent(id)}`, { accessToken, signal });
+  return api.get<Voucher>(`vouchers/${encodeURIComponent(id)}`, { accessToken, signal });
 }
 
 export function fetchMyVouchers(accessToken: string, { cursor, limit, signal }: { cursor?: string; limit: number; signal?: AbortSignal }) {
-  const query = [`limit=${limit}`, ...(cursor ? [`cursor=${encodeURIComponent(cursor)}`] : [])].join('&');
-  return apiRequest<OwnedVoucherPage>(`redemptions?${query}`, { accessToken, signal });
+  return api.get<OwnedVoucherPage>('redemptions', { accessToken, signal, query: { limit, cursor } });
 }
 
 export function fetchMyVoucher(accessToken: string, id: string, signal?: AbortSignal) {
-  return apiRequest<OwnedVoucher>(`redemptions/${encodeURIComponent(id)}`, { accessToken, signal });
+  return api.get<OwnedVoucher>(`redemptions/${encodeURIComponent(id)}`, { accessToken, signal });
 }
 
 // `key` identifies one confirmed redemption. Sending the same request again returns the
 // original redemption, so it is safe after a timeout or a lost response.
 export function redeemVoucher(accessToken: string, voucherID: string, price: number, key: string) {
-  return apiRequest<Redemption>('redemptions', {
-    method: 'POST',
-    accessToken,
-    body: { voucher_id: voucherID, points_price: price, idempotency_key: key } satisfies RedemptionRequest,
-  });
+  return api.post<Redemption, RedemptionRequest>(
+    'redemptions',
+    { voucher_id: voucherID, points_price: price, idempotency_key: key },
+    { accessToken },
+  );
 }

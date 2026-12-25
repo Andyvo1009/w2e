@@ -11,14 +11,14 @@ module.exports = defineConfig([
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/api/**'],
     rules: {
-      'no-restricted-globals': ['error', { name: 'fetch', message: "Use apiRequest in the feature's api.ts." }],
+      'no-restricted-globals': ['error', { name: 'fetch', message: "Use `api` in the feature's api.ts." }],
     },
   },
   {
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/api/**', 'src/features/*/api.ts'],
     rules: {
-      'no-restricted-imports': ['error', { paths: [{ name: '@/api/client', importNames: ['apiRequest'], message: "Add the call to the feature's api.ts." }] }],
+      'no-restricted-imports': ['error', { paths: [{ name: '@/api/client', importNames: ['api'], message: "Add the call to the feature's api.ts." }] }],
     },
   },
   {
