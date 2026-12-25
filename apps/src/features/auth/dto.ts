@@ -49,13 +49,14 @@ export type ProfileUpdate = {
   daily_step_goal: number | null;
 };
 
-export type HealthConsent = {
+// The user's choice about one use of their data.
+export type Consent = {
   status: 'not_set' | 'granted' | 'denied' | 'revoked';
   policy_version: number | null;
   updated_at: string | null;
 };
 
-export type HealthConsentUpdate = {
+export type ConsentUpdate = {
   granted: boolean;
   // Sent only when granting.
   policy_version?: number;

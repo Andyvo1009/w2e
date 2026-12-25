@@ -7,6 +7,7 @@ import { Message } from '@/components/message';
 import { ThemedText } from '@/components/themed-text';
 import { RecordButton } from '@/features/recording/record-button';
 import { RewardGoalCard } from '@/features/rewards/reward-goal-card';
+import { HoldNotice } from '@/features/wallet/hold-notice';
 import { dashboardStyles } from '@/styles/activity';
 import { textStyles } from '@/styles/components';
 import { screenStyles } from '@/styles/screens';
@@ -43,6 +44,8 @@ export function DailyDashboard({ feed, goal }: Props) {
     );
   }
   const { activity, stale } = state;
+  // Today's points can be among those on hold, so they are not shown as earned.
+  const pointsToday = activity.held ? null : activity.pointsEarned;
   return (
     <>
       <View style={screenStyles.spaced}>
@@ -50,9 +53,10 @@ export function DailyDashboard({ feed, goal }: Props) {
         <SyncStatus activity={activity} stale={stale} refreshing={refreshing} onRefresh={refresh} />
       </View>
       <RewardGoalCard balance={activity.balance} />
-      {(activity.pointsEarned !== null || activity.balance !== null) && (
+      {activity.held !== null && <HoldNotice held={activity.held} />}
+      {(pointsToday !== null || activity.balance !== null) && (
         <View style={[screenStyles.card, dashboardStyles.points]}>
-          {activity.pointsEarned !== null && <Points label="điểm hôm nay" points={activity.pointsEarned} />}
+          {pointsToday !== null && <Points label="điểm hôm nay" points={pointsToday} />}
           {activity.balance !== null && <Points label="điểm trong ví" points={activity.balance} />}
         </View>
       )}

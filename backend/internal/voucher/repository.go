@@ -8,10 +8,15 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// selectVisible reads the vouchers users can see, with how often the user in $1
+// redeemed each of them.
 const selectVisible = `
 	SELECT v.id::text, p.name, v.title, v.description, v.category, v.points_price,
 		v.terms, v.valid_days, v.image_url, v.ends_at,
-		EXISTS (SELECT 1 FROM voucher_codes c WHERE c.campaign_id = v.id AND c.assigned_at IS NULL)
+		EXISTS (SELECT 1 FROM voucher_codes c WHERE c.campaign_id = v.id AND c.assigned_at IS NULL),
+		v.limit_per_user,
+		(SELECT COUNT(*) FROM voucher_redemptions r JOIN voucher_codes c ON c.id = r.code_id
+			WHERE r.user_id = $1 AND c.campaign_id = v.id)
 	FROM voucher_campaigns v
 	JOIN partners p ON p.id = v.partner_id
 	WHERE v.active AND v.starts_at <= NOW() AND (v.ends_at IS NULL OR v.ends_at > NOW())
@@ -27,26 +32,26 @@ func NewPostgresRepo(db *pgxpool.Pool) *PostgresRepo {
 
 // List returns up to limit visible vouchers after the given position, cheapest
 // first. An empty category matches all of them.
-func (r *PostgresRepo) List(ctx context.Context, category Category, after *Position, limit int) ([]Voucher, error) {
+func (r *PostgresRepo) List(ctx context.Context, userID string, category Category, after *Position, limit int) ([]Voucher, error) {
 	var price *int32
 	var id *string
 	if after != nil {
 		price, id = &after.PointsPrice, &after.ID
 	}
 	rows, err := r.db.Query(ctx, selectVisible+`
-		AND ($1 = '' OR v.category = $1)
-		AND ($2::integer IS NULL OR (v.points_price, v.id) > ($2, $3::uuid))
+		AND ($2 = '' OR v.category = $2)
+		AND ($3::integer IS NULL OR (v.points_price, v.id) > ($3, $4::uuid))
 		ORDER BY v.points_price, v.id
-		LIMIT $4
-	`, string(category), price, id, limit)
+		LIMIT $5
+	`, userID, string(category), price, id, limit)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[Voucher])
 }
 
-func (r *PostgresRepo) Get(ctx context.Context, id string) (Voucher, error) {
-	rows, err := r.db.Query(ctx, selectVisible+" AND v.id = $1", id)
+func (r *PostgresRepo) Get(ctx context.Context, userID, id string) (Voucher, error) {
+	rows, err := r.db.Query(ctx, selectVisible+" AND v.id = $2", userID, id)
 	if err != nil {
 		return Voucher{}, err
 	}

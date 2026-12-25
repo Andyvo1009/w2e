@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/Andyvo1009/w2e/backend/internal/auth/service"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -31,46 +32,67 @@ func scanSummary(row pgx.CollectableRow) (Summary, error) {
 
 // save stores the recording, its route of one line per segment and every point, in
 // one transaction. If the ID is already stored for the user it changes nothing and
-// returns the stored summary; for another user it returns ErrIDConflict.
+// returns the stored summary; for another user it returns ErrIDConflict. Without the
+// user's consent it returns ErrConsentRequired.
 func (r *PostgresRepo) save(ctx context.Context, userID string, upload Upload, p processed, expiresAt time.Time) (Summary, error) {
 	n := len(p.points)
 	times := make([]time.Time, n)
 	lngs, lats, accuracies := make([]float64, n), make([]float64, n), make([]float64, n)
 	altitudes, speeds, segments := make([]*float64, n), make([]*float64, n), make([]int32, n)
-	var routeLngs, routeLats []float64
-	var routeSegments []int32
 	for i, point := range p.points {
 		times[i], lngs[i], lats[i], accuracies[i] = point.RecordedAt, point.Longitude, point.Latitude, point.AccuracyMeters
 		altitudes[i], speeds[i], segments[i] = point.AltitudeMeters, point.SpeedMPS, int32(point.Segment)
-		if p.kept[i] {
+	}
+	var routeLngs, routeLats []float64
+	var routeSegments []int32
+	for _, line := range p.route {
+		for _, point := range line {
 			routeLngs, routeLats = append(routeLngs, point.Longitude), append(routeLats, point.Latitude)
 			routeSegments = append(routeSegments, int32(point.Segment))
 		}
 	}
+	activeSeconds := p.activeSeconds
+	if upload.ActiveSeconds != nil {
+		activeSeconds = *upload.ActiveSeconds
+	}
 
 	var summary Summary
 	err := pgx.BeginFunc(ctx, r.db, func(tx pgx.Tx) error {
-		// One line per segment with two or more kept points, never joined across a
-		// pause. The distance is measured on the stored route, so the two agree.
+		// The lock makes a withdrawal wait for this upload, so nothing is stored after it.
+		var consented bool
+		err := tx.QueryRow(ctx, `
+			SELECT TRUE FROM recording_consents
+			WHERE user_id = $1 AND status = 'granted' AND policy_version = $2
+			FOR SHARE
+		`, userID, consentVersion).Scan(&consented)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrConsentRequired
+		}
+		if err != nil {
+			return err
+		}
+		// One line per segment with a move, never joined across a pause. The distance
+		// is in whole meters, rounded down, so kilometers with two decimals round the
+		// same as in the app, which has the exact distance.
 		rows, err := tx.Query(ctx, `
 			WITH kept AS (
 				SELECT p.lng, p.lat, p.segment, p.n
 				FROM unnest($9::float8[], $10::float8[], $13::integer[]) WITH ORDINALITY AS p(lng, lat, segment, n)
 			), lines AS (
 				SELECT segment, ST_MakeLine(ST_MakePoint(lng, lat) ORDER BY n) AS line
-				FROM kept GROUP BY segment HAVING COUNT(*) >= 2
+				FROM kept GROUP BY segment
 			), route AS (
 				SELECT ST_SetSRID(ST_Multi(ST_Collect(line ORDER BY segment)), 4326)::geography AS route FROM lines
 			)
 			INSERT INTO recordings AS r (id, user_id, kind, started_at, ended_at, active_seconds, moving_seconds,
 				distance_meters, quality, points_received, points_kept, points_rejected, route, route_expires_at)
-			SELECT $1, $2, $3, $4, $5, $14, $6, COALESCE(ROUND(ST_Length(route.route)), 0)::integer,
+			SELECT $1, $2, $3, $4, $5, $14, $6, $16::integer,
 				$7, $8, $11, $15, route.route, $12
 			FROM route
 			ON CONFLICT (id) DO NOTHING
 			RETURNING `+summaryColumns,
 			upload.ID, userID, string(upload.Kind), upload.StartedAt, upload.EndedAt, p.movingSeconds,
-			string(p.quality), n, routeLngs, routeLats, p.keptCount, expiresAt, routeSegments, p.activeSeconds, p.rejected)
+			string(p.quality), n, routeLngs, routeLats, p.keptCount, expiresAt, routeSegments, activeSeconds, p.rejected, int32(p.meters))
 		if err != nil {
 			return err
 		}
@@ -96,6 +118,45 @@ func (r *PostgresRepo) save(ctx context.Context, userID string, upload Upload, p
 		return err
 	})
 	return summary, err
+}
+
+func scanConsent(row pgx.Row) (Consent, error) {
+	var consent Consent
+	err := row.Scan(&consent.Status, &consent.PolicyVersion, &consent.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Consent{}, service.ErrInvalidSession
+	}
+	return consent, err
+}
+
+func (r *PostgresRepo) consent(ctx context.Context, userID string) (Consent, error) {
+	return scanConsent(r.db.QueryRow(ctx, `
+		SELECT COALESCE(c.status, 'not_set'), c.policy_version, c.updated_at
+		FROM users u LEFT JOIN recording_consents c ON c.user_id = u.id
+		WHERE u.id = $1
+	`, userID))
+}
+
+// updateConsent follows the health consent: repeating a choice keeps its time.
+func (r *PostgresRepo) updateConsent(ctx context.Context, userID string, granted bool, version int) (Consent, error) {
+	return scanConsent(r.db.QueryRow(ctx, `
+		INSERT INTO recording_consents AS current (user_id, status, policy_version)
+		SELECT id, CASE WHEN $2 THEN 'granted' ELSE 'denied' END, CASE WHEN $2 THEN $3::integer END
+		FROM users WHERE id = $1 FOR KEY SHARE
+		ON CONFLICT (user_id) DO UPDATE SET
+			status = CASE
+				WHEN $2 THEN 'granted'
+				WHEN current.status = 'granted' THEN 'revoked'
+				ELSE current.status
+			END,
+			policy_version = CASE WHEN $2 THEN EXCLUDED.policy_version ELSE current.policy_version END,
+			updated_at = CASE
+				WHEN ($2 AND (current.status <> 'granted' OR current.policy_version <> EXCLUDED.policy_version))
+					OR (NOT $2 AND current.status = 'granted') THEN clock_timestamp()
+				ELSE current.updated_at
+			END
+		RETURNING status, policy_version, updated_at
+	`, userID, granted, version))
 }
 
 type querier interface {

@@ -36,6 +36,8 @@ func (h *Handler) redeem(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, ErrNotFound):
 		httpjson.WriteError(w, http.StatusNotFound, "voucher_not_found")
+	case errors.Is(err, ErrLimitReached):
+		httpjson.WriteError(w, http.StatusConflict, "redemption_limit_reached")
 	case errors.Is(err, ErrPriceChanged):
 		httpjson.WriteError(w, http.StatusConflict, "price_changed")
 	case errors.Is(err, ErrInsufficientPoints):

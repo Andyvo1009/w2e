@@ -10,7 +10,7 @@ import (
 
 const selectCampaigns = `
 	SELECT v.id::text, v.partner_id::text, p.name, v.title, v.description, v.category, v.points_price,
-		v.terms, v.valid_days, v.image_url, v.starts_at, v.ends_at, v.unit_cost_vnd, v.active, stock.unassigned, stock.assigned
+		v.terms, v.valid_days, v.image_url, v.starts_at, v.ends_at, v.unit_cost_vnd, v.limit_per_user, v.active, stock.unassigned, stock.assigned
 	FROM voucher_campaigns v
 	JOIN partners p ON p.id = v.partner_id
 	CROSS JOIN LATERAL (
@@ -22,7 +22,7 @@ const selectCampaigns = `
 func scanCampaign(row pgx.CollectableRow) (Campaign, error) {
 	var c Campaign
 	err := row.Scan(&c.ID, &c.PartnerID, &c.Partner, &c.Title, &c.Description, &c.Category, &c.PointsPrice,
-		&c.Terms, &c.ValidDays, &c.ImageURL, &c.StartsAt, &c.EndsAt, &c.UnitCostVND, &c.Active, &c.CodesLeft, &c.CodesAssigned)
+		&c.Terms, &c.ValidDays, &c.ImageURL, &c.StartsAt, &c.EndsAt, &c.UnitCostVND, &c.UserLimit, &c.Active, &c.CodesLeft, &c.CodesAssigned)
 	return c, err
 }
 
@@ -87,10 +87,10 @@ func (r *PostgresRepo) campaign(ctx context.Context, id string) (Campaign, error
 func (r *PostgresRepo) createCampaign(ctx context.Context, id, partnerID string, d CampaignDetails) error {
 	tag, err := r.db.Exec(ctx, `
 		INSERT INTO voucher_campaigns
-			(id, partner_id, title, description, category, points_price, terms, valid_days, image_url, starts_at, ends_at, unit_cost_vnd)
-		SELECT $1, p.id, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12 FROM partners p WHERE p.id = $2
+			(id, partner_id, title, description, category, points_price, terms, valid_days, image_url, starts_at, ends_at, unit_cost_vnd, limit_per_user)
+		SELECT $1, p.id, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13 FROM partners p WHERE p.id = $2
 		ON CONFLICT (id) DO NOTHING
-	`, id, partnerID, d.Title, d.Description, string(d.Category), d.PointsPrice, d.Terms, d.ValidDays, d.ImageURL, d.StartsAt, d.EndsAt, d.UnitCostVND)
+	`, id, partnerID, d.Title, d.Description, string(d.Category), d.PointsPrice, d.Terms, d.ValidDays, d.ImageURL, d.StartsAt, d.EndsAt, d.UnitCostVND, d.UserLimit)
 	if err != nil || tag.RowsAffected() == 1 {
 		return err
 	}
@@ -106,9 +106,9 @@ func (r *PostgresRepo) createCampaign(ctx context.Context, id, partnerID string,
 func (r *PostgresRepo) updateCampaign(ctx context.Context, id string, d CampaignDetails) error {
 	return r.changeCampaign(ctx, `
 		UPDATE voucher_campaigns SET title = $2, description = $3, category = $4, points_price = $5,
-			terms = $6, valid_days = $7, image_url = $8, starts_at = $9, ends_at = $10, unit_cost_vnd = $11
+			terms = $6, valid_days = $7, image_url = $8, starts_at = $9, ends_at = $10, unit_cost_vnd = $11, limit_per_user = $12
 		WHERE id = $1
-	`, id, d.Title, d.Description, string(d.Category), d.PointsPrice, d.Terms, d.ValidDays, d.ImageURL, d.StartsAt, d.EndsAt, d.UnitCostVND)
+	`, id, d.Title, d.Description, string(d.Category), d.PointsPrice, d.Terms, d.ValidDays, d.ImageURL, d.StartsAt, d.EndsAt, d.UnitCostVND, d.UserLimit)
 }
 
 func (r *PostgresRepo) setActive(ctx context.Context, id string, active bool) error {

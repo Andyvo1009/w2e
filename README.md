@@ -74,6 +74,7 @@ variables in `apps/.env.local` or the development build environment:
 | `EXPO_PUBLIC_API_URL` | Backend origin reachable by the device, such as your development machine's LAN address and API port |
 | `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | The same OAuth web client ID used by `GOOGLE_CLIENT_ID` |
 | `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | The platform OAuth client ID for iOS |
+| `EXPO_PUBLIC_SUPPORT_EMAIL` | Optional. Public support address that users can email from the app; without it, the app hides the contact action |
 | `IOS_BUNDLE_IDENTIFIER` | Bundle identifier registered for the iOS client |
 | `ANDROID_PACKAGE` | Package name registered for the Android client |
 
@@ -214,6 +215,9 @@ in the Google Cloud console, for each address the pages run on:
 - **Stock:** pages show how many codes are left and redeemed, never the saved codes.
 - **Cost per code:** optional, in whole VND, what the pilot pays the partner for each
   redeemed code. The report uses it for reward cost.
+- **Limit per user:** optional, 1 to 1,000 redemptions per user over the whole campaign.
+  A new campaign suggests 1; empty means no limit. Lowering it only blocks further
+  redemptions.
 - **Users:** search by email, name or user ID. A user's page shows their balance,
   points history, redeemed vouchers with codes, and step flags. Operators can review
   each flag there, as with the flag endpoints below.
@@ -221,7 +225,8 @@ in the Google Cloud console, for each address the pages run on:
   time in an append-only trail. While earning is suspended, steps still sync and
   each day's award is recorded, but no points reach the wallet; the page shows them
   as held. Restoring earning credits the held points at once. Suspension does not
-  stop redemptions with points the user already has, and the app is not told.
+  stop redemptions with points the user already has. The app tells the user that
+  new points are on hold and how many, but never the note, the operator or any flag.
 
 - **Report:** `/admin/analytics` shows, for customers who signed up between two optional
   dates: sign-ups; how many granted health sharing, synced steps, earned points and
@@ -324,7 +329,9 @@ invalid value returns `400 invalid_request`.
       "valid_days": 30,
       "image_url": null,
       "ends_at": null,
-      "available": true
+      "available": true,
+      "limit_per_user": 1,
+      "redeemed_count": 0
     }
   ],
   "next_cursor": null
@@ -334,6 +341,9 @@ invalid value returns `400 invalid_request`.
 `GET /api/v1/vouchers/{id}` returns one voucher in the same shape, or
 `404 voucher_not_found`. `valid_days` counts from redemption. `available` is
 `false` when every code is assigned; these endpoints never return codes or stock counts.
+`limit_per_user` is how many times one user can redeem the voucher over the whole
+campaign, or `null` for no limit. `redeemed_count` is how many times the signed-in
+user already has; it can exceed a limit that was lowered later.
 
 ### Redeeming a voucher
 
@@ -352,7 +362,7 @@ nothing.
 `points_price` is the price the user saw. `idempotency_key` is a lowercase UUID
 the app creates once per redemption the user confirms. After a timeout or a lost
 response, send the same request again: it returns the original redemption, even if
-the campaign has since ended or sold out.
+the campaign has since ended or sold out, or the user has reached the limit.
 
 ```json
 {
@@ -369,13 +379,13 @@ the campaign has since ended or sold out.
 | --- | --- | --- |
 | 400 | `invalid_request` | A field is missing, malformed or unknown |
 | 404 | `voucher_not_found` | The campaign does not exist or is not active now |
+| 409 | `redemption_limit_reached` | The user already redeemed it `limit_per_user` times |
 | 409 | `price_changed` | The voucher no longer costs `points_price` |
 | 409 | `insufficient_points` | The balance is lower than the price |
 | 409 | `sold_out` | No code is free |
 | 409 | `idempotency_conflict` | The key was used for another voucher or price |
 
-There is no limit on how many times one user can redeem a campaign. Never log
-voucher codes.
+Never log voucher codes.
 
 To add sample vouchers to a local database, run this after `make migrate`:
 
@@ -442,9 +452,22 @@ turns location off when they pause or finish. It asks for location access while 
 app, not all the time. iOS shows the location indicator and Android shows a notification
 while a recording continues in the background.
 
-- Recordings stay in a SQLite database on the phone. The app does not upload them yet.
-  Signing out finishes the current one, and deleting the account deletes that account's
-  recordings from the phone.
+- Recordings are kept in a SQLite database on the phone. Signing out finishes the current
+  one, and deleting the account deletes that account's recordings from the phone.
+- Uploading is opt-in per account. The app asks once, after a recording is finished, and
+  **Sao lưu buổi tập** in **Cá nhân** changes the choice. Only recordings finished after
+  agreeing are uploaded. Turning it off stops new uploads and keeps the saved copies until
+  the user deletes them.
+- Uploads run in the background after sign-in, when the app returns to the foreground or
+  reconnects, and after a recording is finished or deleted. Without a connection they wait for the next of
+  these. A recording the server refuses stays on the phone and is not sent again.
+- Deleting a recording also deletes its server copy, later if the phone is offline. The
+  phone remembers the ID, so the recording does not come back.
+- Recordings that are only on the server, as after signing in on another phone, appear in
+  the same list. Their route is loaded when one is opened, and is gone after 90 days. Their
+  pace covers the whole time, because the server does not return gaps in the GPS signal.
+- Recordings of more than 10,000 points, almost three hours, are thinned out evenly before
+  the upload, so another phone can show a slightly different distance.
 - If the app is closed during a recording, the recording is paused at its last location
   and the user can continue or finish it. The app does not record while it is closed.
 - With location access, the recording screen looks for a GPS signal before the user starts and
@@ -520,6 +543,9 @@ Each `days[]` item from `POST /api/v1/health/sync` and the
 {"date":"2026-12-21","steps":6420,"points":64,"synced_at":"2026-12-21T02:15:00Z"}
 ```
 
+The dashboard response also has `earning_on_hold` and `held_points`; see
+[Wallet and points ledger](#wallet-and-points-ledger).
+
 `points` is `null` when the day has no award, for example before its first sync
 or for steps synced before points were introduced. The next sync of that day
 awards it. A day keeps its highest award: a replay, a concurrent sync, or a
@@ -546,8 +572,14 @@ a time. Other features post inside their own transaction through
 balance, `0` before the first credit:
 
 ```json
-{"balance":340}
+{"balance":340,"earning_on_hold":false,"held_points":0}
 ```
+
+`earning_on_hold` is `true` while an operator has suspended the account's earning.
+`held_points` is then the total of awarded points, from any day, that the wallet has
+not been credited; it is not part of `balance`. Both return to `false` and `0` once
+earning is restored, which credits the held points. `GET /api/v1/dashboard` returns
+the same two fields. While earning is on hold, a day's `points` can include held points.
 
 `GET /api/v1/wallet/transactions` returns the account's history, newest first.
 `limit` is 1 to 50 (default 20). To read the next page, pass `next_cursor` as
@@ -581,13 +613,19 @@ several credits, because each step sync adds only the points still missing.
 ### Recorded walks and runs
 
 Users start and stop each recording in the app; daily step earning never uses it.
-All four endpoints require a bearer access token and only reach the caller's own
-recordings.
+All endpoints require a bearer access token and only reach the caller's own recordings.
+
+`GET` and `PUT /api/v1/me/recording-consent` read and save whether the user agreed to
+upload recordings. They work like the health consent above, with their own policy version,
+currently 1: sending routes and times for backup, use on another phone and checking
+activity, with routes deleted after 90 days. Uploads without a grant of the current version
+return `403 consent_required`. Withdrawing keeps saved recordings, which can still be read
+and deleted.
 
 `POST /api/v1/recordings` stores a finished recording, up to 24 hours long, ended no
 more than 30 days ago, with at most 10,000 points and a body of 2 MiB. `id` is a
 lowercase UUID the app creates per recording; sending the same `id` again returns the
-stored recording unchanged. Uploads are limited to 10 a minute.
+stored recording unchanged. Uploads are limited to 10 a minute and get a minute to arrive.
 
 ```json
 {
@@ -595,6 +633,7 @@ stored recording unchanged. Uploads are limited to 10 a minute.
   "kind": "walk",
   "started_at": "2026-12-24T00:00:00Z",
   "ended_at": "2026-12-24T00:42:10Z",
+  "active_seconds": 2410,
   "points": [
     {"recorded_at": "2026-12-24T00:00:05Z", "latitude": 10.7769, "longitude": 106.7009,
      "accuracy_meters": 8, "altitude_meters": null, "speed_mps": 1.4, "segment": 1}
@@ -602,21 +641,32 @@ stored recording unchanged. Uploads are limited to 10 a minute.
 }
 ```
 
+`active_seconds` is the app's timer, without pauses. When it is omitted, the server adds up
+each segment from its first point to its last.
+
 `segment` numbers the stretches between pauses, from 1 (omitted means 1, at most 1,000).
 The app starts a new segment whenever it resumes after a pause, after being closed, or
 after location access returns. Points in different segments are never joined, so
 whatever happens during a pause adds no distance.
 
-The server sorts the points by segment and time and keeps those that form a plausible
-route. Within a segment it drops repeated times, fixes with a reported accuracy worse
-than 50 m and jumps faster than 12 m/s, measured from the newest good fix. A move counts
-once it is at least 5 m and longer than the reported errors of both fixes added together,
-so GPS drift while standing still adds little. When rejected jumps agree with each other
-and more fixes agree with them than with the points kept so far in the segment, standing
-still included, as after a wrong first fix, the earlier points are dropped instead. A gap
-between kept points counts as a stop in `moving_seconds` when it is over 30 seconds and
-slower than 0.5 m/s. Distance is measured by PostGIS on the kept lines. These rules only
-shape the route; they never change points or flags.
+The server measures the route with the app's rules, so both show the same distance: see
+`apps/src/features/recording/distance.ts` and `backend/internal/recording/process.go`.
+Change both together, then run `node backend/internal/recording/testdata/generate.mjs`; the
+Go tests compare the server with the app's results for the same tracks.
+
+- Within a segment it drops repeated times, fixes with a reported accuracy worse than 50 m
+  and jumps faster than 12 m/s from the last good fix. When rejected jumps agree with each
+  other and outnumber the fixes kept so far in the segment, as after a wrong first fix, the
+  earlier fixes are dropped instead.
+- It evens out the jitter between the remaining fixes with a light Kalman filter.
+- With an accuracy of 30 m or better, the phone's speed decides whether the user moves: below
+  0.5 m/s adds nothing, and a move counts from 3 m. Without a reliable speed, a move counts
+  once it is at least 5 m and longer than the reported errors of both fixes added together.
+- `distance_meters` is rounded down to whole meters.
+- A gap between kept points counts as a stop in `moving_seconds` when it is over 30 seconds
+  and slower than 0.5 m/s.
+
+These rules only shape the route; they never change points or flags.
 
 ```json
 {
@@ -638,15 +688,14 @@ shape the route; they never change points or flags.
 
 `quality` is `good` when at most 10% of points were dropped as errors and the median
 accuracy is 15 m or better, `poor` when over 30% were dropped or the median is worse
-than 30 m, `fair` otherwise, and `none` with fewer than two usable points. `route_status`
+than 30 m, `fair` otherwise, and `none` when there is no route. `route_status`
 is `stored`, `none` (no route) or `deleted`. `duration_seconds` runs from `started_at` to
-`ended_at`, pauses included; `active_seconds` adds up each segment from its first point
-to its last, so it leaves pauses out like the app's timer.
+`ended_at`, pauses included.
 
 `GET /api/v1/recordings` lists recordings newest first, with `limit` 1 to 50 (default
 20) and `cursor` from `next_cursor`. `GET /api/v1/recordings/{id}` adds `route`, a
-GeoJSON `MultiLineString` with one line per segment of two or more kept points, longitude
-first, or `null`.
+GeoJSON `MultiLineString` with one line per segment with a move, longitude first, or
+`null`.
 `DELETE /api/v1/recordings/{id}` deletes the recording, its route and its points, and
 returns 204. Another account's recording returns 404 `recording_not_found`; an `id` used
 by another account returns 409 `idempotency_conflict`.

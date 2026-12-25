@@ -2,9 +2,9 @@ import { api, publicAPI } from '@/api/client';
 
 import type {
   AuthUser,
+  Consent,
+  ConsentUpdate,
   GoogleSignInRequest,
-  HealthConsent,
-  HealthConsentUpdate,
   PasswordCodeRequest,
   PasswordResetRequest,
   PasswordSignInRequest,
@@ -47,19 +47,19 @@ export function saveOnboarded() {
 }
 
 export function fetchHealthConsent(signal: AbortSignal) {
-  return api.get<HealthConsent>('me/health-consent', signal);
+  return api.get<Consent>('me/health-consent', signal);
 }
 
 // Version 1 describes sharing step counts for goal progress and earning points.
 export const healthConsentVersion = 1;
 
 // Steps are read and synced only while the current consent version is granted.
-export function allowsStepSharing(consent: HealthConsent) {
+export function allowsStepSharing(consent: Consent) {
   return consent.status === 'granted' && consent.policy_version === healthConsentVersion;
 }
 
 export function saveHealthConsent(granted: boolean) {
-  return api.put<HealthConsent, HealthConsentUpdate>(
+  return api.put<Consent, ConsentUpdate>(
     'me/health-consent',
     granted ? { granted, policy_version: healthConsentVersion } : { granted },
   );

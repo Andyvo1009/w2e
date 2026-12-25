@@ -4,12 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Andyvo1009/w2e/backend/internal/activity"
 	"github.com/Andyvo1009/w2e/backend/internal/admin"
@@ -69,7 +72,7 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 		Analytics: analyticsService,
 	}, "")
 	require.NoError(t, err)
-	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService), voucher.NewHandler(voucherService), adminHandler, analyticsService, recording.NewHandler(recording.NewService(recording.NewPostgresRepo(pool), nil)))
+	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService, earningService), voucher.NewHandler(voucherService), adminHandler, analyticsService, recording.NewHandler(recording.NewService(recording.NewPostgresRepo(pool), nil)))
 	call := func(method, path, body, token string, status int) string {
 		t.Helper()
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -127,6 +130,8 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	call(http.MethodGet, "/api/v1/recordings", "", "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/recordings/00000000-0000-4000-8000-000000000011", "", "", http.StatusUnauthorized)
 	call(http.MethodDelete, "/api/v1/recordings/00000000-0000-4000-8000-000000000011", "", "", http.StatusUnauthorized)
+	call(http.MethodGet, "/api/v1/me/recording-consent", "", "", http.StatusUnauthorized)
+	call(http.MethodPut, "/api/v1/me/recording-consent", "{}", "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/redemptions", "", "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/redemptions/00000000-0000-4000-8000-000000000011", "", "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/wallet/transactions", "", "", http.StatusUnauthorized)
@@ -134,6 +139,16 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	walker, other := signIn(), signIn()
 	call(http.MethodGet, "/api/v1/vouchers", "", walker, http.StatusOK)
 	assert.JSONEq(t, `{"recordings":[],"next_cursor":null}`, call(http.MethodGet, "/api/v1/recordings", "", walker, http.StatusOK))
+	const recordingConsentPath = "/api/v1/me/recording-consent"
+	recordingBody := fmt.Sprintf(`{"id":%q,"kind":"walk","started_at":%q,"ended_at":%q,"active_seconds":50,"points":[]}`,
+		uuid.New().String(), now.Add(-2*time.Minute).Format(time.RFC3339Nano), now.Add(-time.Minute).Format(time.RFC3339Nano))
+	assert.JSONEq(t, `{"status":"not_set","policy_version":null,"updated_at":null}`, call(http.MethodGet, recordingConsentPath, "", walker, http.StatusOK))
+	assert.JSONEq(t, `{"code":"consent_required"}`, call(http.MethodPost, "/api/v1/recordings", recordingBody, walker, http.StatusForbidden))
+	assert.JSONEq(t, `{"code":"invalid_request"}`, call(http.MethodPut, recordingConsentPath, `{}`, walker, http.StatusBadRequest))
+	assert.JSONEq(t, `{"code":"invalid_consent_version"}`, call(http.MethodPut, recordingConsentPath, `{"granted":true}`, walker, http.StatusBadRequest))
+	call(http.MethodPut, recordingConsentPath, `{"granted":true,"policy_version":1}`, walker, http.StatusOK)
+	assert.Contains(t, call(http.MethodPost, "/api/v1/recordings", recordingBody, walker, http.StatusOK), `"active_seconds":50`)
+	call(http.MethodPost, "/api/v1/recordings", recordingBody, other, http.StatusForbidden)
 	var activeToday bool
 	require.NoError(t, pool.QueryRow(t.Context(), `
 		SELECT EXISTS (SELECT 1 FROM user_active_days WHERE user_id = $1 AND day = (NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date)
@@ -241,6 +256,39 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	assert.JSONEq(t, `{"redemptions":[],"next_cursor":null}`, call(http.MethodGet, "/api/v1/redemptions", "", other, http.StatusOK))
 	assert.JSONEq(t, `{"code":"redemption_not_found"}`, call(http.MethodGet, "/api/v1/redemptions/"+redemption["id"].(string), "", other, http.StatusNotFound),
 		"users should not see each other's voucher codes")
+
+	held := signIn()
+	call(http.MethodPut, consentPath, `{"granted":true,"policy_version":1}`, held, http.StatusOK)
+	syncHeld := func(steps int) {
+		t.Helper()
+		call(http.MethodPost, "/api/v1/health/sync", fmt.Sprintf(
+			`{"source":"healthkit","device_id":"22222222-2222-4222-8222-222222222222","days":[{"date":%q,"steps":%d,"observed_at":%q}]}`,
+			now.Format(time.DateOnly), steps, time.Now().In(vietnam).Format(time.RFC3339Nano), // a later reading replaces the earlier one
+		), held, http.StatusOK)
+	}
+	// Comparing whole bodies also proves that nothing else about the hold is exposed.
+	requireHold := func(balance int, onHold bool, points int) {
+		t.Helper()
+		assert.JSONEq(t, fmt.Sprintf(`{"balance":%d,"earning_on_hold":%t,"held_points":%d}`, balance, onHold, points),
+			call(http.MethodGet, "/api/v1/wallet", "", held, http.StatusOK))
+		var today map[string]any
+		require.NoError(t, json.Unmarshal([]byte(call(http.MethodGet, "/api/v1/dashboard", "", held, http.StatusOK)), &today))
+		assert.Equal(t, onHold, today["earning_on_hold"])
+		assert.EqualValues(t, points, today["held_points"])
+		assert.ElementsMatch(t, []string{"date", "steps", "points", "synced_at", "earning_on_hold", "held_points"}, slices.Collect(maps.Keys(today)))
+	}
+	syncHeld(2_000)
+	requireHold(20, false, 0)
+	require.NoError(t, earningService.SetSuspended(t.Context(), users[held], users[other], true, "Private operator note"))
+	requireHold(20, true, 0)
+	syncHeld(6_420)
+	requireHold(20, true, 44)
+	call(http.MethodPost, "/api/v1/redemptions", fmt.Sprintf(
+		`{"voucher_id":%q,"points_price":15,"idempotency_key":"00000000-0000-4000-8000-000000000003"}`, createVoucher(t, pool, 15, "ROUTER-2"),
+	), held, http.StatusOK)
+	requireHold(5, true, 44) // points already in the wallet can still be spent
+	require.NoError(t, earningService.SetSuspended(t.Context(), users[held], users[other], false, "Private operator note"))
+	requireHold(49, false, 0)
 }
 
 // createVoucher adds an active campaign with one code. It removes the redemption
@@ -293,7 +341,7 @@ func TestAdminRoutesRequireOperator(t *testing.T) {
 		Analytics: analyticsService,
 	}, "")
 	require.NoError(t, err)
-	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService), voucher.NewHandler(voucherService), adminHandler, analyticsService, recording.NewHandler(recording.NewService(recording.NewPostgresRepo(pool), nil)))
+	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService, earningService), voucher.NewHandler(voucherService), adminHandler, analyticsService, recording.NewHandler(recording.NewService(recording.NewPostgresRepo(pool), nil)))
 
 	var userID, sessionID string
 	require.NoError(t, pool.QueryRow(t.Context(),

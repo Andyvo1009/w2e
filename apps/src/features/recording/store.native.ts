@@ -1,8 +1,8 @@
 import * as SQLite from 'expo-sqlite';
 
-import type { Recording, RecordingKind, TrackPoint } from './types';
+import type { Recording, RecordingKind, TrackPoint, UploadState } from './types';
 
-// Recordings stay on this phone. The app does not upload them yet.
+// Every recording made on this phone, with what is left to send to the server.
 let database: Promise<SQLite.SQLiteDatabase> | null = null;
 
 function open() {
@@ -17,7 +17,9 @@ function open() {
         kind TEXT NOT NULL CHECK (kind IN ('walk', 'run')),
         status TEXT NOT NULL CHECK (status IN ('recording', 'paused', 'finished')),
         interrupted INTEGER NOT NULL DEFAULT 0,
-        started_at INTEGER NOT NULL
+        started_at INTEGER NOT NULL,
+        finished_at INTEGER,
+        upload TEXT NOT NULL DEFAULT 'kept'
       );
       CREATE UNIQUE INDEX IF NOT EXISTS recordings_one_active ON recordings ((1)) WHERE status <> 'finished';
       CREATE TABLE IF NOT EXISTS segments (
@@ -38,10 +40,20 @@ function open() {
         PRIMARY KEY (recording_id, recorded_at),
         FOREIGN KEY (recording_id, segment) REFERENCES segments (recording_id, number) ON DELETE CASCADE
       ) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS deletions (
+        id TEXT PRIMARY KEY NOT NULL,
+        user_id TEXT NOT NULL,
+        done INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE TABLE IF NOT EXISTS upload_questions (user_id TEXT PRIMARY KEY NOT NULL);
     `);
     // Phones that recorded before speed was saved.
     const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(points)');
     if (!columns.some(({ name }) => name === 'speed')) await db.execAsync('ALTER TABLE points ADD COLUMN speed REAL');
+    // Recordings from before uploads existed stay on the phone.
+    const added = await db.getAllAsync<{ name: string }>('PRAGMA table_info(recordings)');
+    if (!added.some(({ name }) => name === 'finished_at')) await db.execAsync('ALTER TABLE recordings ADD COLUMN finished_at INTEGER');
+    if (!added.some(({ name }) => name === 'upload')) await db.execAsync("ALTER TABLE recordings ADD COLUMN upload TEXT NOT NULL DEFAULT 'kept'");
     return db;
   })().catch((error: unknown) => {
     database = null;
@@ -57,6 +69,7 @@ type Row = {
   status: Recording['status'];
   interrupted: number;
   started_at: number;
+  upload: UploadState;
   recorded_ms: number;
   segment: number;
   segment_started_at: number | null;
@@ -82,6 +95,7 @@ function toRecording(row: Row): StoredRecording {
     recordedMs: row.recorded_ms,
     segment: row.segment,
     segmentStartedAt: row.segment_started_at,
+    upload: row.upload,
   };
 }
 
@@ -118,6 +132,7 @@ export async function closeSegment(id: string, status: 'paused' | 'finished', no
   await db.withTransactionAsync(async () => {
     await db.runAsync('UPDATE segments SET ended_at = max(started_at, ?) WHERE recording_id = ? AND ended_at IS NULL', now, id);
     await db.runAsync('UPDATE recordings SET status = ?, interrupted = ? WHERE id = ?', status, interrupted ? 1 : 0, id);
+    if (status === 'finished') await db.runAsync("UPDATE recordings SET upload = 'new', finished_at = ? WHERE id = ?", now, id);
   });
 }
 
@@ -153,4 +168,72 @@ export async function removeRecording(id: string) {
 export async function removeUserRecordings(userID: string) {
   const db = await open();
   await db.runAsync('DELETE FROM recordings WHERE user_id = ?', userID);
+  await db.runAsync('DELETE FROM deletions WHERE user_id = ?', userID);
+  await db.runAsync('DELETE FROM upload_questions WHERE user_id = ?', userID);
+}
+
+// Removes a finished recording. Unless it was never sent, its ID is remembered, so the server copy is
+// deleted too and is never shown again.
+export async function removeFinished(userID: string, id: string) {
+  const db = await open();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      `INSERT OR IGNORE INTO deletions (id, user_id)
+       SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM recordings WHERE id = ? AND upload IN ('new', 'kept'))`, id, userID, id);
+    await db.runAsync('DELETE FROM recordings WHERE id = ? AND user_id = ?', id, userID);
+  });
+}
+
+export async function findDeleted(userID: string) {
+  const db = await open();
+  const rows = await db.getAllAsync<{ id: string }>('SELECT id FROM deletions WHERE user_id = ?', userID);
+  return rows.map(({ id }) => id);
+}
+
+export async function findPendingDeletions(userID: string) {
+  const db = await open();
+  const rows = await db.getAllAsync<{ id: string }>('SELECT id FROM deletions WHERE user_id = ? AND done = 0', userID);
+  return rows.map(({ id }) => id);
+}
+
+export async function finishDeletion(id: string) {
+  const db = await open();
+  await db.runAsync('UPDATE deletions SET done = 1 WHERE id = ?', id);
+}
+
+export async function hasUploads(userID: string) {
+  const db = await open();
+  return await db.getFirstAsync("SELECT 1 FROM recordings WHERE user_id = ? AND upload IN ('new', 'pending') LIMIT 1", userID) !== null;
+}
+
+// Queues the new recordings that were finished after the user agreed, and keeps the others on this
+// phone. Without an agreement nothing is left to upload.
+export async function decideUploads(userID: string, agreedAt: number | null) {
+  const db = await open();
+  await db.runAsync(
+    "UPDATE recordings SET upload = CASE WHEN finished_at >= ? THEN 'pending' ELSE 'kept' END WHERE user_id = ? AND upload = 'new'",
+    agreedAt, userID);
+  if (agreedAt === null) await db.runAsync("UPDATE recordings SET upload = 'stopped' WHERE user_id = ? AND upload = 'pending'", userID);
+}
+
+export type PendingUpload = Recording & { endedAt: number };
+
+export async function findPendingUploads(userID: string): Promise<PendingUpload[]> {
+  const db = await open();
+  const rows = await db.getAllAsync<Row & { ended_at: number }>(
+    `SELECT u.*, (SELECT max(ended_at) FROM segments WHERE recording_id = u.id) AS ended_at
+     FROM (${select}) u WHERE u.user_id = ? AND u.upload = 'pending' ORDER BY u.started_at`, userID);
+  return rows.map((row) => ({ ...toRecording(row), endedAt: row.ended_at }));
+}
+
+export async function markUpload(id: string, upload: 'uploaded' | 'stopped') {
+  const db = await open();
+  await db.runAsync('UPDATE recordings SET upload = ? WHERE id = ?', upload, id);
+}
+
+// Returns true only the first time, so the user is asked about uploads once on this phone.
+export async function claimUploadQuestion(userID: string) {
+  const db = await open();
+  const { changes } = await db.runAsync('INSERT OR IGNORE INTO upload_questions (user_id) VALUES (?)', userID);
+  return changes === 1;
 }

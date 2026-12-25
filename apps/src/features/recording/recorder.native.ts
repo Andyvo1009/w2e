@@ -6,7 +6,7 @@ import { PermissionsAndroid, Platform } from 'react-native';
 import { isExpoGo } from '@/features/activity/sample-steps';
 import { palette } from '@/styles/tokens';
 
-import { notifyRecordingChanged } from './recording-changes';
+import { notifyRecordingChanged, requestSync } from './recording-changes';
 import * as store from './store.native';
 import type { Position, Recording, RecordingKind, StartResult } from './types';
 
@@ -65,7 +65,8 @@ async function savePoints(locations: Location.LocationObject[]) {
       recordedAt,
       latitude: coords.latitude,
       longitude: coords.longitude,
-      accuracy: coords.accuracy,
+      // An accuracy that is not above zero means the phone does not know it.
+      accuracy: coords.accuracy !== null && coords.accuracy > 0 ? coords.accuracy : null,
       // iOS reports an unknown speed as a negative one.
       speed: coords.speed !== null && coords.speed >= 0 ? coords.speed : null,
     });
@@ -133,6 +134,18 @@ export function readFinishedRecordings(userID: string): Promise<Recording[]> {
 // Only the points after the given time, or all of them.
 export const readTrack = store.listPoints;
 
+// What is left to send to the server: see sync.ts.
+export {
+  claimUploadQuestion,
+  decideUploads,
+  findDeleted,
+  findPendingDeletions,
+  findPendingUploads,
+  finishDeletion,
+  hasUploads,
+  markUpload,
+} from './store.native';
+
 export async function startRecording(userID: string, kind: RecordingKind): Promise<StartResult> {
   const access = await requestAccess();
   if (access !== 'started') return access;
@@ -198,12 +211,15 @@ export async function finishRecording(): Promise<Recording | null> {
     };
   });
   notifyRecordingChanged();
+  requestSync();
   return finished;
 }
 
-export async function deleteRecording(id: string) {
-  await inOrder(() => store.removeRecording(id));
+// Also deletes the server copy, now or when there is a connection again.
+export async function deleteRecording(userID: string, id: string) {
+  await inOrder(() => store.removeFinished(userID, id));
   notifyRecordingChanged();
+  requestSync();
 }
 
 export async function deleteUserRecordings(userID: string) {

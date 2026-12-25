@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Andyvo1009/w2e/backend/internal/earning"
+	"github.com/Andyvo1009/w2e/backend/internal/wallet"
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
@@ -62,6 +63,10 @@ func (p pointsStub) AwardDays(_ context.Context, _ string, totals []earning.DayT
 
 func (p pointsStub) DayAward(context.Context, string, time.Time) (*earning.Award, error) {
 	return nil, p.err
+}
+
+func (p pointsStub) Hold(context.Context, string) (wallet.Hold, error) {
+	return wallet.Hold{}, p.err
 }
 
 func noRules(Report, *Report) []Rule { return nil }

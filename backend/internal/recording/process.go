@@ -7,84 +7,60 @@ import (
 	"time"
 )
 
-// Processing defaults. They only shape the stored route and its summary; they
-// never change points, flags or eligibility.
+// These rules and values are the app's, in apps/src/features/recording/distance.ts,
+// so a recording shows the same distance on the phone that made it and on another
+// one. Change both together and regenerate testdata/tracks.json. They only shape the
+// stored route and its summary; they never change points, flags or eligibility.
 const (
-	// maxAccuracy drops fixes the device itself reports as this uncertain or worse.
+	earthRadius = 6_371_000.0 // meters
+	// maxAccuracy drops fixes the device itself reports as more uncertain than this.
 	maxAccuracy = 50.0 // meters
+	// speedAccuracy is the worst accuracy with which the device's speed is reliable.
+	speedAccuracy = 30.0 // meters
+	// stillSpeed is slower than anyone walks, so the position only changes because
+	// of GPS drift.
+	stillSpeed = 0.5 // meters per second
+	minMove    = 3.0 // meters
+	// minUnsureMove is how far a move without a reliable speed has to be. It also has
+	// to be larger than the errors of both fixes.
+	minUnsureMove = 5.0 // meters
 	// maxSpeed is faster than any runner, so reaching a point this fast means a
 	// GPS jump, not movement.
 	maxSpeed = 12.0 // meters per second
-	// minStep treats a point this close to the last kept one as standing still,
-	// however accurate the device says it is.
-	minStep = 5.0 // meters
-	// maxMovingGap and minSpeed count a longer and slower gap between kept points
-	// as a stop. With weak GPS a slow walk can take longer to show a sure move.
+
+	// movingSpread and stillSpread say how far a position is expected to change per
+	// second, as a variance in square meters.
+	movingSpread = 3.0
+	stillSpread  = 0.02
+	// noiseShare is the part of the reported accuracy that is noise between two
+	// fixes, because GPS error drifts slowly.
+	noiseShare = 0.2
+)
+
+// maxMovingGap and minSpeed count a longer and slower gap between kept points as a
+// stop. With weak GPS a slow walk can take longer to show a sure move. Only the
+// server measures moving time, for the GPS review.
+const (
 	maxMovingGap = 30 * time.Second
 	minSpeed     = 0.5 // meters per second
 )
 
-const earthRadius = 6_371_008.8 // meters, the mean radius
-
 // processed is the outcome of cleaning a recording's points.
 type processed struct {
-	points        []Point // sorted by segment, then time
-	kept          []bool  // per point: used for the route
+	points        []Point   // sorted by segment, then time
+	kept          []bool    // per point: used for the route
+	route         [][]Point // the kept points with their jitter evened out, one line per segment with a move
+	meters        float64   // the length of the route
 	keptCount     int
 	rejected      int // dropped as GPS errors: inaccurate, repeated or impossible fixes
-	lines         int // segments with at least two kept points, each one line of the route
 	activeSeconds int
 	movingSeconds int
 	quality       Quality
 }
 
-// track is a run of fixes in one segment that agree with each other.
-type track struct {
-	kept   []int // the fixes that form the route
-	latest int   // the newest fix that agrees, standing still included
-	fixes  int   // how many fixes agree, standing still included
-	moving time.Duration
-}
-
-func newTrack(i int) *track {
-	return &track{kept: []int{i}, latest: i, fixes: 1}
-}
-
-// extend adds fix i to the track, or returns false when reaching it would be a jump.
-func (t *track) extend(points []Point, i int) bool {
-	p, last, latest := points[i], points[t.kept[len(t.kept)-1]], points[t.latest]
-	if step := distance(last, p); step >= minMove(last, p) {
-		// Speed is measured from the newest fix. From the last kept one, a jump
-		// after standing still would look slow.
-		if distance(latest, p) > maxSpeed*p.RecordedAt.Sub(latest.RecordedAt).Seconds() {
-			return false
-		}
-		if elapsed := p.RecordedAt.Sub(last.RecordedAt); elapsed <= maxMovingGap || step >= minSpeed*elapsed.Seconds() {
-			t.moving += elapsed
-		}
-		t.kept = append(t.kept, i)
-	}
-	t.latest = i
-	t.fixes++
-	return true
-}
-
-// minMove is how far p must be from the last kept fix to count as a move: further
-// than the errors of both fixes, because GPS drifts while someone stands still.
-func minMove(last, p Point) float64 {
-	return max(minStep, last.AccuracyMeters+p.AccuracyMeters)
-}
-
-// process sorts the points by segment and time and keeps those that form a
-// plausible route. Within a segment it drops repeated times, fixes worse than
-// maxAccuracy, jumps faster than maxSpeed, and points too close to the last kept
-// one to be sure of a move. Points in different segments are never joined, so
-// nothing covered during a pause counts.
-//
-// A jump may mean the kept points are wrong rather than the new one, as when the
-// first fix of a segment is far off. Rejected jumps that agree with each other
-// form a candidate track. Once more fixes agree with the candidate than with the
-// kept track, the candidate is kept instead.
+// process sorts the points by segment and time, drops those that are GPS errors and
+// measures the route through the others. Points in different segments are never
+// joined, so nothing covered during a pause counts.
 func process(points []Point) processed {
 	sorted := slices.Clone(points)
 	sort.SliceStable(sorted, func(i, j int) bool {
@@ -93,67 +69,157 @@ func process(points []Point) processed {
 		}
 		return sorted[i].RecordedAt.Before(sorted[j].RecordedAt)
 	})
-	result := processed{points: sorted, kept: make([]bool, len(sorted))}
-
-	var rejected int
-	var moving, active time.Duration
-	var current, candidate *track // of the current segment
-	reject := func(t *track) {
-		if t != nil {
-			rejected += t.fixes
+	result := processed{points: sorted, kept: make([]bool, len(sorted)), rejected: len(sorted)}
+	var active, moving time.Duration
+	for first := 0; first < len(sorted); {
+		end := first + 1
+		for end < len(sorted) && sorted[end].Segment == sorted[first].Segment {
+			end++
 		}
+		active += sorted[end-1].RecordedAt.Sub(sorted[first].RecordedAt)
+		fixes := plausibleFixes(sorted, first, end)
+		result.rejected -= len(fixes)
+		moving += result.trace(fixes)
+		first = end
 	}
-	first := 0
-	endSegment := func(end int) {
-		if end > first {
-			active += sorted[end-1].RecordedAt.Sub(sorted[first].RecordedAt)
-		}
-		if current != nil {
-			if len(current.kept) >= 2 {
-				result.lines++
-			}
-			for _, k := range current.kept {
-				result.kept[k] = true
-			}
-			result.keptCount += len(current.kept)
-			moving += current.moving
-		}
-		reject(candidate)
-		current, candidate, first = nil, nil, end
-	}
-	for i, p := range sorted {
-		if i > 0 && p.Segment != sorted[i-1].Segment {
-			endSegment(i)
-		}
-		if (i > first && p.RecordedAt.Equal(sorted[i-1].RecordedAt)) || p.AccuracyMeters > maxAccuracy {
-			rejected++
-			continue
-		}
-		if current == nil {
-			current = newTrack(i)
-			continue
-		}
-		if current.extend(sorted, i) {
-			// The point continues the kept track, so any candidate was a glitch.
-			reject(candidate)
-			candidate = nil
-			continue
-		}
-		if candidate == nil || !candidate.extend(sorted, i) {
-			reject(candidate)
-			candidate = newTrack(i)
-		}
-		if candidate.fixes > current.fixes {
-			reject(current)
-			current, candidate = candidate, nil
-		}
-	}
-	endSegment(len(sorted))
 	result.activeSeconds = int(active / time.Second)
 	result.movingSeconds = int(moving / time.Second)
-	result.rejected = rejected
-	result.quality = quality(sorted, result.lines, rejected)
+	result.quality = quality(sorted, len(result.route), result.rejected)
 	return result
+}
+
+// plausibleFixes returns the indexes of a segment's points, from first until end,
+// without repeated times, weak fixes and jumps. After a jump it follows both places
+// until one has more fixes, because the earlier fixes can be the wrong ones, as when
+// the first is far off.
+func plausibleFixes(points []Point, first, end int) []int {
+	var fixes, other []int
+	follows := func(track []int, i int) bool {
+		previous, p := points[track[len(track)-1]], points[i]
+		return distance(previous, p) <= maxSpeed*p.RecordedAt.Sub(previous.RecordedAt).Seconds()
+	}
+	for i := first; i < end; i++ {
+		p := points[i]
+		if (i > first && p.RecordedAt.Equal(points[i-1].RecordedAt)) || p.AccuracyMeters > maxAccuracy {
+			continue
+		}
+		switch {
+		case len(fixes) == 0 || follows(fixes, i):
+			fixes, other = append(fixes, i), nil
+			continue
+		case len(other) > 0 && follows(other, i):
+			other = append(other, i)
+		default:
+			other = []int{i}
+		}
+		if len(other) > len(fixes) {
+			fixes, other = other, nil
+		}
+	}
+	return fixes
+}
+
+// trace adds the route through a segment's plausible fixes and returns its moving time.
+func (r *processed) trace(indexes []int) (moving time.Duration) {
+	if len(indexes) == 0 {
+		return 0
+	}
+	fixes := make([]Point, len(indexes))
+	for i, index := range indexes {
+		fixes[i] = r.points[index]
+	}
+	motions := make([]motion, len(fixes))
+	for i := range fixes {
+		motions[i] = motionAt(fixes, i)
+	}
+	smoothed := smooth(fixes, motions)
+	last := smoothed[0]
+	line := []Point{last}
+	r.kept[indexes[0]] = true
+	r.keptCount++
+	for i := 1; i < len(smoothed); i++ {
+		if motions[i] == still {
+			continue
+		}
+		fix := smoothed[i]
+		needed := minMove
+		if motions[i] == unknown {
+			needed = max(minUnsureMove, last.AccuracyMeters+fix.AccuracyMeters)
+		}
+		meters := distance(last, fix)
+		if meters < needed {
+			continue
+		}
+		r.meters += meters
+		if elapsed := fix.RecordedAt.Sub(last.RecordedAt); elapsed <= maxMovingGap || meters >= minSpeed*elapsed.Seconds() {
+			moving += elapsed
+		}
+		line = append(line, fix)
+		last = fix
+		r.kept[indexes[i]] = true
+		r.keptCount++
+	}
+	if len(line) > 1 {
+		r.route = append(r.route, line)
+	}
+	return moving
+}
+
+type motion int
+
+const (
+	unknown motion = iota // the device gave no reliable speed
+	still
+	moved
+)
+
+// motionAt uses the middle of three neighboring speeds, so one stray reading does not
+// start or stop a move.
+func motionAt(fixes []Point, i int) motion {
+	reliable := func(p Point) bool { return p.SpeedMPS != nil && p.AccuracyMeters <= speedAccuracy }
+	if !reliable(fixes[i]) {
+		return unknown
+	}
+	var speeds []float64
+	for _, p := range fixes[max(i-1, 0):min(i+2, len(fixes))] {
+		if reliable(p) {
+			speeds = append(speeds, *p.SpeedMPS)
+		}
+	}
+	slices.Sort(speeds)
+	if speeds[(len(speeds)-1)/2] < stillSpeed {
+		return still
+	}
+	return moved
+}
+
+// smooth evens out the jitter between fixes with a Kalman filter, first forward and
+// then backward so the line does not lag behind.
+func smooth(fixes []Point, motions []motion) []Point {
+	line := slices.Clone(fixes)
+	known, expected := make([]float64, len(line)), make([]float64, len(line))
+	for i := range line {
+		noise := math.Pow(max(line[i].AccuracyMeters, 3)*noiseShare, 2)
+		if i == 0 {
+			known[0], expected[0] = noise, noise
+			continue
+		}
+		spread := movingSpread
+		if motions[i] == still {
+			spread = stillSpread
+		}
+		expected[i] = known[i-1] + spread*line[i].RecordedAt.Sub(line[i-1].RecordedAt).Seconds()
+		trust := expected[i] / (expected[i] + noise)
+		line[i].Latitude = line[i-1].Latitude + trust*(line[i].Latitude-line[i-1].Latitude)
+		line[i].Longitude = line[i-1].Longitude + trust*(line[i].Longitude-line[i-1].Longitude)
+		known[i] = (1 - trust) * expected[i]
+	}
+	for i := len(line) - 2; i >= 0; i-- {
+		trust := known[i] / expected[i+1]
+		line[i].Latitude += trust * (line[i+1].Latitude - line[i].Latitude)
+		line[i].Longitude += trust * (line[i+1].Longitude - line[i].Longitude)
+	}
+	return line
 }
 
 // quality grades how well the points describe the route: by the share of points

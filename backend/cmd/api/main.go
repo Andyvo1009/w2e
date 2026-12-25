@@ -80,7 +80,7 @@ func run(ctx context.Context) error {
 			return fmt.Errorf("set up activity: %w", err)
 		}
 		activityHandler = activity.NewHandler(activityService)
-		walletHandler = wallet.NewHandler(walletService)
+		walletHandler = wallet.NewHandler(walletService, earningService)
 		voucherService := voucher.NewService(voucher.NewPostgresRepo(db), walletService)
 		voucherHandler = voucher.NewHandler(voucherService)
 		recordingService = recording.NewService(recording.NewPostgresRepo(db), activityService)

@@ -3,9 +3,14 @@ import type { StepSource } from './step-types';
 export type DayTotal = {
   date: string;
   steps: number | null;
-  // Points awarded for the day; null before its first award.
+  // Points awarded for the day, including any on hold; null before its first award.
   points: number | null;
   synced_at: string | null;
+};
+
+export type Dashboard = DayTotal & {
+  earning_on_hold: boolean;
+  held_points: number;
 };
 
 export type StepSyncRequest = {
