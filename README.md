@@ -60,6 +60,10 @@ Under `/api/v1`, mobile exchanges a Google ID token using `POST /auth/google` wi
 and `user`. Send the access token as `Authorization: Bearer …` to `GET /me`. Send
 `{"refresh_token":"..."}` to `POST /auth/refresh` to rotate the session token or
 `POST /auth/logout` to end that session. After expiry, users can sign in through Google again.
+The app keeps the refresh token and the user's profile in secure storage. When the API cannot
+be reached, or does not answer within 3 seconds, it opens as that user and checks the session
+again on the next request or when it returns to the foreground. Only `401 invalid_session`
+signs the user out.
 
 For the mobile sign-in flow, create Google OAuth clients for the web audience and for the
 iOS bundle ID and Android package/signing certificate used by the app. Set these public

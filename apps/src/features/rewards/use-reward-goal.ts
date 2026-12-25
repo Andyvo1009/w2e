@@ -2,6 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
 import { ApiError } from '@/api/client';
+import { onReconnected } from '@/features/auth/session-changes';
 import { useAuth } from '@/features/auth/session-context';
 
 import { fetchVoucher } from './api';
@@ -38,7 +39,7 @@ export type RewardGoalState =
   | { status: 'error' }
   | { status: 'ready'; voucher: Voucher };
 
-// Loads the chosen voucher each time the screen is focused.
+// Loads the chosen voucher each time the screen is focused and when the app reconnects.
 export function useRewardGoal(): RewardGoalState {
   const { session } = useAuth();
   const userID = session?.user.id;
@@ -69,8 +70,15 @@ export function useRewardGoal(): RewardGoalState {
         setState((current) => current.status === 'ready' && current.voucher.id === id ? current : { status: 'error' });
       }
     };
-    load().catch(() => { if (!abort.signal.aborted) setState({ status: 'error' }); });
-    return () => abort.abort();
+    const start = () => {
+      load().catch(() => { if (!abort.signal.aborted) setState({ status: 'error' }); });
+    };
+    start();
+    const unsubscribe = onReconnected(start);
+    return () => {
+      unsubscribe();
+      abort.abort();
+    };
   }, [userID]));
 
   return state;

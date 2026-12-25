@@ -12,6 +12,13 @@ export type Session = {
   user: AuthUser;
 };
 
+// Kept in secure storage, so the app can open as this user without a connection.
+export type SavedSession = {
+  refreshToken: string;
+  // Null when an earlier app version saved the session.
+  user: AuthUser | null;
+};
+
 export type GoogleSignInRequest = {
   id_token: string;
 };

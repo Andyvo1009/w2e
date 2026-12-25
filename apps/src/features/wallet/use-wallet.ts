@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 
 import { hasAPI } from '@/api/client';
 import { fetchDashboard } from '@/features/activity/api';
+import { onReconnected } from '@/features/auth/session-changes';
 
 import { fetchBalance, fetchTransactions } from './api';
 import type { TransactionPage, WalletTransaction } from './dto';
@@ -47,7 +48,7 @@ function mergeNewest(latest: Pick<Wallet, 'balance' | 'today'>, page: Transactio
 }
 
 // Loads while the screen is focused: on focus, when the app returns to the
-// foreground, on refresh and after an action changes the wallet.
+// foreground or reconnects, on refresh and after an action changes the wallet.
 export function useWallet(): WalletFeed {
   const [state, setState] = useState<WalletState>(() => hasAPI ? { status: 'loading' } : { status: 'unavailable' });
   const [refreshing, setRefreshing] = useState(false);
@@ -113,9 +114,11 @@ export function useWallet(): WalletFeed {
       if (next === 'active') void load();
     });
     const unsubscribe = onWalletChanged(() => { void load(); });
+    const stopWaiting = onReconnected(() => { void load(); });
     return () => {
       appState.remove();
       unsubscribe();
+      stopWaiting();
       controller.current?.abort();
       controller.current = null;
       setRefreshing(false);

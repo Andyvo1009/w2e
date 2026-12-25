@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { hasAPI } from '@/api/client';
+import { onReconnected } from '@/features/auth/session-changes';
 
 import { fetchMyVouchers } from './api';
 import type { OwnedVoucher } from './dto';
@@ -19,7 +20,7 @@ export type MyVouchersState =
 const pageSize = 20;
 const maxPageSize = 50;
 
-// Loads on focus, when the app returns to the foreground and on refresh.
+// Loads on focus, when the app returns to the foreground or reconnects and on refresh.
 export function useMyVouchers() {
   const [state, setState] = useState<MyVouchersState>(() => hasAPI ? { status: 'loading' } : { status: 'unavailable' });
   const [refreshing, setRefreshing] = useState(false);
@@ -77,8 +78,10 @@ export function useMyVouchers() {
     const subscription = AppState.addEventListener('change', (next) => {
       if (next === 'active') void load();
     });
+    const unsubscribe = onReconnected(() => { void load(); });
     return () => {
       subscription.remove();
+      unsubscribe();
       controller.current?.abort();
       controller.current = null;
       setRefreshing(false);

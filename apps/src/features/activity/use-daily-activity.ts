@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 
 import { ApiError, hasAPI } from '@/api/client';
 import { allowsStepSharing, fetchHealthConsent } from '@/features/auth/api';
+import { onReconnected } from '@/features/auth/session-changes';
 import { fetchBalance } from '@/features/wallet/api';
 import { notifyWalletChanged } from '@/features/wallet/wallet-changes';
 
@@ -48,7 +49,7 @@ export type DailyActivityFeed = {
 // The API accepts today and the 7 days before it.
 const syncDays = 8;
 
-// Syncs on open, when the app returns to the foreground and on refresh.
+// Syncs on open, when the app returns to the foreground or reconnects, and on refresh.
 export function useDailyActivity(): DailyActivityFeed {
   const [state, setState] = useState<DailyActivityState>(() => hasAPI ? { status: 'loading' } : { status: 'unavailable' });
   const [refreshing, setRefreshing] = useState(false);
@@ -136,8 +137,10 @@ export function useDailyActivity(): DailyActivityFeed {
     const subscription = AppState.addEventListener('change', (next) => {
       if (next === 'active') sync();
     });
+    const unsubscribe = onReconnected(() => { sync(); });
     return () => {
       subscription.remove();
+      unsubscribe();
       controller.current?.abort();
     };
   }, [sync]);
