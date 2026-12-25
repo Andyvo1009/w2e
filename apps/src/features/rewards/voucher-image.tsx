@@ -2,10 +2,10 @@ import { Image } from 'expo-image';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { type StyleProp, View, type ViewStyle } from 'react-native';
 
+import { rewardStyles } from '@/styles/rewards';
 import { palette } from '@/styles/tokens';
 
-import type { Voucher } from './api';
-import { rewardStyles } from './styles';
+import type { Voucher } from './dto';
 
 const icons: Record<string, SymbolViewProps['name']> = {
   coffee: { ios: 'cup.and.saucer', android: 'local_cafe', web: 'local_cafe' },
@@ -21,7 +21,7 @@ export function VoucherImage({ voucher, style }: { voucher: Pick<Voucher, 'categ
     <View style={[style, rewardStyles.noImage]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <SymbolView name={icons[voucher.category] ?? defaultIcon} size={40} tintColor={palette.secondaryText} />
       {voucher.image_url !== null && (
-        <Image source={voucher.image_url} contentFit="cover" style={{ position: 'absolute', inset: 0 }} />
+        <Image source={voucher.image_url} contentFit="cover" style={rewardStyles.image} />
       )}
     </View>
   );

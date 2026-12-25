@@ -3,10 +3,10 @@ import { useCallback, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { hasAPI } from '@/api/client';
-import { useAuth } from '@/features/auth/session-context';
 import { fetchBalance } from '@/features/wallet/api';
 
-import { type Category, fetchVouchers, type Voucher } from './api';
+import { fetchVouchers } from './api';
+import type { Category, Voucher } from './dto';
 
 type Catalog = { vouchers: Voucher[]; cursor: string | null };
 
@@ -23,7 +23,6 @@ const maxPageSize = 50;
 // Loads on focus, when the app returns to the foreground, on refresh and when the
 // category changes.
 export function useVouchers() {
-  const { withAccessToken } = useAuth();
   const [state, setState] = useState<CatalogState>(() => hasAPI ? { status: 'loading' } : { status: 'unavailable' });
   const [category, setCategory] = useState<Category | null>(null);
   const [balance, setBalance] = useState<number | null>(null);
@@ -44,9 +43,9 @@ export function useVouchers() {
     const limit = Math.min(maxPageSize, Math.max(pageSize, catalog.current?.vouchers.length ?? 0));
     try {
       const [page, wallet] = await Promise.all([
-        withAccessToken((token) => fetchVouchers(token, { category: selected.current, limit, signal: abort.signal })),
+        fetchVouchers({ limit, category: selected.current }, abort.signal),
         // The catalog is still useful without the balance.
-        withAccessToken((token) => fetchBalance(token, abort.signal)).catch(() => null),
+        fetchBalance(abort.signal).catch(() => null),
       ]);
       if (abort.signal.aborted) return;
       catalog.current = { vouchers: page.vouchers, cursor: page.next_cursor };
@@ -61,7 +60,7 @@ export function useVouchers() {
         setRefreshing(false);
       }
     }
-  }, [withAccessToken]);
+  }, []);
 
   const loadMore = useCallback(async () => {
     const cursor = catalog.current?.cursor;
@@ -70,8 +69,7 @@ export function useVouchers() {
     controller.current = abort;
     setMore('loading');
     try {
-      const page = await withAccessToken((token) =>
-        fetchVouchers(token, { category: selected.current, cursor, limit: pageSize, signal: abort.signal }));
+      const page = await fetchVouchers({ limit: pageSize, category: selected.current, cursor }, abort.signal);
       if (abort.signal.aborted || !catalog.current) return;
       const next = { vouchers: [...catalog.current.vouchers, ...page.vouchers], cursor: page.next_cursor };
       catalog.current = next;
@@ -82,7 +80,7 @@ export function useVouchers() {
     } finally {
       if (controller.current === abort) controller.current = null;
     }
-  }, [withAccessToken]);
+  }, []);
 
   useFocusEffect(useCallback(() => {
     void load();

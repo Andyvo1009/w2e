@@ -1,9 +1,11 @@
 import { View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { textStyles } from '@/styles/components';
+import { recordingStyles } from '@/styles/recording';
+import { screenStyles } from '@/styles/screens';
 
 import { formatDistance, formatDuration, paceOf, spokenDuration } from './format';
-import { recordingStyles } from './styles';
 import type { Track } from './use-track';
 
 type StatsProps = {
@@ -38,14 +40,14 @@ type StatProps = { label: string; value: string | null; spoken?: string; large?:
 
 function Stat({ label, value, spoken, large = false, fixedSize = false }: StatProps) {
   return (
-    <View accessible accessibilityLabel={`${label}: ${value === null ? 'chưa có' : spoken ?? value}`} style={!large && recordingStyles.stat}>
-      <ThemedText type="small" allowFontScaling={!fixedSize} style={recordingStyles.onForestMuted}>{label}</ThemedText>
+    <View accessible accessibilityLabel={`${label}: ${value === null ? 'chưa có' : spoken ?? value}`} style={!large && screenStyles.flex}>
+      <ThemedText type="small" allowFontScaling={!fixedSize} style={textStyles.onForestMuted}>{label}</ThemedText>
       <ThemedText
         type={large ? 'title' : 'emphasis'}
         allowFontScaling={!fixedSize}
         numberOfLines={1}
         adjustsFontSizeToFit
-        style={recordingStyles.onForest}>
+        style={[textStyles.onForest, textStyles.tabular]}>
         {value ?? '–'}
       </ThemedText>
     </View>

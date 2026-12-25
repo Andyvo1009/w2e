@@ -7,7 +7,6 @@ import { screenStyles } from '@/styles/screens';
 import { palette } from '@/styles/tokens';
 
 import { Action } from './controls';
-import { recordingStyles } from './styles';
 import type { Recording } from './types';
 import { useActivities } from './use-activities';
 
@@ -30,7 +29,7 @@ export function Loading() {
 
 export function Failed({ onRetry }: { onRetry: () => void }) {
   return (
-    <View style={[screenStyles.card, recordingStyles.card]}>
+    <View style={[screenStyles.card, screenStyles.spaced]}>
       <ThemedText accessibilityRole="alert" style={textStyles.error}>Chưa thể mở buổi tập trên điện thoại này.</ThemedText>
       <Action primary label="Thử lại" onPress={onRetry} />
     </View>

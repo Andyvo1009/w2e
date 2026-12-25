@@ -4,8 +4,8 @@ import { ThemedText } from '@/components/themed-text';
 import { controlStyles, textStyles } from '@/styles/components';
 import { screenStyles } from '@/styles/screens';
 import { palette } from '@/styles/tokens';
+import { walletStyles } from '@/styles/wallet';
 
-import { walletStyles } from './styles';
 import { TransactionRow } from './transaction-row';
 import { useWallet, type WalletFeed } from './use-wallet';
 
@@ -22,7 +22,7 @@ export function WalletHistory() {
       data={wallet?.transactions ?? []}
       keyExtractor={(transaction) => transaction.id}
       renderItem={({ item }) => <TransactionRow transaction={item} />}
-      contentContainerStyle={[screenStyles.content, walletStyles.list]}
+      contentContainerStyle={[screenStyles.content, screenStyles.list]}
       refreshControl={canRefresh
         ? <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={palette.forest} />
         : undefined}
@@ -37,10 +37,10 @@ export function WalletHistory() {
 
 function Header({ feed: { state, refreshing, refresh } }: { feed: WalletFeed }) {
   return (
-    <View style={walletStyles.header}>
+    <View style={screenStyles.listHeader}>
       <ThemedText accessibilityRole="header" type="title">Ví điểm</ThemedText>
       {state.status === 'loading' && (
-        <View style={[screenStyles.card, walletStyles.loading]}>
+        <View style={[screenStyles.card, screenStyles.loadingCard]}>
           <ActivityIndicator accessibilityLabel="Đang tải ví điểm" color={palette.forest} />
         </View>
       )}
@@ -58,12 +58,12 @@ function Header({ feed: { state, refreshing, refresh } }: { feed: WalletFeed }) 
       )}
       {state.status === 'ready' && (
         <>
-          <View accessible style={[screenStyles.card, walletStyles.balance]}>
-            <ThemedText type="small" style={walletStyles.onForestMuted}>Số dư hiện tại</ThemedText>
-            <ThemedText type="display" numberOfLines={1} adjustsFontSizeToFit style={walletStyles.onForest}>
+          <View accessible style={[screenStyles.card, screenStyles.forest]}>
+            <ThemedText type="small" style={textStyles.onForestMuted}>Số dư hiện tại</ThemedText>
+            <ThemedText type="display" numberOfLines={1} adjustsFontSizeToFit style={textStyles.onForest}>
               {numberFormat.format(state.wallet.balance)}
             </ThemedText>
-            <ThemedText style={walletStyles.onForestMuted}>điểm</ThemedText>
+            <ThemedText style={textStyles.onForestMuted}>điểm</ThemedText>
           </View>
           {state.stale && (
             <Message
@@ -113,7 +113,7 @@ type MessageProps = { title: string; body: string; alert?: boolean; busy?: boole
 
 function Message({ title, body, alert = false, busy = false, onRetry }: MessageProps) {
   return (
-    <View style={[screenStyles.card, walletStyles.message]}>
+    <View style={[screenStyles.card, screenStyles.spaced]}>
       <ThemedText accessibilityRole={alert ? 'alert' : undefined} style={alert && textStyles.error}>{title}</ThemedText>
       <ThemedText type="small" style={textStyles.secondary}>{body}</ThemedText>
       {onRetry && (

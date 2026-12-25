@@ -3,8 +3,9 @@ import { Linking, Pressable, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { controlStyles, textStyles } from '@/styles/components';
+import { recordingStyles } from '@/styles/recording';
+import { screenStyles } from '@/styles/screens';
 
-import { recordingStyles } from './styles';
 import type { StartResult } from './types';
 
 type Problem = Exclude<StartResult, 'started'> | 'failed';
@@ -45,7 +46,7 @@ export function useAction() {
 export function Heading({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <View style={recordingStyles.heading}>
-      <ThemedText type="title" accessibilityRole="header" style={recordingStyles.headingText}>{title}</ThemedText>
+      <ThemedText type="title" accessibilityRole="header" style={screenStyles.flex}>{title}</ThemedText>
       {children}
     </View>
   );

@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ApiError } from '@/api/client';
 import { ThemedText } from '@/components/themed-text';
-import { AuthAPIError, type AuthUser } from '@/features/auth/api';
+import type { AuthUser } from '@/features/auth/dto';
 import { HealthConsentSection } from '@/features/auth/health-consent-section';
 import { useAuth } from '@/features/auth/session-context';
 import { controlStyles, textStyles } from '@/styles/components';
@@ -49,7 +50,7 @@ function AccountProfile({ user }: { user: AuthUser }) {
       setStepGoal(String(profile.daily_step_goal ?? ''));
       setSaved(true);
     } catch (err) {
-      setError(err instanceof AuthAPIError && err.status === 401
+      setError(err instanceof ApiError && err.status === 401
         ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
         : 'Chưa thể lưu hồ sơ. Hãy thử lại.');
     } finally {
@@ -76,7 +77,7 @@ function AccountProfile({ user }: { user: AuthUser }) {
     try {
       await deleteAccount();
     } catch (err) {
-      setDeleteError(err instanceof AuthAPIError && err.status === 401
+      setDeleteError(err instanceof ApiError && err.status === 401
         ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
         : 'Chưa xác nhận được việc xóa tài khoản. Hãy kiểm tra kết nối rồi thử lại.');
     } finally {

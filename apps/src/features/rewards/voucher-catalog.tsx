@@ -4,13 +4,13 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 're
 
 import { ThemedText } from '@/components/themed-text';
 import { controlStyles, textStyles } from '@/styles/components';
+import { rewardStyles } from '@/styles/rewards';
 import { screenStyles } from '@/styles/screens';
 import { palette, size } from '@/styles/tokens';
 
-import { categories, type Category, type Voucher } from './api';
+import { categories, type Category, type Voucher } from './dto';
 import { categoryLabels, formatPoints } from './format';
 import { Message } from './message';
-import { rewardStyles } from './styles';
 import { useVouchers } from './use-vouchers';
 import { VoucherImage } from './voucher-image';
 
@@ -25,7 +25,7 @@ export function VoucherCatalog() {
       data={cells}
       keyExtractor={(voucher) => voucher?.id ?? 'blank'}
       numColumns={2}
-      columnWrapperStyle={rewardStyles.row}
+      columnWrapperStyle={screenStyles.spaced}
       contentContainerStyle={screenStyles.content}
       renderItem={({ item }) => item ? <VoucherTile voucher={item} /> : <View style={rewardStyles.tile} />}
       onEndReached={more === 'idle' ? loadMore : undefined}
@@ -96,7 +96,7 @@ function CategoryFilter({ selected, onSelect }: { selected: Category | null; onS
           accessibilityState={{ selected: category === selected }}
           onPress={() => onSelect(category)}
           style={({ pressed }) => [rewardStyles.chip, category === selected && rewardStyles.chipSelected, pressed && controlStyles.pressed]}>
-          <ThemedText type="smallBold" style={category === selected && rewardStyles.chipTextSelected}>
+          <ThemedText type="smallBold" style={category === selected && textStyles.onForest}>
             {category ? categoryLabels[category] : 'Tất cả'}
           </ThemedText>
         </Pressable>

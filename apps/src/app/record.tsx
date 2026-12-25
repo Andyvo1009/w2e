@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BackButton } from '@/components/back-button';
 import { RecordingScreen } from '@/features/recording/recording-screen';
-import { recordingStyles } from '@/features/recording/styles';
+import { recordingStyles } from '@/styles/recording';
 import { screenStyles } from '@/styles/screens';
 
 export default function RecordScreen() {
