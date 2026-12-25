@@ -71,7 +71,7 @@ variables in `apps/.env.local` or the development build environment:
 
 | Variable | Value |
 | --- | --- |
-| `EXPO_PUBLIC_API_URL` | Backend origin reachable by the device, such as your development machine's LAN address and API port |
+| `EXPO_PUBLIC_API_URL` | Backend origin reachable by the device, such as your development machine's LAN address and API port. The app also opens the privacy policy and terms from it |
 | `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | The same OAuth web client ID used by `GOOGLE_CLIENT_ID` |
 | `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | The platform OAuth client ID for iOS |
 | `EXPO_PUBLIC_SUPPORT_EMAIL` | Optional. Public support address that users can email from the app; without it, the app hides the contact action |
@@ -144,6 +144,13 @@ The API returns the saved profile, including its `id` and `email`. Use an empty
 name to clear it or `null` to clear the goal. A goal must be a positive integer
 when set. New and existing accounts start without a goal.
 
+The user returned by sign-in, refresh and `GET /me` also has `onboarded_at`, which
+is `null` until the first-time setup is done. `POST /api/v1/me/onboarding` takes no
+body, records the time and returns the user. Repeating it keeps the first time.
+While the value is `null`, the app asks for a display name, a daily goal, health
+consent and a first reward before **Hôm nay**. Only the name is required. Skipping
+consent leaves it `not_set`, and the chosen reward is saved on the phone only.
+
 ### Health consent and account deletion
 
 The **Cá nhân** tab lets a signed-in user choose whether to share step counts
@@ -179,6 +186,23 @@ the profile, linked credentials, active sessions, consent, step reports, point
 awards, and pending email
 codes and attempt records for linked email identities. Old access and refresh
 tokens return `401 invalid_session` after deletion.
+
+### Privacy policy, terms and support
+
+The API serves two public Vietnamese pages, `GET /privacy` and `GET /terms`, without
+sign-in, cookies or scripts. Their text is in `backend/internal/legal/templates/`.
+**It is a draft for the closed pilot and still needs the owner's or a lawyer's approval.**
+It describes what the code stores and for how long, so update it and its date together
+with any change to data collection, retention, the earning policy or service providers.
+
+Set `SUPPORT_EMAIL` on the API to a public support address to show a contact section on
+both pages. Without it the section is left out; an invalid address stops the API at start.
+
+The app links the pages from Welcome, the health consent sheet and **Cá nhân**, which also
+has **Hỗ trợ và góp ý** when `EXPO_PUBLIC_SUPPORT_EMAIL` is set. On Android,
+`apps/plugins/with-health-privacy-policy.js` makes the privacy link in Health Connect open
+`/privacy` in the browser. It takes the address from `EXPO_PUBLIC_API_URL` when the native
+project is generated, so run `npx expo prebuild --platform android` again after changing it.
 
 ### Operator access
 

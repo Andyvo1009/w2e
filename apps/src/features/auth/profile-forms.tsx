@@ -18,7 +18,7 @@ const longestName = 100;
 
 type FormProps = {
   user: AuthUser;
-  // Lets the sheet around the form stay open while it saves.
+  // Lets the sheet or screen around the form stay open while it saves.
   pending: boolean;
   setPending: (pending: boolean) => void;
   onDone: () => void;
@@ -50,7 +50,7 @@ function FormError({ text }: { text: string }) {
   return text !== '' && <ThemedText accessibilityRole="alert" type="small" style={textStyles.error}>{text}</ThemedText>;
 }
 
-export function NameForm(props: FormProps) {
+export function NameForm({ required = false, ...props }: FormProps & { required?: boolean }) {
   const { user, pending, onDone } = props;
   const { error, setError, save } = useSaveProfile(props);
   const [fullName, setFullName] = useState(user.full_name);
@@ -59,6 +59,10 @@ export function NameForm(props: FormProps) {
     const name = fullName.trim();
     if (Array.from(name).length > longestName) {
       setError(`Tên hiển thị phải nằm trên một dòng và có tối đa ${longestName} ký tự.`);
+      return;
+    }
+    if (required && name === '') {
+      setError('Hãy nhập tên hiển thị để tiếp tục.');
       return;
     }
     if (name === user.full_name) onDone();
@@ -83,7 +87,7 @@ export function NameForm(props: FormProps) {
         value={fullName}
       />
       <FormError text={error} />
-      <Button label={pending ? 'Đang lưu…' : 'Lưu tên'} busy={pending} onPress={submit} />
+      <Button label={pending ? 'Đang lưu…' : required ? 'Tiếp tục' : 'Lưu tên'} busy={pending} onPress={submit} />
     </>
   );
 }

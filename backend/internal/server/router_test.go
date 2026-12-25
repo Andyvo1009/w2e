@@ -21,6 +21,7 @@ import (
 	authrepo "github.com/Andyvo1009/w2e/backend/internal/auth/repository"
 	authservice "github.com/Andyvo1009/w2e/backend/internal/auth/service"
 	"github.com/Andyvo1009/w2e/backend/internal/earning"
+	"github.com/Andyvo1009/w2e/backend/internal/legal"
 	"github.com/Andyvo1009/w2e/backend/internal/recording"
 	"github.com/Andyvo1009/w2e/backend/internal/voucher"
 	"github.com/Andyvo1009/w2e/backend/internal/wallet"
@@ -72,7 +73,9 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 		Analytics: analyticsService,
 	}, "")
 	require.NoError(t, err)
-	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService, earningService), voucher.NewHandler(voucherService), adminHandler, analyticsService, recording.NewHandler(recording.NewService(recording.NewPostgresRepo(pool), nil)))
+	legalHandler, err := legal.NewHandler("")
+	require.NoError(t, err)
+	router := NewRouter(legalHandler, authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService, earningService), voucher.NewHandler(voucherService), adminHandler, analyticsService, recording.NewHandler(recording.NewService(recording.NewPostgresRepo(pool), nil)))
 	call := func(method, path, body, token string, status int) string {
 		t.Helper()
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -341,7 +344,9 @@ func TestAdminRoutesRequireOperator(t *testing.T) {
 		Analytics: analyticsService,
 	}, "")
 	require.NoError(t, err)
-	router := NewRouter(authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService, earningService), voucher.NewHandler(voucherService), adminHandler, analyticsService, recording.NewHandler(recording.NewService(recording.NewPostgresRepo(pool), nil)))
+	legalHandler, err := legal.NewHandler("")
+	require.NoError(t, err)
+	router := NewRouter(legalHandler, authhandler.New(authService, false, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService, earningService), voucher.NewHandler(voucherService), adminHandler, analyticsService, recording.NewHandler(recording.NewService(recording.NewPostgresRepo(pool), nil)))
 
 	var userID, sessionID string
 	require.NoError(t, pool.QueryRow(t.Context(),

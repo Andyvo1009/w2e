@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { FlatList, Pressable, RefreshControl, View } from 'react-native';
 
 import { useTabBarSpace } from '@/components/app-tabs';
@@ -10,7 +11,7 @@ import { ThemedText } from '@/components/themed-text';
 import { controlStyles, textStyles } from '@/styles/components';
 import { rewardStyles } from '@/styles/rewards';
 import { screenStyles } from '@/styles/screens';
-import { palette } from '@/styles/tokens';
+import { palette, size } from '@/styles/tokens';
 
 import { categories, type Category, type Voucher } from './dto';
 import { categoryLabels, formatPoints } from './format';
@@ -25,6 +26,8 @@ const filters: { value: Category | null; label: string }[] = [
 export function VoucherCatalog() {
   const { state, category, choose, balance, refreshing, refresh, more, loadMore } = useVouchers();
   const paddingBottom = useTabBarSpace();
+  const router = useRouter();
+  const open = (id: string) => router.push({ pathname: '/explore/[id]', params: { id } });
   const vouchers = state.status === 'ready' ? state.catalog.vouchers : [];
 
   return (
@@ -33,8 +36,8 @@ export function VoucherCatalog() {
       keyExtractor={(voucher) => voucher.id}
       contentContainerStyle={[screenStyles.content, screenStyles.list, { paddingBottom }]}
       renderItem={({ item, index }) => index === 0
-        ? <VoucherHero voucher={item} />
-        : <VoucherRow voucher={item} first={index === 1} last={index === vouchers.length - 1} />}
+        ? <VoucherHero voucher={item} onPress={() => open(item.id)} />
+        : <VoucherRow voucher={item} first={index === 1} last={index === vouchers.length - 1} onPress={() => open(item.id)} />}
       onEndReached={more === 'idle' ? loadMore : undefined}
       onEndReachedThreshold={0.5}
       // Kept while loading, because adding or removing it builds the whole list again.
@@ -83,16 +86,11 @@ export function VoucherCatalog() {
   );
 }
 
-function useOpenVoucher(id: string) {
-  const router = useRouter();
-  return () => router.push({ pathname: '/explore/[id]', params: { id } });
-}
-
-function VoucherHero({ voucher }: { voucher: Voucher }) {
+function VoucherHero({ voucher, onPress }: { voucher: Voucher; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="link"
-      onPress={useOpenVoucher(voucher.id)}
+      onPress={onPress}
       style={({ pressed }) => [rewardStyles.hero, pressed && controlStyles.pressed]}>
       <VoucherImage voucher={voucher} large style={rewardStyles.image} />
       <View style={screenStyles.heroShade} />
@@ -112,11 +110,23 @@ function VoucherHero({ voucher }: { voucher: Voucher }) {
   );
 }
 
-function VoucherRow({ voucher, first, last }: { voucher: Voucher; first: boolean; last: boolean }) {
+type VoucherRowProps = {
+  voucher: Voucher;
+  first: boolean;
+  last: boolean;
+  onPress: () => void;
+  // Set when the row is one choice in a list instead of a link.
+  selected?: boolean;
+  disabled?: boolean;
+};
+
+export function VoucherRow({ voucher, first, last, onPress, selected, disabled }: VoucherRowProps) {
   return (
     <Pressable
-      accessibilityRole="link"
-      onPress={useOpenVoucher(voucher.id)}
+      accessibilityRole={selected === undefined ? 'link' : 'radio'}
+      accessibilityState={{ checked: selected, disabled }}
+      disabled={disabled}
+      onPress={onPress}
       style={({ pressed }) => [rewardStyles.row, first && rewardStyles.rowFirst, last && rewardStyles.rowLast, pressed && controlStyles.pressed]}>
       <VoucherImage voucher={voucher} style={screenStyles.thumbnail} />
       <View style={screenStyles.flex}>
@@ -127,6 +137,11 @@ function VoucherRow({ voucher, first, last }: { voucher: Voucher; first: boolean
         <ThemedText type="small" style={[textStyles.secondary, textStyles.end]}>{formatPoints(voucher.points_price)}</ThemedText>
         {!voucher.available && <ThemedText type="caption" style={[textStyles.secondary, textStyles.end]}>Tạm hết mã</ThemedText>}
       </View>
+      {selected !== undefined && (
+        <View style={rewardStyles.choice}>
+          {selected && <SymbolView name={{ ios: 'checkmark', android: 'check', web: 'check' }} size={size.icon} tintColor={palette.accent} weight="semibold" />}
+        </View>
+      )}
       {!first && <View style={rewardStyles.rowDivider} />}
     </Pressable>
   );

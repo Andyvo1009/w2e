@@ -41,6 +41,11 @@ export function saveProfile(profile: ProfileUpdate) {
   return api.put<AuthUser, ProfileUpdate>('me', profile);
 }
 
+// Safe to repeat. The API keeps the first time.
+export function saveOnboarded() {
+  return api.post<AuthUser, undefined>('me/onboarding', undefined);
+}
+
 export function fetchHealthConsent(signal: AbortSignal) {
   return api.get<Consent>('me/health-consent', signal);
 }

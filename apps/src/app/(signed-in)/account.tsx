@@ -16,6 +16,7 @@ import { useAuth } from '@/features/auth/session-context';
 import { useHealthConsent } from '@/features/auth/use-health-consent';
 import { uploadLabel, UploadSettings } from '@/features/recording/upload-consent-form';
 import { useUploadConsent } from '@/features/recording/use-upload-consent';
+import { HelpGroup } from '@/features/support/help-group';
 import { accountStyles } from '@/styles/account';
 import { textStyles } from '@/styles/components';
 import { screenStyles } from '@/styles/screens';
@@ -93,6 +94,7 @@ function Account({ user }: { user: AuthUser }) {
           <Row label="Sao lưu buổi tập" detail="Lưu đường đi vào tài khoản" value={uploadLabel(uploads)} disabled={signingOut} onPress={() => open('uploads')} />
           <Row label="Vị trí" detail="Chỉ lưu khi bạn ghi buổi tập" value="Cài đặt" onPress={() => void Linking.openSettings()} />
         </Group>
+        <HelpGroup />
         <Group title="Tài khoản">
           <Row label={signingOut ? 'Đang đăng xuất…' : 'Đăng xuất'} opens={false} disabled={signingOut} onPress={() => void handleSignOut()} />
           <Row label="Xóa tài khoản" opens={false} destructive disabled={signingOut} onPress={() => open('delete')} />

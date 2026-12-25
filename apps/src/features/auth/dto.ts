@@ -3,6 +3,8 @@ export type AuthUser = {
   email: string;
   full_name: string;
   daily_step_goal?: number | null;
+  // Null until the first-time setup is done. Missing in profiles saved by earlier app versions.
+  onboarded_at?: string | null;
 };
 
 export type Session = {
