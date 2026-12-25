@@ -9,6 +9,8 @@ import { ThemedText } from '@/components/themed-text';
 import { useReducedMotion } from '@/components/use-reduced-motion';
 import { useAuth } from '@/features/auth/session-context';
 import { controlStyles, textStyles } from '@/styles/components';
+import { recordingStyles } from '@/styles/recording';
+import { screenStyles } from '@/styles/screens';
 import { palette, size } from '@/styles/tokens';
 
 import { Action, ProblemMessage, useAction } from './controls';
@@ -17,7 +19,6 @@ import { activityName, activityTitle, formatDistance, formatDuration, spokenDura
 import { MapScreen } from './map-screen';
 import { finishRecording, pauseRecording, resumeRecording, startRecording } from './recorder';
 import { SignalIcon } from './signal-icon';
-import { recordingStyles } from './styles';
 import { elapsedMs, type Recording, type RecordingKind } from './types';
 import { useActiveRecording } from './use-active-recording';
 import { useTrack } from './use-track';
@@ -173,8 +174,8 @@ function Active({ recording, meters, now }: { recording: Recording; meters: numb
 
 function Total({ label, value, spoken = value }: { label: string; value: string; spoken?: string }) {
   return (
-    <View accessible accessibilityLabel={`${label}: ${spoken}`} style={recordingStyles.stat}>
-      <ThemedText type="title" numberOfLines={1} adjustsFontSizeToFit style={recordingStyles.total}>{value}</ThemedText>
+    <View accessible accessibilityLabel={`${label}: ${spoken}`} style={screenStyles.flex}>
+      <ThemedText type="title" numberOfLines={1} adjustsFontSizeToFit style={textStyles.tabular}>{value}</ThemedText>
       <ThemedText type="small" style={textStyles.secondary}>{label}</ThemedText>
     </View>
   );

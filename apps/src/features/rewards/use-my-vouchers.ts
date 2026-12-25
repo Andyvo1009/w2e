@@ -3,9 +3,9 @@ import { useCallback, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { hasAPI } from '@/api/client';
-import { useAuth } from '@/features/auth/session-context';
 
-import { fetchMyVouchers, type OwnedVoucher } from './api';
+import { fetchMyVouchers } from './api';
+import type { OwnedVoucher } from './dto';
 
 type List = { vouchers: OwnedVoucher[]; cursor: string | null };
 
@@ -21,7 +21,6 @@ const maxPageSize = 50;
 
 // Loads on focus, when the app returns to the foreground and on refresh.
 export function useMyVouchers() {
-  const { withAccessToken } = useAuth();
   const [state, setState] = useState<MyVouchersState>(() => hasAPI ? { status: 'loading' } : { status: 'unavailable' });
   const [refreshing, setRefreshing] = useState(false);
   const [more, setMore] = useState<'idle' | 'loading' | 'error'>('idle');
@@ -38,7 +37,7 @@ export function useMyVouchers() {
     // Ask for as many as are on screen, so coming back from a voucher keeps the place.
     const limit = Math.min(maxPageSize, Math.max(pageSize, list.current?.vouchers.length ?? 0));
     try {
-      const page = await withAccessToken((token) => fetchMyVouchers(token, { limit, signal: abort.signal }));
+      const page = await fetchMyVouchers({ limit }, abort.signal);
       if (abort.signal.aborted) return;
       list.current = { vouchers: page.redemptions, cursor: page.next_cursor };
       setState({ status: 'ready', list: list.current, stale: false });
@@ -51,7 +50,7 @@ export function useMyVouchers() {
         setRefreshing(false);
       }
     }
-  }, [withAccessToken]);
+  }, []);
 
   const loadMore = useCallback(async () => {
     const cursor = list.current?.cursor;
@@ -60,7 +59,7 @@ export function useMyVouchers() {
     controller.current = abort;
     setMore('loading');
     try {
-      const page = await withAccessToken((token) => fetchMyVouchers(token, { cursor, limit: pageSize, signal: abort.signal }));
+      const page = await fetchMyVouchers({ limit: pageSize, cursor }, abort.signal);
       if (abort.signal.aborted || !list.current) return;
       const next = { vouchers: [...list.current.vouchers, ...page.redemptions], cursor: page.next_cursor };
       list.current = next;
@@ -71,7 +70,7 @@ export function useMyVouchers() {
     } finally {
       if (controller.current === abort) controller.current = null;
     }
-  }, [withAccessToken]);
+  }, []);
 
   useFocusEffect(useCallback(() => {
     void load();

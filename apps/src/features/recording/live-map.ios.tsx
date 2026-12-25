@@ -1,16 +1,16 @@
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useReducedMotion } from '@/components/use-reduced-motion';
 import { controlStyles } from '@/styles/components';
+import { recordingStyles } from '@/styles/recording';
 import { palette, size, spacing } from '@/styles/tokens';
 
 import type { LiveMapProps } from './live-map';
 import { RouteLines } from './route-lines';
-import { recordingStyles } from './styles';
 
 // About 400 meters, enough to recognize the streets around the user.
 const span = 0.004;
@@ -37,7 +37,7 @@ export function LiveMap({ lines, place, live, covered }: LiveMapProps) {
 
   const known = latitude !== undefined && longitude !== undefined;
   return (
-    <View style={StyleSheet.absoluteFill}>
+    <View style={recordingStyles.liveMap}>
       <MapView
         // Starts again at street level once the first position is known.
         key={known ? 'user' : 'city'}

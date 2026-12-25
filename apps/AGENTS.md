@@ -29,11 +29,20 @@ Keep generated `expo-env.d.ts` and `.expo/` files out of Git.
 - Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
 - Docs: https://docs.expo.dev/router/introduction.md
 
+## API calls
+
+- Put a feature's API calls in `src/features/<feature>/api.ts` and its request and response types in `dto.ts` beside it. Give every request body and response a named type there; do not write them inline or export them from `api.ts`.
+- Reuse another feature's call instead of repeating it, for example `fetchBalance` from `features/wallet/api`.
+- Call the API through `src/api/client.ts`: `api` acts as the signed-in user, and `publicAPI` is for calls without a session, such as signing in. Both have `get`, `post`, `put` and `delete`. Name the response DTO first and the request or query DTO second.
+- The client attaches and refreshes the access token, retries once after a 401, builds query strings, and encodes path segments such as `['vouchers', id]`. Never pass tokens through features, hooks or screens, and never build these by hand.
+- Only `src/api/client.ts` may call `fetch`, and only `api.ts` files may import `api` or `publicAPI`; lint enforces both.
+
 ## UI styles
 
 - The approved app design is the Canva design "Walk & Earn Vietnam — Mobile UI" (design ID `DAHePtrpj4M`), shared with the team in Canva. Follow its screens for new UI; ask for exported pages if you cannot open it. Never commit Canva edit links.
 - Use Canva page 13 as the design reference. Keep palette values in `src/styles/palette.json` and typography, spacing, radii, and sizes in `src/styles/tokens.ts`.
-- Use the shared styles in `src/styles/` for controls, navigation, and screen layouts. Keep static style declarations out of screens and reuse a token when a design value repeats.
+- Define every style in `src/styles/`; lint rejects `StyleSheet.create` anywhere else. Check `components.ts` (text, controls, navigation) and `screens.ts` (layout, cards, lists, progress bars) first. Put a style only one area uses in that area's file, such as `recording.ts`, and move it to a shared file once a second area needs it.
+- Keep static style declarations out of screens and reuse a token when a design value repeats.
 
 ## Building with EAS
 

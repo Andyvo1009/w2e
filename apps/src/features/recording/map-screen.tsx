@@ -7,11 +7,11 @@ import { BackButton } from '@/components/back-button';
 import { CrossFade, glide } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { useReducedMotion } from '@/components/use-reduced-motion';
+import { recordingStyles } from '@/styles/recording';
 import { screenStyles } from '@/styles/screens';
 import { size, spacing } from '@/styles/tokens';
 
 import { LiveMap, type LiveMapProps } from './live-map';
-import { recordingStyles } from './styles';
 
 type MapScreenProps = Pick<LiveMapProps, 'lines' | 'place' | 'live'> & {
   title: string;

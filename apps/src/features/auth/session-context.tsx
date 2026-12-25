@@ -1,9 +1,11 @@
 import { createContext, type PropsWithChildren, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
+import { ApiError, connectSession, refreshEarly } from '@/api/client';
 import { deleteUserRecordings, finishRecording } from '@/features/recording/recorder';
 
-import { AuthAPIError, type AuthUser, deleteCurrentAccount, exchangeEmailPassword, exchangeGoogleToken, type ProfileUpdate, refreshSession, revokeSession, saveProfile, type Session } from './api';
+import { deleteCurrentAccount, exchangeEmailPassword, exchangeGoogleToken, refreshSession, revokeSession, saveProfile } from './api';
+import type { AuthUser, ProfileUpdate, Session } from './dto';
 import { clearGoogleSignIn, getGoogleIDToken } from './google';
 import { deleteRefreshToken, readRefreshToken, writeRefreshToken } from './session-storage';
 
@@ -18,13 +20,11 @@ type AuthContextValue = {
   signIn: () => Promise<void>;
   signInWithPassword: (email: string, password: string) => Promise<void>;
   updateProfile: (profile: ProfileUpdate) => Promise<AuthUser>;
-  withAccessToken: <T>(call: (accessToken: string) => Promise<T>) => Promise<T>;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
-const refreshEarly = 60_000;
 
 export function AuthProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<ActiveSession | null>(null);
@@ -59,7 +59,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
           if (token) await saveSession(await refreshSession(token));
           else setRecoveryMessage(null);
         } catch (error) {
-          if (error instanceof AuthAPIError && error.status === 401) {
+          if (error instanceof ApiError && error.status === 401) {
             await deleteRefreshToken().catch(() => undefined);
             await finishRecording().catch(() => undefined); // location stops when the account signs out
             sessionRef.current = null;
@@ -76,6 +76,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
     return refreshing.current;
   }, [saveSession]);
+
+  // Lets the API client attach the access token and refresh it.
+  useEffect(() => connectSession({
+    current: () => {
+      const active = sessionRef.current;
+      return active && { userID: active.user.id, accessToken: active.accessToken, expiresAt: active.expiresAt };
+    },
+    refresh: restore,
+  }), [restore]);
 
   useEffect(() => { void restore(); }, [restore]);
 
@@ -115,12 +124,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const signInWithPassword = (email: string, password: string) => finishSignIn(() => exchangeEmailPassword(email, password));
 
   async function updateProfile(profile: ProfileUpdate) {
-    if (!session) throw new AuthAPIError(401);
+    if (!session) throw new ApiError(401);
     if (changingAccount.current) throw new Error('An account operation is already running');
     changingAccount.current = true;
     try {
       await refreshing.current;
-      const user = await saveProfile(session.accessToken, profile);
+      const user = await saveProfile(profile);
       setSession((active) => active?.user.id === user.id ? { ...active, user } : active);
       return user;
     } finally {
@@ -128,23 +137,6 @@ export function AuthProvider({ children }: PropsWithChildren) {
       if (Date.now() + refreshEarly >= session.expiresAt) void restore();
     }
   }
-
-  // Runs an API call with a current access token. A 401 response refreshes the session
-  // once and retries, so callers only see the error if the session cannot be restored.
-  const withAccessToken = useCallback(async <T,>(call: (accessToken: string) => Promise<T>) => {
-    if (sessionRef.current && Date.now() + refreshEarly >= sessionRef.current.expiresAt) await restore();
-    const active = sessionRef.current;
-    if (!active) throw new AuthAPIError(401);
-    try {
-      return await call(active.accessToken);
-    } catch (error) {
-      if (!(error instanceof AuthAPIError && error.status === 401)) throw error;
-      await restore();
-      const restored = sessionRef.current;
-      if (!restored || restored.accessToken === active.accessToken) throw error;
-      return call(restored.accessToken);
-    }
-  }, [restore]);
 
   const signOut = useCallback(async () => {
     if (changingAccount.current) return;
@@ -165,13 +157,13 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   async function deleteAccount() {
-    if (!session) throw new AuthAPIError(401);
+    if (!session) throw new ApiError(401);
     if (changingAccount.current) throw new Error('An account operation is already running');
     changingAccount.current = true;
     let refreshAfterFailure = false;
     try {
       await refreshing.current;
-      await deleteCurrentAccount(session.accessToken);
+      await deleteCurrentAccount();
       await deleteRefreshToken().catch(() => undefined);
       await deleteUserRecordings(session.user.id).catch(() => undefined);
       setRecoveryMessage(null);
@@ -180,7 +172,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setSession(null);
       await clearGoogleSignIn().catch(() => undefined);
     } catch (err) {
-      refreshAfterFailure = (err instanceof AuthAPIError && err.status === 401)
+      refreshAfterFailure = (err instanceof ApiError && err.status === 401)
         || Date.now() + refreshEarly >= session.expiresAt;
       throw err;
     } finally {
@@ -190,7 +182,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }
 
   return (
-    <AuthContext.Provider value={{ session, loading, recoveryMessage, accountDeleted, restore, signIn, signInWithPassword, updateProfile, withAccessToken, signOut, deleteAccount }}>
+    <AuthContext.Provider value={{ session, loading, recoveryMessage, accountDeleted, restore, signIn, signInWithPassword, updateProfile, signOut, deleteAccount }}>
       {children}
     </AuthContext.Provider>
   );

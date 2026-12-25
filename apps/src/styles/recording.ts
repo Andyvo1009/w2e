@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 
-import { floatingShadow, palette, radius, size, spacing } from '@/styles/tokens';
+import { floatingShadow, palette, radius, size, spacing } from './tokens';
 
 export const recordingStyles = StyleSheet.create({
   loading: { flex: 1, justifyContent: 'center' },
@@ -13,9 +13,6 @@ export const recordingStyles = StyleSheet.create({
   // The panel clips instead, so old content is not cut off while the panel is still shrinking.
   panelScroll: { overflow: 'visible' },
   panelContent: { gap: spacing.lg, padding: spacing.lg },
-  timer: { backgroundColor: palette.forest, gap: spacing.md },
-  onForest: { color: palette.surface, fontVariant: ['tabular-nums'] },
-  onForestMuted: { color: palette.forestText },
   kinds: { flexDirection: 'row', padding: spacing.xs, borderRadius: radius.pill, backgroundColor: palette.secondaryButton },
   kind: {
     flex: 1,
@@ -29,12 +26,11 @@ export const recordingStyles = StyleSheet.create({
   kindTrack: { position: 'absolute', top: spacing.xs, right: spacing.xs, bottom: spacing.xs, left: spacing.xs },
   kindHighlight: { position: 'absolute', top: 0, bottom: 0, left: 0, width: '50%', borderRadius: radius.pill, backgroundColor: palette.surface },
   kindHighlightEnd: { left: '50%' },
-  total: { fontVariant: ['tabular-nums'] },
   // Side by side, or stacked when large text does not fit.
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   action: { flexGrow: 1, minWidth: '45%' },
-  card: { gap: spacing.md },
   map: { height: size.mapHeight, borderRadius: radius.card, overflow: 'hidden' },
+  liveMap: { ...StyleSheet.absoluteFill },
   mapFill: { flex: 1 },
   recenter: { position: 'absolute', right: spacing.lg },
   noMap: { minHeight: size.mapHeight / 2, justifyContent: 'center' },
@@ -48,24 +44,9 @@ export const recordingStyles = StyleSheet.create({
   start: { backgroundColor: palette.secondaryText },
   finish: { backgroundColor: palette.forest },
   stats: { flexDirection: 'row', gap: spacing.lg },
-  stat: { flex: 1 },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    minHeight: size.minTouch,
-    paddingVertical: spacing.md,
-    borderBottomColor: palette.divider,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  rowCopy: { flex: 1 },
-  rowValues: { alignItems: 'flex-end' },
-  list: { gap: 0 },
   shareFrame: { borderRadius: radius.card, overflow: 'hidden' },
   shareCard: { backgroundColor: palette.forest, padding: spacing.xl, gap: spacing.lg },
-  shareBrand: { color: palette.lime },
   shareRoute: { width: size.shareRoute, height: size.shareRoute, alignSelf: 'center' },
   shareStroke: { position: 'absolute', borderRadius: radius.pill, backgroundColor: palette.lime },
   shareOption: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  listHeader: { gap: spacing.lg, paddingBottom: spacing.sm },
 });

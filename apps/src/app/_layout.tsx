@@ -30,6 +30,8 @@ function Routes() {
   const { session, loading } = useAuth();
   const signedIn = session !== null;
   const reducedMotion = useReducedMotion();
+  // The splash covers the app until the saved session is checked, so sign-in never flashes before Home.
+  if (Platform.OS !== 'web' && loading) return null;
 
   return (
     // iOS reads the status bar color from here, not from StatusBar. Without it, dark mode gives white icons.

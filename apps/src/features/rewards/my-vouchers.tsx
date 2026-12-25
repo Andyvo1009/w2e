@@ -4,13 +4,13 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 're
 
 import { ThemedText } from '@/components/themed-text';
 import { controlStyles, textStyles } from '@/styles/components';
+import { rewardStyles } from '@/styles/rewards';
 import { screenStyles } from '@/styles/screens';
 import { palette, size } from '@/styles/tokens';
 
-import type { OwnedVoucher } from './api';
+import type { OwnedVoucher } from './dto';
 import { expiryText } from './format';
 import { Message } from './message';
-import { rewardStyles } from './styles';
 import { useMyVouchers } from './use-my-vouchers';
 import { VoucherImage } from './voucher-image';
 
@@ -43,7 +43,7 @@ export function MyVouchers({ onBack, onBrowse }: { onBack: () => void; onBrowse:
                 tintColor={palette.forest}
               />
             </Pressable>
-            <ThemedText accessibilityRole="header" type="emphasis" style={rewardStyles.titleBarText}>Ưu đãi của tôi</ThemedText>
+            <ThemedText accessibilityRole="header" type="emphasis" style={screenStyles.flex}>Ưu đãi của tôi</ThemedText>
           </View>
           {state.status === 'ready' && state.stale && (
             <ThemedText accessibilityRole="alert" type="small" style={textStyles.error}>
@@ -94,7 +94,7 @@ function OwnedRow({ voucher }: { voucher: OwnedVoucher }) {
       accessibilityRole="link"
       accessibilityLabel={`${voucher.voucher.title}, ${voucher.voucher.partner}. ${expiryText(voucher)}`}
       onPress={() => router.push({ pathname: '/explore/my-vouchers/[id]', params: { id: voucher.id } })}
-      style={({ pressed }) => [rewardStyles.ownedRow, pressed && controlStyles.pressed]}>
+      style={({ pressed }) => [screenStyles.listRow, pressed && controlStyles.pressed]}>
       <VoucherImage voucher={voucher.voucher} style={[rewardStyles.ownedThumb, expired && rewardStyles.expired]} />
       <View style={rewardStyles.ownedText}>
         <ThemedText numberOfLines={2} style={[rewardStyles.tileTitle, expired && textStyles.secondary]}>{voucher.voucher.title}</ThemedText>

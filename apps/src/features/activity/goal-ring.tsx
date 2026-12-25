@@ -2,8 +2,9 @@ import { View } from 'react-native';
 import Animated, { type SharedValue, useAnimatedStyle } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
+import { dashboardStyles } from '@/styles/activity';
+import { textStyles } from '@/styles/components';
 
-import { dashboardStyles } from './styles';
 import { useFill } from './use-fill';
 
 // Two clipped half rings draw the arc, so the app needs no SVG dependency.
@@ -21,7 +22,7 @@ export function GoalRing({ percent }: { percent: number }) {
       <HalfArc side="right" fill={fill} />
       <HalfArc side="left" fill={fill} />
       <ThemedText type="title" maxFontSizeMultiplier={1.2} style={dashboardStyles.ringValue}>{percent}%</ThemedText>
-      <ThemedText type="caption" maxFontSizeMultiplier={1.2} style={dashboardStyles.onForestMuted}>mục tiêu</ThemedText>
+      <ThemedText type="caption" maxFontSizeMultiplier={1.2} style={textStyles.onForestMuted}>mục tiêu</ThemedText>
     </View>
   );
 }

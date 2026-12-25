@@ -30,6 +30,26 @@ export const screenStyles = StyleSheet.create({
   voucherImage: { width: size.control, height: size.control },
   voucherCopy: { flex: 1, gap: spacing.xs },
   card: { backgroundColor: palette.surface, borderRadius: radius.card, padding: spacing.xl, gap: spacing.xs },
+  // Added to `card` for a green card, a wider gap, or a loading state.
+  forest: { backgroundColor: palette.forest },
+  spaced: { gap: spacing.md },
+  loadingCard: { alignItems: 'center', paddingVertical: spacing.xl * 2 },
+  // Lists whose rows draw their own spacing and dividers.
+  list: { gap: 0 },
+  listHeader: { gap: spacing.lg, paddingBottom: spacing.sm },
+  listRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    minHeight: size.minTouch,
+    paddingVertical: spacing.md,
+    borderBottomColor: palette.divider,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  flex: { flex: 1 },
+  rowEnd: { alignItems: 'flex-end' },
+  progressTrack: { height: spacing.sm, borderRadius: radius.pill, backgroundColor: palette.divider, overflow: 'hidden' },
+  progressFill: { height: '100%', borderRadius: radius.pill, backgroundColor: palette.forest },
   field: { gap: spacing.sm },
   formHeading: { gap: spacing.sm, marginBottom: spacing.sm },
   separator: { borderBottomColor: palette.divider, borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: spacing.lg },
@@ -40,4 +60,5 @@ export const screenStyles = StyleSheet.create({
     justifyContent: 'center',
     zIndex: 1,
   },
+  splashContent: { alignItems: 'center', gap: spacing.lg },
 });

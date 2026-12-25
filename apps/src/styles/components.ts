@@ -7,6 +7,13 @@ export const textStyles = StyleSheet.create({
   forest: { color: palette.forest },
   secondary: { color: palette.secondaryText },
   error: { color: palette.error },
+  // Text on forest-green surfaces.
+  onForest: { color: palette.surface },
+  onForestMuted: { color: palette.forestText },
+  accent: { color: palette.lime },
+  eyebrow: { letterSpacing: 1 },
+  // Digits keep the same width, so changing numbers do not jump.
+  tabular: { fontVariant: ['tabular-nums'] },
 });
 
 export const controlStyles = StyleSheet.create({
