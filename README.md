@@ -79,6 +79,7 @@ variables in `apps/.env.local` or the development build environment:
 | `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | The platform OAuth client ID for iOS |
 | `EXPO_PUBLIC_SUPPORT_EMAIL` | Optional. Public support address that users can email from the app; without it, the app hides the contact action |
 | `EXPO_PUBLIC_APPLE_SIGN_IN` | Optional. `true` offers Apple sign-in on iOS; see [Sign in with Apple](#sign-in-with-apple) |
+| `EXPO_PUBLIC_SENTRY_DSN` | Optional. Where release builds send crash reports, see [Crash reports](#crash-reports); without it, nothing is sent |
 | `IOS_BUNDLE_IDENTIFIER` | Bundle identifier registered for the iOS client |
 | `ANDROID_PACKAGE` | Package name registered for the Android client |
 | `GOOGLE_MAPS_ANDROID_API_KEY` | Optional. Google Maps key for the maps on Android, see [below](#google-maps-on-android); without it, the app shows no map there |
@@ -135,6 +136,47 @@ itself only learns whether there is one, because Google Maps closes an app that 
 without a key. After adding, changing or removing the key, run
 `npx expo prebuild --platform android --clean` from `apps/` before the next local build. An
 older `apps/android` folder keeps the previous manifest, so the app could close.
+
+### Crash reports
+
+Release builds can report JavaScript crashes and unexpected errors to [Sentry](https://sentry.io).
+It is off until `EXPO_PUBLIC_SENTRY_DSN` is set, and always off in development and on the web.
+
+To turn it on, the owner:
+
+1. Creates a Sentry organization. Choose the **European Union** under **Data Storage Location**,
+   so reports are stored in Germany. The region cannot be changed later, and some account and
+   project settings stay in the US with either choice.
+2. Creates a **React Native** project and copies its DSN. The DSN is public: it only allows sending.
+3. Under the project's **Security & Privacy** settings, turns on data scrubbing and turns off
+   storing IP addresses. Check these before the first build, because Sentry sees the address of
+   each phone that sends a report.
+4. Creates a token under **Organization Settings > Developer Settings > Organization Tokens**.
+5. Sets these for the release build, then generates the native projects again with
+   `npx expo prebuild --clean` from `apps/`:
+
+| Variable | Value |
+| --- | --- |
+| `EXPO_PUBLIC_SENTRY_DSN` | The project's DSN |
+| `SENTRY_ORG`, `SENTRY_PROJECT` | The slugs of the organization and project |
+| `SENTRY_AUTH_TOKEN` | The token, as a secret of the build. Never commit it, and never give it an `EXPO_PUBLIC_` name |
+
+6. Reviews the privacy policy, which describes these reports, and the data answers in both stores.
+7. Installs the build and checks that a report arrives with readable file names and lines.
+
+The last three variables upload the source maps that make reports readable. Unless all three are
+set, the build uploads nothing and works as before. They must be set the same way when the
+native projects are generated and when they are built.
+
+A report holds the kind of error, its place in the code, the time, the app version, the system and its
+version, and for some errors the part of the app and the HTTP status. `filter.ts` in
+`apps/src/features/crash-reports/` builds it from that list and leaves out the rest, including
+the error's text, which can quote data. Lost connections, refused requests (4xx), cancelled
+requests and missing permissions are not reported.
+
+Two kinds of crash are missing. Crashes in native code are not reported, because Sentry's native part sends
+them without passing the filter; look for them in App Store Connect and Play Console. Reports are not
+stored on the phone, so an error without a connection is lost.
 
 ### Email and password sign-in
 

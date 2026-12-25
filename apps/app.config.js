@@ -1,3 +1,4 @@
+const sourceMaps = require('./scripts/source-maps');
 const palette = require('./src/styles/palette.json');
 
 // The native OAuth client must match the identifiers registered in Google Cloud.
@@ -38,6 +39,7 @@ module.exports = ({ config }) => {
             ],
           ]
         : []),
+      ...(sourceMaps ? [['@sentry/react-native', sourceMaps]] : []),
       appleSignIn ? 'expo-apple-authentication' : './plugins/without-apple-sign-in',
     ],
   };

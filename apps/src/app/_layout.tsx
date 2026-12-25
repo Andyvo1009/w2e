@@ -1,3 +1,5 @@
+// Comes first, so an error while the rest of the app loads is reported too.
+import '@/features/crash-reports/start';
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { Platform } from 'react-native';
@@ -8,6 +10,7 @@ import { palette } from '@/styles/tokens';
 import { AuthProvider, useAuth } from '@/features/auth/session-context';
 // Defines the location task, which must exist as soon as the app loads.
 import '@/features/recording/recorder';
+import { CrashBoundary } from '@/features/crash-reports/crash-boundary';
 import { useRecordingSync } from '@/features/recording/use-recording-sync';
 
 SplashScreen.preventAutoHideAsync();
@@ -58,11 +61,13 @@ function Routes() {
 
 export default function RootLayout() {
   return (
-    <ThemeProvider value={navigationTheme}>
-      <AuthProvider>
-        <Routes />
-        <AnimatedSplashOverlay />
-      </AuthProvider>
-    </ThemeProvider>
+    <CrashBoundary>
+      <ThemeProvider value={navigationTheme}>
+        <AuthProvider>
+          <Routes />
+          <AnimatedSplashOverlay />
+        </AuthProvider>
+      </ThemeProvider>
+    </CrashBoundary>
   );
 }

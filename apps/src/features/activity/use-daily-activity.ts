@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 import { ApiError, hasAPI } from '@/api/client';
 import { allowsStepSharing, fetchHealthConsent } from '@/features/auth/api';
 import { onReconnected } from '@/features/auth/session-changes';
+import { reportError } from '@/features/crash-reports/reporter';
 import { fetchBalance, heldPoints } from '@/features/wallet/api';
 import { notifyWalletChanged } from '@/features/wallet/wallet-changes';
 
@@ -124,6 +125,7 @@ export function useDailyActivity(): DailyActivityFeed {
           setState({ status: 'consent' });
           return;
         }
+        reportError(error, 'step-sync');
         const previous = lastActivity.current;
         setState(previous ? { status: 'ready', activity: previous, stale: true } : { status: 'error' });
       } finally {

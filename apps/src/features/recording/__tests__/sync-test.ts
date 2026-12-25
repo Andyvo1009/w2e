@@ -1,4 +1,4 @@
-import { connectSession } from '@/api/client';
+import { ConnectionError, connectSession } from '@/api/client';
 import { answer, failure, offline, requestsTo } from '@/testing/fake-api';
 import { phone } from '@/testing/fake-recorder';
 import { fix } from '@/testing/track';
@@ -43,7 +43,7 @@ test.each([
 test('keeps a recording for later when the connection is lost', async () => {
   answer({ 'POST recordings': offline });
 
-  await expect(sync()).rejects.toThrow('Network request failed');
+  await expect(sync()).rejects.toBeInstanceOf(ConnectionError);
   expect(phone.marked).toEqual({});
 });
 
@@ -67,7 +67,7 @@ test('finishes a deletion that the server does not know, and still sends it when
   phone.deletions = ['gone'];
   answer({ 'POST recordings': offline, 'DELETE recordings/gone': failure(404) });
 
-  await expect(sync()).rejects.toThrow();
+  await expect(sync()).rejects.toBeInstanceOf(ConnectionError);
   expect(phone.deletions).toEqual([]);
 });
 

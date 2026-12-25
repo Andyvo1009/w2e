@@ -11,6 +11,8 @@ module.exports = {
     ...preset.transform,
     [scripts]: [babelJest, { ...babelOptions, plugins: [require.resolve('@babel/plugin-transform-dynamic-import')] }],
   },
+  // The preset only transforms Sentry's React Native package, not the ones below it.
+  transformIgnorePatterns: preset.transformIgnorePatterns.map((pattern) => pattern.replace('@sentry/react-native', '@sentry(-internal)?')),
   // Loads the parts of Reanimated that work without its native module.
   resolver: 'react-native-reanimated/jest/resolver',
   // tsconfig.json has two places for `@/assets`, and the preset only uses the first `@`.

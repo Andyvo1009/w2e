@@ -35,6 +35,7 @@ build number, and send it through TestFlight and Google Play internal testing. T
 | `EXPO_PUBLIC_APPLE_SIGN_IN` | Apple sign-in, only after its setup in the README |
 | `IOS_BUNDLE_IDENTIFIER`, `ANDROID_PACKAGE` | The app's identity in each store |
 | `GOOGLE_MAPS_ANDROID_API_KEY` | Maps on Android |
+| `EXPO_PUBLIC_SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` | Crash reports, only after their setup in the README |
 
 Both stores ask about health and location data. Answer from the privacy policy: steps are read only
 after consent, location is used only while recording, and neither is used for advertising. Google Play
