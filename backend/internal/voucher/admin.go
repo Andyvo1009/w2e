@@ -17,6 +17,7 @@ const (
 	maxValidDays      = 3650
 	maxUnitCostVND    = 100_000_000
 	maxUserLimit      = 1000
+	maxRequiredSteps  = 10_000_000
 )
 
 var (
@@ -43,6 +44,7 @@ const (
 	FieldEndsAt      Field = "ends_at"
 	FieldUnitCost    Field = "unit_cost_vnd"
 	FieldUserLimit   Field = "limit_per_user"
+	FieldSteps       Field = "required_steps"
 )
 
 // InvalidFieldsError lists the inputs that were not accepted. Nothing was saved.
@@ -77,6 +79,9 @@ type CampaignDetails struct {
 	UnitCostVND *int64
 	// UserLimit is how many times one user can redeem the campaign; nil when unlimited.
 	UserLimit *int32
+	// RequiredSteps must be walked from the campaign's first day before redeeming, on top
+	// of the price; nil when only points are needed.
+	RequiredSteps *int32
 }
 
 // Campaign is a campaign as operators see it, whether or not users can.
@@ -220,6 +225,7 @@ func (d *CampaignDetails) clean() (invalid InvalidFieldsError) {
 	check(FieldEndsAt, d.EndsAt == nil || d.EndsAt.After(d.StartsAt))
 	check(FieldUnitCost, d.UnitCostVND == nil || (*d.UnitCostVND >= 0 && *d.UnitCostVND <= maxUnitCostVND))
 	check(FieldUserLimit, d.UserLimit == nil || (*d.UserLimit >= 1 && *d.UserLimit <= maxUserLimit))
+	check(FieldSteps, d.RequiredSteps == nil || (*d.RequiredSteps >= 1 && *d.RequiredSteps <= maxRequiredSteps))
 	return invalid
 }
 

@@ -14,7 +14,7 @@ import { screenStyles } from '@/styles/screens';
 import { palette, size } from '@/styles/tokens';
 
 import { categories, type Category, type Voucher } from './dto';
-import { categoryLabels, formatPoints } from './format';
+import { categoryLabels, formatPoints, formatSteps, stepsToUnlock } from './format';
 import { useVouchers } from './use-vouchers';
 import { VoucherImage } from './voucher-image';
 
@@ -86,7 +86,15 @@ export function VoucherCatalog() {
   );
 }
 
+// Why the voucher cannot be redeemed yet, whatever the balance.
+function noteFor(voucher: Voucher) {
+  if (!voucher.available) return 'Tạm hết mã';
+  const steps = stepsToUnlock(voucher);
+  return steps > 0 ? `Còn ${formatSteps(steps)}` : null;
+}
+
 function VoucherHero({ voucher, onPress }: { voucher: Voucher; onPress: () => void }) {
+  const note = noteFor(voucher);
   return (
     <Pressable
       accessibilityRole="link"
@@ -101,9 +109,9 @@ function VoucherHero({ voucher, onPress }: { voucher: Voucher; onPress: () => vo
           <ThemedText type="headline" style={textStyles.onDark}>{formatPoints(voucher.points_price)}</ThemedText>
         </View>
       </View>
-      {!voucher.available && (
-        <View style={rewardStyles.soldOut}>
-          <ThemedText type="caption">Tạm hết mã</ThemedText>
+      {note !== null && (
+        <View style={rewardStyles.note}>
+          <ThemedText type="caption">{note}</ThemedText>
         </View>
       )}
     </Pressable>
@@ -121,6 +129,7 @@ type VoucherRowProps = {
 };
 
 export function VoucherRow({ voucher, first, last, onPress, selected, disabled }: VoucherRowProps) {
+  const note = noteFor(voucher);
   return (
     <Pressable
       accessibilityRole={selected === undefined ? 'link' : 'radio'}
@@ -135,7 +144,7 @@ export function VoucherRow({ voucher, first, last, onPress, selected, disabled }
       </View>
       <View>
         <ThemedText type="small" style={[textStyles.secondary, textStyles.end]}>{formatPoints(voucher.points_price)}</ThemedText>
-        {!voucher.available && <ThemedText type="caption" style={[textStyles.secondary, textStyles.end]}>Tạm hết mã</ThemedText>}
+        {note !== null && <ThemedText type="caption" style={[textStyles.secondary, textStyles.end]}>{note}</ThemedText>}
       </View>
       {selected !== undefined && (
         <View style={rewardStyles.choice}>

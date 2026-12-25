@@ -1,6 +1,7 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
+import { notifyWalletChanged } from '@/features/wallet/wallet-changes';
 import { answer, failure, offline, requestsTo, silent } from '@/testing/fake-api';
 import { renderSignedIn } from '@/testing/screen';
 
@@ -21,6 +22,7 @@ const voucher: Voucher = {
   available: true,
   limit_per_user: null,
   redeemed_count: 0,
+  unlock: null,
 };
 
 // Unconfirmed redemptions outlive the screen, so each test redeems another voucher.
@@ -136,6 +138,7 @@ test.each([
   ['sold_out', 'Ưu đãi vừa hết mã. Bạn chưa bị trừ điểm.'],
   ['insufficient_points', 'Bạn chưa đủ điểm để đổi ưu đãi này. Bạn chưa bị trừ điểm.'],
   ['redemption_limit_reached', 'Bạn đã đổi hết số lần cho phép của ưu đãi này. Bạn chưa bị trừ điểm.'],
+  ['steps_required', 'Bạn chưa đi đủ số bước để mở khóa ưu đãi này. Bạn chưa bị trừ điểm.'],
   ['something_new', 'Chưa thể đổi ưu đãi. Bạn chưa bị trừ điểm.'],
 ])('explains the refusal %s', async (code, text) => {
   answer({ 'POST redemptions': failure(409, code) });
@@ -161,6 +164,21 @@ test('offers no redemption without enough points, codes or tries', async () => {
   answerVoucher({ limit_per_user: 1, redeemed_count: 1 });
   await render();
   expect(await screen.findByLabelText('Đã hết lượt đổi')).toBeDisabled();
+});
+
+test('stays locked until a step sync brings enough steps', async () => {
+  const unlock = { required_steps: 5_000, steps: 2_000, first_day: '2026-12-20' };
+  answerVoucher({ unlock });
+  await render();
+  expect(await screen.findByText('Bạn đã đi 2.000 bước từ ngày 20/12/2026, còn thiếu 3.000 bước')).toBeOnTheScreen();
+  expect(screen.getByText('Đi thêm 3.000 bước để mở khóa. Khi đổi, bạn vẫn cần 1.000 điểm.')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Chưa mở khóa')).toBeDisabled();
+  expect(screen.queryByText('Đổi ưu đãi')).not.toBeOnTheScreen();
+
+  answerVoucher({ unlock: { ...unlock, steps: 5_000 } });
+  await act(async () => notifyWalletChanged());
+  expect(await screen.findByText('Đổi ưu đãi')).toBeEnabled();
+  expect(screen.getByText('Bạn đã đi đủ 5.000 bước để mở khóa')).toBeOnTheScreen();
 });
 
 test('tells a voucher that ended apart from a lost connection', async () => {

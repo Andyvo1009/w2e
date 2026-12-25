@@ -9,7 +9,7 @@ export const rewardStyles = StyleSheet.create({
   expired: { opacity: 0.6 },
   hero: { height: size.voucherHero, marginBottom: spacing.lg, justifyContent: 'flex-end' },
   heroText: { padding: spacing.lg, gap: spacing.xs },
-  soldOut: {
+  note: {
     position: 'absolute',
     top: spacing.md,
     left: spacing.md,

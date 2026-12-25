@@ -10,7 +10,7 @@ import { textStyles } from '@/styles/components';
 import { screenStyles } from '@/styles/screens';
 
 import type { Voucher } from './dto';
-import { formatPoints, limitReached } from './format';
+import { formatPoints, formatSteps, limitReached, stepsToUnlock } from './format';
 import type { Redeem, RedeemState } from './use-redeem';
 import { useIsRewardGoal } from './use-reward-goal';
 import { VoucherImage } from './voucher-image';
@@ -19,6 +19,7 @@ const refusalText: Record<string, string> = {
   price_changed: 'Điểm cần đổi vừa thay đổi. Hãy xem lại trước khi đổi. Bạn chưa bị trừ điểm.',
   insufficient_points: 'Bạn chưa đủ điểm để đổi ưu đãi này. Bạn chưa bị trừ điểm.',
   redemption_limit_reached: 'Bạn đã đổi hết số lần cho phép của ưu đãi này. Bạn chưa bị trừ điểm.',
+  steps_required: 'Bạn chưa đi đủ số bước để mở khóa ưu đãi này. Bạn chưa bị trừ điểm.',
   sold_out: 'Ưu đãi vừa hết mã. Bạn chưa bị trừ điểm.',
 };
 
@@ -38,6 +39,8 @@ export function RedeemAction({ voucher, balance, redeem }: { voucher: Voucher; b
   const problem = problemText(state);
   const limited = limitReached(voucher);
   const short = balance !== null && balance < price;
+  const missingSteps = stepsToUnlock(voucher);
+  const locked = !limited && voucher.available && missingSteps > 0;
 
   let action;
   if (busy) action = <Button busy label="Đang đổi…" />;
@@ -45,7 +48,14 @@ export function RedeemAction({ voucher, balance, redeem }: { voucher: Voucher; b
   else if (state.status === 'unconfirmed') action = <Button label="Thử lại" onPress={retry} />;
   else if (limited) action = <Button disabled label="Đã hết lượt đổi" />;
   else if (!voucher.available) action = <Button disabled label="Tạm hết mã" />;
-  else if (short) action = <GoalButton voucherID={voucher.id} />;
+  else if (locked) {
+    action = (
+      <>
+        <Button disabled label="Chưa mở khóa" />
+        {short && <GoalButton voucherID={voucher.id} />}
+      </>
+    );
+  } else if (short) action = <GoalButton voucherID={voucher.id} />;
   else action = <Button label="Đổi ưu đãi" onPress={() => setConfirming(true)} />;
 
   return (
@@ -53,6 +63,11 @@ export function RedeemAction({ voucher, balance, redeem }: { voucher: Voucher; b
       {problem && <ThemedText accessibilityRole="alert" type="small" style={textStyles.error}>{problem}</ThemedText>}
       {limited && !busy && !problem && (
         <ThemedText type="small" style={textStyles.secondary}>Bạn đã đổi hết số lần cho phép của ưu đãi này.</ThemedText>
+      )}
+      {locked && !busy && !problem && (
+        <ThemedText type="small" style={textStyles.secondary}>
+          {`Đi thêm ${formatSteps(missingSteps)} để mở khóa. Khi đổi, bạn vẫn cần ${formatPoints(price)}.`}
+        </ThemedText>
       )}
       {action}
       <Sheet

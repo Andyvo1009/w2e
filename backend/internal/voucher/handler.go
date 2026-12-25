@@ -54,6 +54,14 @@ type voucherResponse struct {
 	// UserLimit is null when the user can redeem the voucher any number of times.
 	UserLimit *int32 `json:"limit_per_user"`
 	Redeemed  int    `json:"redeemed_count"`
+	// Unlock is null when the voucher only costs points.
+	Unlock *unlockResponse `json:"unlock"`
+}
+
+type unlockResponse struct {
+	RequiredSteps int32  `json:"required_steps"`
+	Steps         int64  `json:"steps"`
+	FirstDay      string `json:"first_day"`
 }
 
 type listResponse struct {
@@ -159,6 +167,11 @@ func toResponse(voucher Voucher) voucherResponse {
 	if voucher.EndsAt != nil {
 		endsAt := voucher.EndsAt.UTC()
 		response.EndsAt = &endsAt
+	}
+	if voucher.RequiredSteps != nil && voucher.Steps != nil {
+		response.Unlock = &unlockResponse{
+			RequiredSteps: *voucher.RequiredSteps, Steps: *voucher.Steps, FirstDay: voucher.StepsFrom.Format(time.DateOnly),
+		}
 	}
 	return response
 }

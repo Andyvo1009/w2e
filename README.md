@@ -374,6 +374,8 @@ in the Google Cloud console, for each address the pages run on:
 - **Limit per user:** optional, 1 to 1,000 redemptions per user over the whole campaign.
   A new campaign suggests 1; empty means no limit. Lowering it only blocks further
   redemptions.
+- **Steps to unlock:** optional, 1 to 10,000,000 accepted steps a user must walk before
+  redeeming, on top of the points price. They count from the campaign's start day.
 - **Challenges:** a new challenge is hidden until an operator turns it on, no later than
   its first day. Then every user takes part. Challenges that are on cannot share a day.
   From the first day on, only the title can change; turning a challenge off then is final.
@@ -433,7 +435,7 @@ two `/login` endpoints need no session.
 | `GET /analytics` | Optional `from` and `to`, as `YYYY-MM-DD` | The report's totals |
 
 The step flag endpoints below belong here too. A campaign looks like this; its details
-are the fields from `title` to `limit_per_user`:
+are the fields from `title` to `required_steps`:
 
 ```json
 {
@@ -451,6 +453,7 @@ are the fields from `title` to `limit_per_user`:
   "ends_at": null,
   "unit_cost_vnd": 20000,
   "limit_per_user": 1,
+  "required_steps": null,
   "active": true,
   "status": "live",
   "codes_left": 2,
@@ -569,7 +572,8 @@ invalid value returns `400 invalid_request`.
       "ends_at": null,
       "available": true,
       "limit_per_user": 1,
-      "redeemed_count": 0
+      "redeemed_count": 0,
+      "unlock": {"required_steps": 50000, "steps": 21300, "first_day": "2026-12-20"}
     }
   ],
   "next_cursor": null
@@ -582,6 +586,11 @@ invalid value returns `400 invalid_request`.
 `limit_per_user` is how many times one user can redeem the voucher over the whole
 campaign, or `null` for no limit. `redeemed_count` is how many times the signed-in
 user already has; it can exceed a limit that was lowered later.
+
+`unlock` is `null` when the voucher only costs points. Otherwise the user must also walk
+`required_steps` before redeeming. `steps` adds up their accepted daily totals, the same ones
+that earn points, from `first_day`, the campaign's start day in `Asia/Ho_Chi_Minh`. The whole
+start day counts, whatever the campaign's start time. GPS recordings are never needed.
 
 ### Redeeming a voucher
 
@@ -600,7 +609,8 @@ nothing.
 `points_price` is the price the user saw. `idempotency_key` is a lowercase UUID
 the app creates once per redemption the user confirms. After a timeout or a lost
 response, send the same request again: it returns the original redemption, even if
-the campaign has since ended or sold out, or the user has reached the limit.
+the campaign has since ended or sold out, the user has reached the limit, or their steps
+were corrected to fewer than required.
 
 ```json
 {
@@ -619,6 +629,7 @@ the campaign has since ended or sold out, or the user has reached the limit.
 | 404 | `voucher_not_found` | The campaign does not exist or is not active now |
 | 409 | `redemption_limit_reached` | The user already redeemed it `limit_per_user` times |
 | 409 | `price_changed` | The voucher no longer costs `points_price` |
+| 409 | `steps_required` | The user has not walked `required_steps` yet |
 | 409 | `insufficient_points` | The balance is lower than the price |
 | 409 | `sold_out` | No code is free |
 | 409 | `idempotency_conflict` | The key was used for another voucher or price |

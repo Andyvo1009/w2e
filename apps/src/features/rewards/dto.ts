@@ -20,6 +20,16 @@ export type Voucher = {
   limit_per_user: number | null;
   // How many times the signed-in user already has. Can exceed a limit that was lowered.
   redeemed_count: number;
+  // Null when the voucher only costs points. Otherwise the user must also walk first.
+  unlock: Unlock | null;
+};
+
+export type Unlock = {
+  required_steps: number;
+  // The user's accepted steps since the first day.
+  steps: number;
+  // The campaign's start day in Asia/Ho_Chi_Minh, YYYY-MM-DD.
+  first_day: string;
 };
 
 export type VoucherQuery = {

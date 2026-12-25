@@ -57,6 +57,7 @@ export const campaign: Campaign = {
   ends_at: null,
   unit_cost_vnd: 20000,
   limit_per_user: 2,
+  required_steps: 5000,
   active: false,
   status: 'off',
   codes_left: 3,

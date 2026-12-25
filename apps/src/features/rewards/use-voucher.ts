@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from 'react';
 import { ApiError, hasAPI } from '@/api/client';
 import { onReconnected } from '@/features/auth/session-changes';
 import { fetchBalance } from '@/features/wallet/api';
+import { onWalletChanged } from '@/features/wallet/wallet-changes';
 
 import { fetchVoucher } from './api';
 import type { Voucher } from './dto';
@@ -39,8 +40,10 @@ export function useVoucher(id: string) {
   useFocusEffect(useCallback(() => {
     void load();
     const unsubscribe = onReconnected(() => { void load(); });
+    const stopWatching = onWalletChanged(() => { void load(); }); // a step sync can also unlock it
     return () => {
       unsubscribe();
+      stopWatching();
       controller.current?.abort();
     };
   }, [load]));

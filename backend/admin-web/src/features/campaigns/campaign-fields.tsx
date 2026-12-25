@@ -55,6 +55,13 @@ export function CampaignFields({ inputs, refused }: { inputs: CampaignInputs; re
       >
         {(control) => <input {...control} type="number" min={1} max={1000} step={1} defaultValue={inputs.limit_per_user} />}
       </Field>
+      <Field
+        {...field('required_steps')}
+        label="Số bước cần đi để mở khóa (để trống nếu không yêu cầu)"
+        hint="Thêm vào giá điểm, không thay thế. Tính số bước hợp lệ của mỗi người từ ngày bắt đầu chiến dịch, theo giờ Việt Nam."
+      >
+        {(control) => <input {...control} inputMode="numeric" maxLength={20} defaultValue={inputs.required_steps} />}
+      </Field>
       <Field {...field('terms')} label="Điều kiện sử dụng">
         {(control) => <textarea {...control} rows={4} required defaultValue={inputs.terms} />}
       </Field>

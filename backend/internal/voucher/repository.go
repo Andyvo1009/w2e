@@ -9,14 +9,20 @@ import (
 )
 
 // selectVisible reads the vouchers users can see, with how often the user in $1
-// redeemed each of them.
+// redeemed each of them and the steps they walked for those that require it. Steps need
+// no end day, because a voucher is only visible until its campaign ends.
 const selectVisible = `
 	SELECT v.id::text, p.name, v.title, v.description, v.category, v.points_price,
 		v.terms, v.valid_days, v.image_url, v.ends_at,
 		EXISTS (SELECT 1 FROM voucher_codes c WHERE c.campaign_id = v.id AND c.assigned_at IS NULL),
 		v.limit_per_user,
 		(SELECT COUNT(*) FROM voucher_redemptions r JOIN voucher_codes c ON c.id = r.code_id
-			WHERE r.user_id = $1 AND c.campaign_id = v.id)
+			WHERE r.user_id = $1 AND c.campaign_id = v.id),
+		v.required_steps, (v.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date,
+		CASE WHEN v.required_steps IS NOT NULL THEN (
+			SELECT COALESCE(SUM(s.steps), 0) FROM accepted_daily_steps s
+			WHERE s.user_id = $1 AND s.day >= (v.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+		) END
 	FROM voucher_campaigns v
 	JOIN partners p ON p.id = v.partner_id
 	WHERE v.active AND v.starts_at <= NOW() AND (v.ends_at IS NULL OR v.ends_at > NOW())
