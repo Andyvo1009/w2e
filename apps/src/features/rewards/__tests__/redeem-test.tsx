@@ -26,8 +26,8 @@ const voucher: Voucher = {
 // Unconfirmed redemptions outlive the screen, so each test redeems another voucher.
 let id: string;
 let count = 0;
-const Detail = () => <VoucherDetail id={id} onBack={() => undefined} onRedeemed={(redemption) => router.push(`/redeemed/${redemption}`)} />;
-const render = () => renderSignedIn(Detail, ['redeemed/[id]', 'other']);
+const Detail = () => <VoucherDetail id={id} onBack={() => undefined} onRedeemed={(redemption) => router.push({ pathname: '/wallet/my-vouchers/[id]', params: { id: redemption } })} />;
+const render = () => renderSignedIn(Detail, ['wallet/my-vouchers/[id]']);
 
 function answerVoucher(changes: Partial<Voucher> = {}, balance = 1_500) {
   answer({
@@ -58,7 +58,7 @@ test('redeems only after the user confirms, at the price they saw', async () => 
 
   await fireEvent.press(screen.getByText('Xác nhận đổi'));
   expect(sent()).toEqual([{ voucher_id: id, points_price: 1_000, idempotency_key: expect.stringMatching(/^[0-9a-f-]{36}$/) }]);
-  expect(screen).toHavePathname('/redeemed/redemption-1');
+  expect(screen).toHavePathname('/wallet/my-vouchers/redemption-1');
 });
 
 test('repeats a redemption with a lost answer unchanged', async () => {
@@ -74,7 +74,7 @@ test('repeats a redemption with a lost answer unchanged', async () => {
   await fireEvent.press(screen.getByText('Thử lại'));
   expect(sent()).toHaveLength(2);
   expect(sent()[1]).toEqual(sent()[0]);
-  expect(screen).toHavePathname('/redeemed/redemption-2');
+  expect(screen).toHavePathname('/wallet/my-vouchers/redemption-2');
 });
 
 test('keeps the same redemption after a server error and a rate limit', async () => {
@@ -105,7 +105,7 @@ test('keeps an unconfirmed redemption when the user leaves the voucher and comes
 
   expect(sent()).toHaveLength(2);
   expect(sent()[1]).toEqual(sent()[0]);
-  expect(screen).toHavePathname('/redeemed/redemption-3');
+  expect(screen).toHavePathname('/wallet/my-vouchers/redemption-3');
 });
 
 test('sends one request while waiting for the answer', async () => {

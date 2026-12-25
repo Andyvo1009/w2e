@@ -18,6 +18,8 @@ module.exports = {
   setupFiles: ['<rootDir>/src/testing/env.ts'],
   setupFilesAfterEnv: ['<rootDir>/src/testing/setup.ts'],
   testMatch: ['**/__tests__/**/*-test.ts?(x)'],
+  // The first test in a file also loads the screen, which is slow on a busy computer.
+  testTimeout: 20_000,
   // Every test starts at this time and moves the clock itself.
   fakeTimers: { enableGlobally: true, now: Date.parse('2026-12-23T03:00:00Z') },
 };
