@@ -6,7 +6,7 @@ import { hasAPI } from '@/api/client';
 import { fetchDashboard } from '@/features/activity/api';
 import { onReconnected } from '@/features/auth/session-changes';
 
-import { fetchBalance, fetchTransactions } from './api';
+import { fetchBalance, fetchTransactions, heldPoints } from './api';
 import type { TransactionPage, WalletTransaction } from './dto';
 import { onWalletChanged } from './wallet-changes';
 
@@ -14,6 +14,8 @@ export type Wallet = {
   balance: number;
   // Points earned today; null before the first award of the day, or when it could not be loaded.
   today: number | null;
+  // Points on hold; null when earning is not on hold.
+  held: number | null;
   transactions: WalletTransaction[];
   // Null when the oldest transaction has loaded.
   cursor: string | null;
@@ -36,7 +38,7 @@ export type WalletFeed = {
 
 // Puts the newest page in front of the history that is already loaded, so a refresh
 // keeps the reader's place. Starts over when there is a gap between the two.
-function mergeNewest(latest: Pick<Wallet, 'balance' | 'today'>, page: TransactionPage, current: Wallet | null): Wallet {
+function mergeNewest(latest: Pick<Wallet, 'balance' | 'today' | 'held'>, page: TransactionPage, current: Wallet | null): Wallet {
   const oldest = page.transactions.at(-1);
   const overlap = current?.transactions.findIndex(({ id }) => id === oldest?.id) ?? -1;
   if (!current || overlap === -1) return { ...latest, transactions: page.transactions, cursor: page.next_cursor };
@@ -64,14 +66,14 @@ export function useWallet(): WalletFeed {
     controller.current = abort;
     setMore('idle');
     try {
-      const [{ balance }, page, today] = await Promise.all([
+      const [latest, page, today] = await Promise.all([
         fetchBalance(abort.signal),
         fetchTransactions({ cursor: null }, abort.signal),
         // The wallet is still useful without today's points.
         fetchDashboard(abort.signal).then(({ points }) => points, () => null),
       ]);
       if (abort.signal.aborted) return;
-      wallet.current = mergeNewest({ balance, today }, page, wallet.current);
+      wallet.current = mergeNewest({ balance: latest.balance, held: heldPoints(latest), today }, page, wallet.current);
       setState({ status: 'ready', wallet: wallet.current, stale: false });
     } catch {
       if (abort.signal.aborted) return;

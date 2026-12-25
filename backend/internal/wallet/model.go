@@ -63,6 +63,14 @@ type Transaction struct {
 	CreatedAt    time.Time
 }
 
+// Hold is the customer's view of a suspended account: whether earning is on hold
+// and the awarded points the wallet has not been credited because of it. It leaves
+// out why, when and by whom.
+type Hold struct {
+	Active bool
+	Points int64
+}
+
 func (e Entry) validate() error {
 	switch {
 	case e.Amount == 0,

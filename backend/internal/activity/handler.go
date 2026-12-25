@@ -45,6 +45,12 @@ type dayResponse struct {
 	SyncedAt *time.Time `json:"synced_at"`
 }
 
+type dashboardResponse struct {
+	dayResponse
+	EarningOnHold bool  `json:"earning_on_hold"`
+	HeldPoints    int64 `json:"held_points"`
+}
+
 type rejectedDay struct {
 	Date   string       `json:"date"`
 	Reason RejectReason `json:"reason"`
@@ -92,7 +98,14 @@ func (h *Handler) dashboard(w http.ResponseWriter, r *http.Request) {
 		httpjson.WriteError(w, http.StatusInternalServerError, "internal_error")
 		return
 	}
-	httpjson.Write(w, http.StatusOK, toResponse(day, total))
+	hold, err := h.service.Hold(r.Context(), user.ID)
+	if err != nil {
+		httpjson.WriteError(w, http.StatusInternalServerError, "internal_error")
+		return
+	}
+	httpjson.Write(w, http.StatusOK, dashboardResponse{
+		dayResponse: toResponse(day, total), EarningOnHold: hold.Active, HeldPoints: hold.Points,
+	})
 }
 
 func toSyncResponse(result SyncResult) syncResponse {

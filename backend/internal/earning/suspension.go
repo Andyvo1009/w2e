@@ -66,6 +66,23 @@ func (s *Service) Status(ctx context.Context, userID string, limit int) (Status,
 	return status, nil
 }
 
+// Hold returns what the account's owner may know about a suspension. Without one,
+// nothing is held.
+func (s *Service) Hold(ctx context.Context, userID string) (wallet.Hold, error) {
+	suspended, awarded, err := s.repo.suspendedAwards(ctx, userID)
+	if err != nil {
+		return wallet.Hold{}, fmt.Errorf("read earning status: %w", err)
+	}
+	if !suspended {
+		return wallet.Hold{}, nil
+	}
+	credited, err := s.ledger.Credited(ctx, userID, wallet.ReasonDailyAward)
+	if err != nil {
+		return wallet.Hold{}, fmt.Errorf("read credited points: %w", err)
+	}
+	return wallet.Hold{Active: true, Points: max(awarded-credited, 0)}, nil
+}
+
 // credit brings each award's credit up to its points.
 func (s *Service) credit(ctx context.Context, tx pgx.Tx, userID string, awards []Award) error {
 	for _, award := range awards {
@@ -148,6 +165,19 @@ func (r *PostgresRepo) setSuspended(ctx context.Context, userID string, change S
 		}
 	}
 	return tx.Commit(ctx)
+}
+
+// suspendedAwards reports whether the account's earning is suspended and its total
+// awarded points.
+func (r *PostgresRepo) suspendedAwards(ctx context.Context, userID string) (suspended bool, awarded int64, err error) {
+	err = r.db.QueryRow(ctx, `
+		SELECT suspended, COALESCE((SELECT SUM(points) FROM daily_point_awards WHERE user_id = $1), 0)
+		FROM earning_status WHERE user_id = $1
+	`, userID).Scan(&suspended, &awarded)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, 0, nil
+	}
+	return suspended, awarded, err
 }
 
 // status returns the account's status and audit trail, and its total awarded points.
