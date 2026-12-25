@@ -25,6 +25,7 @@ func NewHandler(service *Service) *Handler {
 func (h *Handler) Register(r chi.Router) {
 	r.With(ratelimit.PerUser(30, time.Minute)).Post("/health/sync", h.sync)
 	r.Get("/dashboard", h.dashboard)
+	r.Get("/streak", h.streak)
 }
 
 type syncRequest struct {
@@ -106,6 +107,39 @@ func (h *Handler) dashboard(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusOK, dashboardResponse{
 		dayResponse: toResponse(day, total), EarningOnHold: hold.Active, HeldPoints: hold.Points,
 	})
+}
+
+type goalDayResponse struct {
+	Date    string `json:"date"`
+	Steps   *int32 `json:"steps"`
+	Goal    int32  `json:"goal"`
+	Reached bool   `json:"reached"`
+}
+
+type streakResponse struct {
+	CurrentStreak int32             `json:"current_streak"`
+	LongestStreak int32             `json:"longest_streak"`
+	TodayDone     bool              `json:"today_done"`
+	Days          []goalDayResponse `json:"days"`
+}
+
+func (h *Handler) streak(w http.ResponseWriter, r *http.Request) {
+	user, _ := authhandler.UserFromContext(r.Context())
+	streak, err := h.service.Streak(r.Context(), user.ID)
+	if err != nil {
+		httpjson.WriteError(w, http.StatusInternalServerError, "internal_error")
+		return
+	}
+	response := streakResponse{
+		CurrentStreak: streak.Current, LongestStreak: streak.Longest, Days: make([]goalDayResponse, len(streak.Week)),
+	}
+	for i, day := range streak.Week {
+		response.Days[i] = goalDayResponse{
+			Date: day.Day.Format(time.DateOnly), Steps: day.Steps, Goal: day.Goal, Reached: day.reached(),
+		}
+		response.TodayDone = day.reached() // today is last
+	}
+	httpjson.Write(w, http.StatusOK, response)
 }
 
 func toSyncResponse(result SyncResult) syncResponse {

@@ -66,39 +66,48 @@ func NewAppleSignIn(service *Service, cfg AppleConfig) (*AppleSignIn, error) {
 
 // SignIn finds or creates the account for an Apple subject. An account is never matched by email.
 func (a *AppleSignIn) SignIn(ctx context.Context, credential AppleCredential) (Session, error) {
-	appleCtx, cancel := context.WithTimeout(ctx, appleSignInTimeout)
-	defer cancel()
-
-	claims, err := a.client.verify(appleCtx, credential.IdentityToken)
-	if err != nil {
-		return Session{}, err
-	}
-	hash := sha256.Sum256([]byte(credential.Nonce))
-	if subtle.ConstantTimeCompare([]byte(hex.EncodeToString(hash[:])), []byte(claims.Nonce)) != 1 {
-		return Session{}, ErrInvalidIdentity
-	}
-	// Claimed before the code is spent, so a captured request cannot be sent again.
-	if err := a.service.store.ClaimAppleNonce(ctx, hash[:], claims.ExpiresAt.Time); err != nil {
-		return Session{}, err
-	}
-	refresh, err := a.client.exchange(appleCtx, credential.AuthorizationCode, claims.Subject)
+	identity, err := a.confirm(ctx, credential)
 	if err != nil {
 		return Session{}, err
 	}
 	// The app asks for a name later, so an unusable one does not stop the sign-in.
 	name, _ := cleanFullName(credential.FullName)
-	var email string
-	if claims.EmailVerified {
-		email = claims.Email
-	}
-	user, err := a.service.store.FindOrCreateByIdentity(ctx, "apple", claims.Subject, email, name)
+	user, err := a.service.store.FindOrCreateByIdentity(ctx, identity.Provider, identity.Subject, identity.Email, name)
 	if err != nil {
 		return Session{}, err
 	}
-	if err := a.service.store.SaveAppleToken(ctx, user.ID, a.sealer.seal(refresh)); err != nil {
+	if err := a.service.store.SaveAppleToken(ctx, user.ID, identity.AppleToken); err != nil {
 		return Session{}, err
 	}
 	return a.service.startSession(ctx, user)
+}
+
+// confirm verifies the credential, uses its nonce and exchanges its code.
+func (a *AppleSignIn) confirm(ctx context.Context, credential AppleCredential) (Identity, error) {
+	appleCtx, cancel := context.WithTimeout(ctx, appleSignInTimeout)
+	defer cancel()
+
+	claims, err := a.client.verify(appleCtx, credential.IdentityToken)
+	if err != nil {
+		return Identity{}, err
+	}
+	hash := sha256.Sum256([]byte(credential.Nonce))
+	if subtle.ConstantTimeCompare([]byte(hex.EncodeToString(hash[:])), []byte(claims.Nonce)) != 1 {
+		return Identity{}, ErrInvalidIdentity
+	}
+	// Claimed before the code is spent, so a captured request cannot be sent again.
+	if err := a.service.store.ClaimAppleNonce(ctx, hash[:], claims.ExpiresAt.Time); err != nil {
+		return Identity{}, err
+	}
+	refresh, err := a.client.exchange(appleCtx, credential.AuthorizationCode, claims.Subject)
+	if err != nil {
+		return Identity{}, err
+	}
+	identity := Identity{Provider: "apple", Subject: claims.Subject, AppleToken: a.sealer.seal(refresh)}
+	if claims.EmailVerified {
+		identity.Email = claims.Email
+	}
+	return identity, nil
 }
 
 // RevokeSoon asks RevokeEvery to run now, so deleting an account does not wait for Apple.

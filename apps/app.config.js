@@ -40,6 +40,19 @@ module.exports = ({ config }) => {
           ]
         : []),
       ...(sourceMaps ? [['@sentry/react-native', sourceMaps]] : []),
+      // The recording on the iOS lock screen. Its extension needs a bundle ID and an app group of its own,
+      // so a build without an iOS bundle ID leaves it out.
+      ...(iosBundleIdentifier
+        ? [
+            [
+              'expo-widgets',
+              {
+                bundleIdentifier: `${iosBundleIdentifier}.widgets`,
+                groupIdentifier: `group.${iosBundleIdentifier}`,
+              },
+            ],
+          ]
+        : []),
       appleSignIn ? 'expo-apple-authentication' : './plugins/without-apple-sign-in',
     ],
   };

@@ -13,6 +13,7 @@ import { textStyles } from '@/styles/components';
 import { screenStyles } from '@/styles/screens';
 
 import type { DailyActivity, DailyActivityFeed } from './use-daily-activity';
+import { type StreakState, useStreak } from './use-streak';
 
 const numberFormat = new Intl.NumberFormat('vi-VN');
 const timeFormat = new Intl.DateTimeFormat('vi-VN', {
@@ -32,12 +33,16 @@ type Props = { feed: DailyActivityFeed; goal: number | null };
 
 export function DailyDashboard({ feed, goal }: Props) {
   const { state, refreshing, refresh } = feed;
+  const { state: streak } = useStreak();
 
   if (state.status !== 'ready') {
     return (
       <>
         <Problem feed={feed} />
-        <GoalRow goal={goal} />
+        <Group>
+          <GoalRow goal={goal} />
+          <StreakRow state={streak} />
+        </Group>
         {/* Recording does not need step data. */}
         <RecordButton secondary />
       </>
@@ -52,6 +57,9 @@ export function DailyDashboard({ feed, goal }: Props) {
         <RecordButton />
         <SyncStatus activity={activity} stale={stale} refreshing={refreshing} onRefresh={refresh} />
       </View>
+      <Group>
+        <StreakRow state={streak} />
+      </Group>
       <RewardGoalCard balance={activity.balance} />
       {activity.held !== null && <HoldNotice held={activity.held} />}
       {(pointsToday !== null || activity.balance !== null) && (
@@ -138,13 +146,24 @@ function Problem({ feed: { state, refreshing, refresh, connect } }: { feed: Dail
 function GoalRow({ goal }: { goal: number | null }) {
   const router = useRouter();
   return (
-    <Group>
-      <Row
-        label="Mục tiêu mỗi ngày"
-        value={goal === null ? 'Chưa đặt' : `${numberFormat.format(goal)} bước`}
-        onPress={() => router.navigate({ pathname: '/account', params: { sheet: 'goal' } })}
-      />
-    </Group>
+    <Row
+      label="Mục tiêu mỗi ngày"
+      value={goal === null ? 'Chưa đặt' : `${numberFormat.format(goal)} bước`}
+      onPress={() => router.navigate({ pathname: '/account', params: { sheet: 'goal' } })}
+    />
+  );
+}
+
+// The screen it opens says why there is no number yet.
+function StreakRow({ state }: { state: StreakState }) {
+  const router = useRouter();
+  const days = state.status === 'ready' ? state.streak.current_streak : 0;
+  return (
+    <Row
+      label="Chuỗi ngày đạt mục tiêu"
+      value={days > 0 ? `${numberFormat.format(days)} ngày` : undefined}
+      onPress={() => router.push('/streak')}
+    />
   );
 }
 

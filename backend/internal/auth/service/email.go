@@ -25,6 +25,7 @@ const (
 	emailCooldown     = time.Minute
 	EmailSignInCode   = "sign_in"
 	EmailPasswordCode = "password"
+	EmailLinkCode     = "link"
 )
 
 type EmailSender interface {
@@ -104,8 +105,11 @@ func normalizeEmail(input string) (string, error) {
 func (e *EmailSignIn) codeHash(purpose, email, code string) []byte {
 	mac := hmac.New(sha256.New, e.key)
 	domain := "walk-earn/email-sign-in"
-	if purpose == EmailPasswordCode {
+	switch purpose {
+	case EmailPasswordCode:
 		domain = "walk-earn/email-password"
+	case EmailLinkCode:
+		domain = "walk-earn/email-link"
 	}
 	mac.Write([]byte(domain + "\x00" + email + "\x00" + code))
 	return mac.Sum(nil)

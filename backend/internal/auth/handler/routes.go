@@ -41,6 +41,7 @@ func (h *Handler) Register(r chi.Router) {
 	r.With(h.RequireAuth).Put("/me", h.updateProfile)
 	r.With(h.RequireAuth).Delete("/me", h.deleteAccount)
 	r.With(h.RequireAuth).Post("/me/onboarding", h.completeOnboarding)
+	r.With(h.RequireAuth).Get("/me/sign-in-methods", h.signInMethods)
 	r.With(h.RequireAuth).Get("/me/health-consent", h.healthConsent)
 	r.With(h.RequireAuth).Put("/me/health-consent", h.updateHealthConsent)
 }

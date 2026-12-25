@@ -11,6 +11,8 @@ insufficient points and two people redeeming the last code. The rows below need 
 - [ ] Sign in with Google, with email, and with Apple on iPhone if it is on.
 - [ ] Close and reopen the app: still signed in, also without a connection.
 - [ ] Sign out and sign in as another account: nothing from the first account is shown.
+- [ ] In **Cá nhân**, add each other sign-in method, then sign in with it: same account and points.
+- [ ] Add a method that already has its own account: refused with an explanation, and nothing changes.
 - [ ] Delete an account: signed out, and signing in again starts from zero.
 
 ## Steps and points

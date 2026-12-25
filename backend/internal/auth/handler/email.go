@@ -65,12 +65,14 @@ func (h *Handler) signInWithPassword(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+type emailPasswordRequest struct {
+	Email    string `json:"email"`
+	Code     string `json:"code"`
+	Password string `json:"password"`
+}
+
 func (h *Handler) setPassword(w http.ResponseWriter, r *http.Request) {
-	var request struct {
-		Email    string `json:"email"`
-		Code     string `json:"code"`
-		Password string `json:"password"`
-	}
+	var request emailPasswordRequest
 	if !httpjson.Read(w, r, &request) {
 		httpjson.WriteError(w, http.StatusBadRequest, "invalid_request")
 		return

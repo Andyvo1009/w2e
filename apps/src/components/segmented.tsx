@@ -5,6 +5,7 @@ import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withT
 import { controlStyles, segmentStyles } from '@/styles/components';
 import { duration } from '@/styles/tokens';
 
+import { haptics } from './haptics';
 import { CrossFade } from './motion';
 import { ThemedText } from './themed-text';
 import { useReducedMotion } from './use-reduced-motion';
@@ -37,7 +38,10 @@ export function Segmented<T extends string | null>({ options, selected, onSelect
           accessibilityLabel={label}
           accessibilityState={{ checked: value === selected }}
           onLayout={({ nativeEvent: { layout: { x, width } } }) => setPlaces((all) => ({ ...all, [value ?? 'none']: { left: x, width } }))}
-          onPress={() => onSelect(value)}
+          onPress={() => {
+            if (value !== selected) haptics.selection();
+            onSelect(value);
+          }}
           style={({ pressed }) => [segmentStyles.option, pressed && controlStyles.pressed]}>
           <ThemedText type={value === selected ? 'smallBold' : 'small'} numberOfLines={1} maxFontSizeMultiplier={1.4}>{label}</ThemedText>
         </Pressable>

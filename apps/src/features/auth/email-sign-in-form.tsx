@@ -1,25 +1,21 @@
 import { StatusBar } from 'expo-status-bar';
-import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiError } from '@/api/client';
 import { BackButton } from '@/components/back-button';
 import { Button, TextAction } from '@/components/button';
-import { FieldRow } from '@/components/field-row';
 import { Group } from '@/components/group';
+import { haptics } from '@/components/haptics';
 import { Heading } from '@/components/heading';
 import { ThemedText } from '@/components/themed-text';
-import { groupStyles, textStyles } from '@/styles/components';
+import { textStyles } from '@/styles/components';
 import { screenStyles } from '@/styles/screens';
-import { palette, size } from '@/styles/tokens';
 
 import { requestPasswordCode, setEmailPassword } from './api';
+import { CodeField, EmailField, isValidPassword, PasswordField, passwordRule } from './email-fields';
 import { useAuth } from './session-context';
-
-const minimumPasswordLength = 15;
-const maximumPasswordLength = 128;
 
 type Stage = 'signIn' | 'requestCode' | 'setPassword';
 
@@ -41,18 +37,14 @@ export function EmailSignInForm({ onBack }: { onBack: () => void }) {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
-  const [visiblePassword, setVisiblePassword] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
   const creatingPassword = stage === 'setPassword';
-  const passwordLength = Array.from(password.normalize('NFC')).length;
-  const passwordValid = passwordLength >= minimumPasswordLength && passwordLength <= maximumPasswordLength;
   const disabled = pending || !email.trim() ||
     (stage === 'signIn' && !password) ||
-    (creatingPassword && (code.length !== 8 || !passwordValid));
-  const passwordLabel = creatingPassword ? 'Mật khẩu mới' : 'Mật khẩu';
+    (creatingPassword && (code.length !== 8 || !isValidPassword(password)));
   const subtitle = stage === 'signIn'
     ? 'Nếu bạn từng đăng nhập bằng mã qua email, hãy tạo mật khẩu trước.'
     : creatingPassword ? `Mã xác nhận đã được gửi đến ${email.trim()}.` : 'Nhập email để nhận mã xác nhận.';
@@ -61,7 +53,6 @@ export function EmailSignInForm({ onBack }: { onBack: () => void }) {
     setStage(next);
     setPassword('');
     setCode('');
-    setVisiblePassword(false);
     setError('');
     setNotice('');
   }
@@ -87,6 +78,7 @@ export function EmailSignInForm({ onBack }: { onBack: () => void }) {
         await signInWithPassword(email.trim(), password);
       }
     } catch (err) {
+      haptics.failed();
       if (err instanceof ApiError) {
         if (err.status === 401) {
           setError(action === 'signIn'
@@ -99,7 +91,7 @@ export function EmailSignInForm({ onBack }: { onBack: () => void }) {
           return;
         }
         if (err.status === 400 && action === 'setPassword') {
-          setError(`Mật khẩu phải có từ ${minimumPasswordLength} đến ${maximumPasswordLength} ký tự.`);
+          setError(passwordRule);
           return;
         }
         if (err.status === 429) {
@@ -133,67 +125,28 @@ export function EmailSignInForm({ onBack }: { onBack: () => void }) {
           <Heading title={headings[stage]} subtitle={subtitle} />
           <Group>
             {creatingPassword ? (
-              <FieldRow
-                key="code"
-                label="Mã xác nhận"
-                autoComplete="one-time-code"
-                inputMode="numeric"
-                editable={!pending}
-                maxLength={8}
-                onChangeText={(value) => { setCode(value.replace(/\D/g, '')); setError(''); }}
-                placeholder="8 chữ số"
-                value={code}
-              />
+              <CodeField key="code" editable={!pending} value={code} onChangeText={(value) => { setCode(value); setError(''); }} />
             ) : (
-              <FieldRow
+              <EmailField
                 key="email"
-                label="Email"
-                autoCapitalize="none"
-                autoComplete="email"
-                autoCorrect={false}
-                inputMode="email"
                 editable={!pending}
-                maxLength={254}
                 onChangeText={(value) => { setEmail(value); setError(''); }}
                 onSubmitEditing={stage === 'requestCode' && !disabled ? () => void submit() : undefined}
-                placeholder="ten@example.com"
                 value={email}
               />
             )}
             {stage !== 'requestCode' && (
-              <FieldRow
+              <PasswordField
                 key={stage}
-                label={passwordLabel}
-                autoCapitalize="none"
-                autoComplete={creatingPassword ? 'new-password' : 'current-password'}
-                autoCorrect={false}
+                creating={creatingPassword}
                 editable={!pending}
-                secureTextEntry={!visiblePassword}
                 onChangeText={(value) => { setPassword(value); setError(''); }}
                 onSubmitEditing={() => { if (!disabled) void submit(); }}
-                returnKeyType="done"
-                value={password}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={visiblePassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                  onPress={() => setVisiblePassword((visible) => !visible)}
-                  style={groupStyles.fieldAction}>
-                  <SymbolView
-                    name={visiblePassword
-                      ? { ios: 'eye.slash', android: 'visibility_off', web: 'visibility_off' }
-                      : { ios: 'eye', android: 'visibility', web: 'visibility' }}
-                    size={size.icon}
-                    tintColor={palette.secondary}
-                  />
-                </Pressable>
-              </FieldRow>
+                value={password}
+              />
             )}
           </Group>
-          {creatingPassword && (
-            <ThemedText type="small" style={textStyles.secondary}>
-              Mật khẩu dài từ {minimumPasswordLength} đến {maximumPasswordLength} ký tự.
-            </ThemedText>
-          )}
+          {creatingPassword && <ThemedText type="small" style={textStyles.secondary}>{passwordRule}</ThemedText>}
           {error !== '' && <ThemedText accessibilityRole="alert" type="small" style={textStyles.error}>{error}</ThemedText>}
           {notice !== '' && <ThemedText accessibilityLiveRegion="polite" type="small">{notice}</ThemedText>}
           {stage === 'signIn' && <TextAction label="Tạo hoặc đặt lại mật khẩu" disabled={pending} onPress={() => moveTo('requestCode')} />}
