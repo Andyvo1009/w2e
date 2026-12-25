@@ -22,7 +22,7 @@ import { size, spacing } from '@/styles/tokens';
 
 import { ProblemMessage, useAction } from './controls';
 import { linesToLatest } from './distance';
-import { activityName, activityTitle, formatDistance, formatDuration, formatPace, paceOf, spokenDuration, spokenPace } from './format';
+import { activityName, activityStatus, activityTitle, formatDistance, formatDuration, formatPace, paceOf, spokenDuration, spokenPace } from './format';
 import { hasMap } from './has-map';
 import { LiveMap } from './live-map';
 import { finishRecording, pauseRecording, resumeRecording, startRecording } from './recorder';
@@ -107,7 +107,7 @@ function Active({ recording, startedNear }: { recording: Recording; startedNear:
   const track = state.status === 'ready' ? state.track : null;
   const paused = recording.status === 'paused';
   const now = useNow(!paused);
-  const status = `${paused ? 'Đang tạm dừng' : 'Đang ghi'} ${activityName[recording.kind]}`;
+  const status = activityStatus(recording);
   const panelBottom = Math.max(bottom, spacing.md);
   const barTop = top + spacing.sm;
   const layout = useReducedMotion() ? undefined : glide;
