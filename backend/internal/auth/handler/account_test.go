@@ -145,6 +145,7 @@ func TestHealthConsentAndAccountDeletion(t *testing.T) {
 		{"auth_sessions", "SELECT EXISTS (SELECT 1 FROM auth_sessions WHERE user_id = $1)", first.User.ID},
 		{"health_consents", "SELECT EXISTS (SELECT 1 FROM health_consents WHERE user_id = $1)", first.User.ID},
 		{"step_reports", "SELECT EXISTS (SELECT 1 FROM step_reports WHERE user_id = $1)", first.User.ID},
+		{"step_goal_changes", "SELECT EXISTS (SELECT 1 FROM step_goal_changes WHERE user_id = $1)", first.User.ID},
 		{"step_day_claims", "SELECT EXISTS (SELECT 1 FROM step_day_claims WHERE user_id = $1)", first.User.ID},
 		{"daily_point_awards", "SELECT EXISTS (SELECT 1 FROM daily_point_awards WHERE user_id = $1)", first.User.ID},
 		{"auth_email_codes", "SELECT EXISTS (SELECT 1 FROM auth_email_codes WHERE email = $1)", address},
