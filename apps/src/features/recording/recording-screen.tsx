@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { type ReactNode, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { useAuth } from '@/features/auth/session-context';
@@ -8,36 +8,20 @@ import { controlStyles, textStyles } from '@/styles/components';
 import { screenStyles } from '@/styles/screens';
 import { palette } from '@/styles/tokens';
 
+import { Action, Heading, ProblemMessage, useAction } from './controls';
 import { usableAccuracy } from './distance';
-import { formatDistance, formatDuration, spokenDuration } from './format';
-import { deleteRecording, finishRecording, pauseRecording, resumeRecording, startRecording } from './recorder';
+import { activityName, formatDistance, formatDuration, spokenDuration } from './format';
+import { finishRecording, pauseRecording, resumeRecording, startRecording } from './recorder';
 import { recordingStyles } from './styles';
-import { elapsedMs, type Recording, type RecordingKind, type StartResult } from './types';
+import { elapsedMs, type Recording, type RecordingKind, type TrackPoint } from './types';
 import { useActiveRecording } from './use-active-recording';
-import { type Track, useTrack } from './use-track';
+import { useTrack } from './use-track';
 
-const activityName: Record<RecordingKind, string> = { walk: 'buổi đi bộ', run: 'buổi chạy bộ' };
 const signalLostAfter = 15_000;
-
-type Problem = Exclude<StartResult, 'started'> | 'failed';
-
-const problems: Record<Problem, { text: string; settings?: boolean }> = {
-  unavailable: { text: 'Thiết bị hoặc phiên bản ứng dụng này chưa hỗ trợ ghi quãng đường.' },
-  'services-off': { text: 'Dịch vụ định vị đang tắt. Hãy bật định vị trong Cài đặt của điện thoại rồi thử lại.' },
-  denied: { text: 'Walk & Earn cần quyền vị trí để ghi quãng đường. Số bước và điểm hằng ngày của bạn không bị ảnh hưởng.' },
-  blocked: {
-    text: 'Quyền vị trí đang tắt. Hãy cho phép trong Cài đặt để ghi quãng đường. Số bước và điểm hằng ngày của bạn không bị ảnh hưởng.',
-    settings: true,
-  },
-  approximate: { text: 'Vị trí chính xác đang tắt nên không thể ghi quãng đường. Hãy bật Vị trí chính xác trong Cài đặt.', settings: true },
-  failed: { text: 'Chưa thể thực hiện. Hãy thử lại.' },
-};
 
 export function RecordingScreen() {
   const { state, reload } = useActiveRecording();
-  const [finished, setFinished] = useState<Recording | null>(null);
 
-  if (finished) return <Summary recording={finished} />;
   if (state.status === 'loading') {
     return (
       <View style={recordingStyles.loading}>
@@ -54,29 +38,8 @@ export function RecordingScreen() {
     );
   }
   return state.recording
-    ? <Active key={state.recording.id} recording={state.recording} onFinish={setFinished} />
+    ? <Active key={state.recording.id} recording={state.recording} />
     : <Start />;
-}
-
-// Runs one action at a time and keeps the reason when it does not succeed.
-function useAction() {
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<Problem | null>(null);
-
-  async function run(action: () => Promise<StartResult | void>) {
-    if (busy) return;
-    setBusy(true);
-    setProblem(null);
-    try {
-      const result = await action();
-      if (result && result !== 'started') setProblem(result);
-    } catch {
-      setProblem('failed');
-    } finally {
-      setBusy(false);
-    }
-  }
-  return { busy, problem, run };
 }
 
 function Start() {
@@ -128,8 +91,10 @@ function KindOption({ label, selected, onPress }: { label: string; selected: boo
   );
 }
 
-function Active({ recording, onFinish }: { recording: Recording; onFinish: (recording: Recording) => void }) {
-  const track = useTrack(recording.id);
+function Active({ recording }: { recording: Recording }) {
+  const router = useRouter();
+  const { state } = useTrack(recording);
+  const track = state.status === 'ready' ? state.track : null;
   const now = useNow(recording.status === 'recording');
   const { busy, problem, run } = useAction();
   const paused = recording.status === 'paused';
@@ -142,7 +107,7 @@ function Active({ recording, onFinish }: { recording: Recording; onFinish: (reco
       style: 'destructive',
       onPress: () => void run(async () => {
         const finished = await finishRecording();
-        if (finished) onFinish(finished);
+        if (finished) router.replace({ pathname: '/activities/[id]', params: { id: finished.id } });
       }),
     },
   ]);
@@ -150,9 +115,9 @@ function Active({ recording, onFinish }: { recording: Recording; onFinish: (reco
   return (
     <>
       <Heading title={paused ? 'Đang tạm dừng' : `Đang ghi ${name}`} />
-      <Totals ms={elapsedMs(recording, now)} meters={track.meters}>
+      <Totals ms={elapsedMs(recording, now)} meters={track?.meters ?? 0}>
         <ThemedText type="small" accessibilityLiveRegion="polite" style={recordingStyles.onForestMuted}>
-          {paused ? 'Định vị đang tắt.' : signalText(track, now)}
+          {paused ? 'Định vị đang tắt.' : signalText(track?.last ?? null, now)}
         </ThemedText>
       </Totals>
       {paused && recording.interrupted && (
@@ -175,43 +140,10 @@ function Active({ recording, onFinish }: { recording: Recording; onFinish: (reco
   );
 }
 
-function signalText({ last }: Track, now: number) {
+function signalText(last: TrackPoint | null, now: number) {
   if (last === null || now - last.recordedAt > signalLostAfter) return 'Đang tìm tín hiệu GPS…';
   if (last.accuracy === null || last.accuracy > usableAccuracy) return 'Tín hiệu GPS yếu. Quãng đường có thể thiếu.';
   return 'Tín hiệu GPS tốt.';
-}
-
-function Summary({ recording }: { recording: Recording }) {
-  const router = useRouter();
-  const track = useTrack(recording.id);
-  const { busy, problem, run } = useAction();
-
-  const remove = () => Alert.alert('Xóa bản ghi này?', 'Quãng đường sẽ bị xóa khỏi điện thoại và không thể khôi phục.', [
-    { text: 'Giữ lại', style: 'cancel' },
-    {
-      text: 'Xóa',
-      style: 'destructive',
-      onPress: () => void run(async () => {
-        await deleteRecording(recording.id);
-        router.back();
-      }),
-    },
-  ]);
-
-  return (
-    <>
-      <Heading title={`Đã lưu ${activityName[recording.kind]}`} />
-      <Totals ms={recording.recordedMs} meters={track.meters}>
-        <ThemedText type="small" style={recordingStyles.onForestMuted}>
-          {track.last === null ? 'Không có tín hiệu GPS nên chưa có quãng đường.' : 'Quãng đường là ước tính từ GPS.'}
-        </ThemedText>
-      </Totals>
-      <ThemedText type="small" style={textStyles.secondary}>Bản ghi được lưu trên điện thoại này.</ThemedText>
-      {problem && <ProblemMessage problem={problem} />}
-      <Action primary busy={busy} label="Xong" onPress={() => router.back()} />
-      <Action busy={busy} label="Xóa bản ghi" onPress={remove} />
-    </>
-  );
 }
 
 function Totals({ ms, meters, children }: { ms: number; meters: number; children: ReactNode }) {
@@ -227,44 +159,6 @@ function Totals({ ms, meters, children }: { ms: number; meters: number; children
       </View>
       {children}
     </View>
-  );
-}
-
-function Heading({ title }: { title: string }) {
-  return <ThemedText type="title" accessibilityRole="header">{title}</ThemedText>;
-}
-
-function ProblemMessage({ problem }: { problem: Problem }) {
-  const { text, settings } = problems[problem];
-  return (
-    <View>
-      <ThemedText accessibilityRole="alert" type="small" style={textStyles.error}>{text}</ThemedText>
-      {settings && (
-        <Pressable accessibilityRole="button" onPress={() => void Linking.openSettings()} style={controlStyles.textAction}>
-          <ThemedText type="smallBold">Mở Cài đặt</ThemedText>
-        </Pressable>
-      )}
-    </View>
-  );
-}
-
-type ActionProps = { label: string; onPress: () => void; primary?: boolean; busy?: boolean };
-
-function Action({ label, onPress, primary = false, busy = false }: ActionProps) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ busy, disabled: busy }}
-      disabled={busy}
-      onPress={onPress}
-      style={({ pressed }) => [
-        controlStyles.button,
-        primary ? controlStyles.primary : controlStyles.secondary,
-        busy && controlStyles.disabled,
-        pressed && controlStyles.pressed,
-      ]}>
-      <ThemedText type="smallBold" style={controlStyles.buttonText}>{label}</ThemedText>
-    </Pressable>
   );
 }
 

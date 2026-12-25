@@ -118,6 +118,11 @@ export function readActiveRecording(userID: string): Promise<Recording | null> {
   });
 }
 
+// Newest first.
+export function readFinishedRecordings(userID: string): Promise<Recording[]> {
+  return store.findFinished(userID);
+}
+
 export const readTrack = store.listPoints;
 
 export async function startRecording(userID: string, kind: RecordingKind): Promise<StartResult> {

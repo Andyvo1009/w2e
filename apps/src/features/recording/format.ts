@@ -1,3 +1,17 @@
+import type { RecordingKind } from './types';
+
+export const activityName: Record<RecordingKind, string> = { walk: 'buổi đi bộ', run: 'buổi chạy bộ' };
+export const activityTitle: Record<RecordingKind, string> = { walk: 'Đi bộ', run: 'Chạy bộ' };
+
+const dateTime = new Intl.DateTimeFormat('vi-VN', {
+  weekday: 'long',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'Asia/Ho_Chi_Minh',
+});
 const kilometers = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export function formatDuration(ms: number) {
@@ -15,4 +29,16 @@ export function spokenDuration(ms: number) {
 
 export function formatDistance(meters: number) {
   return `${kilometers.format(meters / 1000)} km`;
+}
+
+export function formatStart(at: number) {
+  return dateTime.format(new Date(at));
+}
+
+// Too short a distance gives a pace that is mostly GPS error.
+const shortestForPace = 100;
+
+// Milliseconds per kilometer, or null when the distance is too short to tell.
+export function paceOf(ms: number, meters: number) {
+  return meters < shortestForPace ? null : ms / (meters / 1000);
 }

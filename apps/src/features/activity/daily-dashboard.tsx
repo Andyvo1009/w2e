@@ -2,7 +2,7 @@ import { Link, useRouter } from 'expo-router';
 import { ActivityIndicator, Platform, Pressable, type StyleProp, type TextStyle, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { RecordButton } from '@/features/recording/record-button';
+import { ActivitiesLink, RecordButton } from '@/features/recording/record-button';
 import { controlStyles, textStyles } from '@/styles/components';
 import { screenStyles } from '@/styles/screens';
 import { palette } from '@/styles/tokens';
@@ -134,6 +134,7 @@ export function DailyDashboard({ feed, goal }: Props) {
             </View>
           )}
           <RecordButton />
+          <ActivitiesLink />
           <SyncStatus activity={state.activity} stale={state.stale} refreshing={refreshing} onRefresh={refresh} />
           {state.activity.nextReward === null && <NoRewardCard />}
           {state.activity.nextReward !== null && state.activity.balance !== null && (

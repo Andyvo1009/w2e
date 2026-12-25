@@ -38,6 +38,8 @@ function Routes() {
       <Stack.Protected guard={signedIn && !loading}>
         <Stack.Screen name="(signed-in)" />
         <Stack.Screen name="record" />
+        <Stack.Screen name="activities/index" />
+        <Stack.Screen name="activities/[id]" />
       </Stack.Protected>
     </Stack>
   );

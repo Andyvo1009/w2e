@@ -27,3 +27,16 @@ export function RecordButton({ secondary = false }: { secondary?: boolean }) {
     </Pressable>
   );
 }
+
+export function ActivitiesLink() {
+  const router = useRouter();
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => router.push('/activities')}
+      style={({ pressed }) => [controlStyles.textAction, pressed && controlStyles.pressed]}>
+      <ThemedText type="smallBold">Xem các buổi tập đã ghi</ThemedText>
+    </Pressable>
+  );
+}

@@ -7,6 +7,8 @@ export const usableAccuracy = 50;
 const smallestMove = 5;
 // Faster than any runner, so a move this fast is a GPS jump.
 const maxMetersPerSecond = 12;
+// Fixes arrive every few seconds, so a longer gap means the GPS signal was lost.
+const longestGap = 30_000;
 
 function metersBetween(a: TrackPoint, b: TrackPoint) {
   const radians = Math.PI / 180;
@@ -18,11 +20,12 @@ function metersBetween(a: TrackPoint, b: TrackPoint) {
 }
 
 // A run of fixes that agree with each other. Moved is where the last counted move ended, latest is
-// the newest fix, and fixes counts all of them, standing still included.
-type Path = { moved: TrackPoint; latest: TrackPoint; meters: number; fixes: number };
+// the newest fix, line holds the ends of all counted moves, and fixes counts every fix, standing
+// still included. GapMeters is the part of the distance that crosses a gap in the signal.
+type Path = { moved: TrackPoint; latest: TrackPoint; line: TrackPoint[]; meters: number; gapMeters: number; fixes: number };
 
 function startPath(point: TrackPoint): Path {
-  return { moved: point, latest: point, meters: 0, fixes: 1 };
+  return { moved: point, latest: point, line: [point], meters: 0, gapMeters: 0, fixes: 1 };
 }
 
 // Adds the point to the path and returns true, or returns false when reaching it would be a jump.
@@ -35,23 +38,34 @@ function extend(path: Path, point: TrackPoint) {
     const seconds = (point.recordedAt - path.latest.recordedAt) / 1000;
     if (metersBetween(path.latest, point) > maxMetersPerSecond * seconds) return false;
     path.meters += meters;
+    if (point.recordedAt - path.latest.recordedAt > longestGap) path.gapMeters += meters;
     path.moved = point;
+    path.line.push(point);
   }
   path.latest = point;
   path.fixes += 1;
   return true;
 }
 
-// Estimates the distance to show while recording. After a jump it follows both places until one
+// The distance, and one line per segment for the map. Segments without a move have no line.
+export type Route = { meters: number; gapMeters: number; lines: TrackPoint[][] };
+
+// Works out the route from the saved points. After a jump it follows both places until one
 // has more fixes, because the earlier fixes can be the wrong ones, as when the first is far off.
-export function estimateDistance(points: TrackPoint[]) {
-  let total = 0;
+export function traceRoute(points: TrackPoint[]): Route {
+  const route: Route = { meters: 0, gapMeters: 0, lines: [] };
+  const add = (path: Path | null) => {
+    if (path === null || path.line.length < 2) return;
+    route.meters += path.meters;
+    route.gapMeters += path.gapMeters;
+    route.lines.push(path.line);
+  };
   let path: Path | null = null;
   let other: Path | null = null;
   for (const point of points) {
     if (point.accuracy === null || point.accuracy > usableAccuracy) continue;
     if (path === null || path.latest.segment !== point.segment) {
-      total += path?.meters ?? 0;
+      add(path);
       path = startPath(point);
       other = null;
     } else if (extend(path, point)) {
@@ -64,5 +78,19 @@ export function estimateDistance(points: TrackPoint[]) {
       }
     }
   }
-  return total + (path?.meters ?? 0);
+  add(path);
+  return route;
+}
+
+// Time in the recording without a usable fix, so the screen can say that distance may be missing.
+export function timeWithoutSignal(points: TrackPoint[], recordedMs: number) {
+  let covered = 0;
+  let last: TrackPoint | null = null;
+  for (const point of points) {
+    if (point.accuracy === null || point.accuracy > usableAccuracy) continue;
+    const gap = last?.segment === point.segment ? point.recordedAt - last.recordedAt : 0;
+    if (gap <= longestGap) covered += gap;
+    last = point;
+  }
+  return Math.max(0, recordedMs - covered);
 }

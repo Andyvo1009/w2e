@@ -2,7 +2,7 @@ import * as SQLite from 'expo-sqlite';
 
 import type { Recording, RecordingKind, TrackPoint } from './types';
 
-// Recordings stay on this phone until the API can store them (#26).
+// Recordings stay on this phone. The app does not upload them yet.
 let database: Promise<SQLite.SQLiteDatabase> | null = null;
 
 function open() {
@@ -85,6 +85,12 @@ export async function findActive() {
   const db = await open();
   const row = await db.getFirstAsync<Row>(`${select} WHERE r.status <> 'finished'`);
   return row && toRecording(row);
+}
+
+export async function findFinished(userID: string) {
+  const db = await open();
+  const rows = await db.getAllAsync<Row>(`${select} WHERE r.user_id = ? AND r.status = 'finished' ORDER BY r.started_at DESC`, userID);
+  return rows.map(toRecording);
 }
 
 export async function insertRecording(id: string, userID: string, kind: RecordingKind, now: number) {
