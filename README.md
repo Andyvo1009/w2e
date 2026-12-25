@@ -168,8 +168,34 @@ limits at the API ingress when exposing these endpoints publicly.
 The legacy `POST /auth/email/code` and `POST /auth/email/verify` endpoints still
 support older clients for accounts that have yet to set a password.
 
-Google, Apple and email are separate sign-in identities. Keep using the same method for
-an existing account until account linking is supported.
+### Adding a sign-in method
+
+Google, Apple and email are separate sign-in identities, and signing in with a new one
+creates a new account. A signed-in user can add the methods that the account does not have
+in **Cá nhân**. Accounts are never linked because their email addresses match, and a method
+cannot be removed yet. All paths below use the `/api/v1` prefix and need a bearer access token.
+
+| Endpoint | Request body | Result |
+| --- | --- | --- |
+| `GET /me/sign-in-methods` | — | Returns `{"linked":[{"provider":"google","email":"..."}],"available":["apple","email"],"recent_sign_in":true}`. `available` lists what this API offers and the account does not have. |
+| `POST /me/sign-in-methods/google` | `{"id_token":"..."}` | Adds the Google account and returns the same body as `GET`. |
+| `POST /me/sign-in-methods/apple` | Same as `POST /auth/apple` | Adds the Apple account and returns the same body as `GET`. The name is ignored. |
+| `POST /me/sign-in-methods/email/code` | `{"email":"..."}` | Sends an 8-digit code. Returns `204` on delivery, whether or not the address has an account. |
+| `POST /me/sign-in-methods/email` | `{"email":"...","code":"...","password":"..."}` | Uses the code, adds the address with the password, and returns the same body as `GET`. |
+
+- The session must come from a sign-in within the last 15 minutes. Refreshing it does not
+  count, and sessions from before migration V24 never do. Otherwise the `POST` endpoints
+  return `403 recent_sign_in_required` and the app asks the user to sign in again.
+- `409 identity_taken` means that the identity already has its own account. It is only
+  returned after the caller proved that they own the identity. Nothing is merged, and points
+  and vouchers never move. `409 method_already_linked` means that this account already uses a
+  different identity of that kind.
+- Adding the same identity again succeeds and changes nothing; an email keeps its password.
+- A rejected identity, code or password returns `400` with `invalid_identity`, `invalid_code`
+  or `invalid_password`. `401` is only used for the session itself.
+- The `POST` endpoints share a limit of ten requests per minute for each user. Codes have the
+  same cooldown, expiry and guess limit as above, and only work for adding a method.
+- Existing sessions stay valid. The account keeps its name and the `email` in `GET /me`.
 
 ### Profile and daily step goal
 
@@ -259,7 +285,9 @@ make revoke-operator EMAIL=ops@example.com
 
 The address matches regardless of case. If you signed in with both Google and
 email using that address, both accounts change. The command prints the changed
-accounts, or `UPDATE 0` when none match. `GET /api/v1/admin/me` returns
+accounts, or `UPDATE 0` when none match. Access belongs to the account, so every sign-in
+method that the account has or adds later can use it. The command matches the account's own
+`email`, which does not change when a sign-in method is added. `GET /api/v1/admin/me` returns
 `{"id":"...","email":"...","role":"operator"}` for an operator.
 
 ### Admin pages
@@ -522,7 +550,8 @@ in development.
 The app saves a route only after the user taps **Bắt đầu** on the recording screen, and
 turns location off when they pause or finish. It asks for location access while using the
 app, not all the time. iOS shows the location indicator and Android shows a notification
-while a recording continues in the background.
+while a recording continues in the background. Both also show the recording on the
+[lock screen](#recording-on-the-lock-screen).
 
 - Recordings are kept in a SQLite database on the phone. Signing out finishes the current
   one, and deleting the account deletes that account's recordings from the phone.
@@ -557,6 +586,37 @@ while a recording continues in the background.
   [Google Maps key](#google-maps-on-android) shows the numbers without a map.
 - Recording needs a native build. In the iOS simulator, choose a moving location under
   **Features > Location**, or run `xcrun simctl location booted start`.
+
+### Recording on the lock screen
+
+From start to finish, the lock screen shows the activity, elapsed time, distance, average pace,
+and whether the recording is running, paused, or has a weak GPS signal. It never shows a map,
+places or account details, and has no buttons. Tapping it opens the recording screen.
+
+- The numbers come from the same functions as the recording screen. The system runs the clock;
+  distance, pace and signal are updated about every 10 seconds. After 15 seconds without a
+  position the signal counts as weak.
+- iOS 16.4 or later uses a Live Activity, also in the Dynamic Island, through `expo-widgets`. iOS
+  ends a Live Activity after 8 hours. The recording continues.
+- Android uses the notification of the location service, and a separate one while paused, because
+  the service stops then. `expo-location` cannot change its notification text without restarting
+  the location updates, so the local Expo module `apps/modules/recording-notification` does it.
+- It is removed when the recording is finished, on sign-out, and when the account is deleted. After
+  the app was closed, it is corrected the next time the app is opened.
+- Recording works the same when Live Activities or notifications are off.
+
+It needs a new native build. The iOS build has a second target, `ExpoWidgetsTarget`, with the
+bundle ID `<IOS_BUNDLE_IDENTIFIER>.widgets`. The app and this target share the app group
+`group.<IOS_BUNDLE_IDENTIFIER>`. The simulator needs no setup. For a phone or a release:
+
+1. In the Apple developer account, register both bundle IDs and the app group, and enable
+   **App Groups** with that group for both. Xcode with automatic signing or EAS can do this.
+2. Create new provisioning profiles for both targets. An older profile of the app does not include
+   the app group.
+3. For a local build on a phone, choose the same team for both targets in Xcode.
+
+Without `IOS_BUNDLE_IDENTIFIER`, the project is generated without the target and the Live Activity
+stays off. Run `npx expo prebuild --clean` from `apps/` once to add it to an existing `ios/` folder.
 
 ### Step sync
 

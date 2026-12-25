@@ -1,0 +1,71 @@
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { Linking } from 'react-native';
+
+import { phone } from '@/testing/fake-recorder';
+import { renderSignedIn } from '@/testing/screen';
+import { walk } from '@/testing/track';
+
+import { notifyRecordingChanged } from '../recording-changes';
+import { RecordingScreen } from '../recording-screen';
+
+jest.mock('../live-map', () => ({ LiveMap: () => null }));
+
+const render = () => renderSignedIn(RecordingScreen);
+
+test('starts a run, and shows its time, distance and pace', async () => {
+  await render();
+  await fireEvent.press(await screen.findByText('Chạy bộ'));
+  await fireEvent.press(screen.getByText('Bắt đầu'));
+  expect(await screen.findByText('Đang ghi buổi chạy bộ')).toBeOnTheScreen();
+  expect(screen.getByText('0,00 km')).toBeOnTheScreen();
+
+  // 300 meters in the 200 seconds since the start.
+  const startedAt = phone.active!.startedAt;
+  phone.tracks = { 'recording-1': walk({ meters: 300 }).map((point, index) => ({ ...point, recordedAt: startedAt + index * 2_000 })) };
+  await act(() => jest.advanceTimersByTimeAsync(200_000));
+  await act(async () => notifyRecordingChanged());
+  expect(await screen.findByText('0,30 km')).toBeOnTheScreen();
+  expect(screen.getByText('03:20')).toBeOnTheScreen();
+  expect(screen.getByText(/^11:\d\d \/km$/)).toBeOnTheScreen();
+});
+
+test('explains a denied permission and does not record', async () => {
+  phone.access = 'denied';
+  await render();
+  await fireEvent.press(await screen.findByText('Bắt đầu'));
+
+  expect(await screen.findByText('Dibo cần quyền vị trí để ghi quãng đường. Số bước và điểm hằng ngày của bạn không bị ảnh hưởng.')).toBeOnTheScreen();
+  expect(screen.queryByText('Mở Cài đặt')).not.toBeOnTheScreen();
+  expect(phone.active).toBeNull();
+});
+
+test('opens the settings when only they can give access', async () => {
+  phone.access = 'blocked';
+  const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
+  await render();
+  await fireEvent.press(await screen.findByText('Bắt đầu'));
+
+  await fireEvent.press(await screen.findByText('Mở Cài đặt'));
+  expect(openSettings).toHaveBeenCalledTimes(1);
+});
+
+test('shows a paused recording that was interrupted', async () => {
+  phone.active = {
+    id: 'recording-1', kind: 'walk', status: 'paused', interrupted: true, startedAt: Date.now() - 900_000, recordedMs: 312_000, segmentStartedAt: null, upload: 'kept',
+  };
+  await render();
+
+  expect(await screen.findByText('Bản ghi đã bị gián đoạn')).toBeOnTheScreen();
+  expect(screen.getByText('05:12')).toBeOnTheScreen();
+  expect(screen.getByText('Ghi tiếp')).toBeOnTheScreen();
+});
+
+test('can try again when the recording cannot be read', async () => {
+  phone.broken = true;
+  await render();
+  expect(await screen.findByText('Chưa thể mở bản ghi trên điện thoại này.')).toBeOnTheScreen();
+
+  phone.broken = false;
+  await fireEvent.press(screen.getByText('Thử lại'));
+  expect(await screen.findByText('Bắt đầu')).toBeOnTheScreen();
+});
