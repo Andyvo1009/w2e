@@ -37,6 +37,9 @@ func createUser(t *testing.T, pool *pgxpool.Pool) string {
 		_, err := pool.Exec(context.Background(), "DELETE FROM users WHERE id = $1", id)
 		assert.NoError(t, err)
 	})
+	version := consentVersion
+	_, err := NewService(NewPostgresRepo(pool), nil).UpdateConsent(t.Context(), id, true, &version)
+	require.NoError(t, err)
 	return id
 }
 
@@ -76,8 +79,8 @@ func TestSaveAndRead(t *testing.T) {
 	assert.Equal(t, walkUpload.ID, saved.ID)
 	assert.EqualValues(t, 20, saved.PointsReceived)
 	assert.EqualValues(t, 19, saved.PointsKept)
-	// 19 steps of 0.0001° latitude, about 11 m each on the spheroid at this latitude.
-	assert.InDelta(t, 210, float64(saved.DistanceMeters), 2, "PostGIS should measure the kept line, not the jump")
+	// 19 steps of 0.0001° latitude, about 11 m each.
+	assert.InDelta(t, 210, float64(saved.DistanceMeters), 2, "the jump should not count")
 	assert.Equal(t, QualityGood, saved.Quality)
 	assert.True(t, saved.RouteExpiresAt.Equal(walkUpload.EndedAt.Add(RouteRetention)))
 	all, kept := countPoints(t, pool, saved.ID)
@@ -100,7 +103,8 @@ func TestSaveAndRead(t *testing.T) {
 	assert.Equal(t, "MultiLineString", route.Type)
 	require.Len(t, route.Coordinates, 1)
 	require.Len(t, route.Coordinates[0], 19)
-	assert.Equal(t, [2]float64{106.7009, 10.7769}, route.Coordinates[0][0], "GeoJSON lists longitude first")
+	assert.InDelta(t, 106.7009, route.Coordinates[0][0][0], 1e-5, "GeoJSON lists longitude first")
+	assert.InDelta(t, 10.7769, route.Coordinates[0][0][1], 1e-5)
 	_, err = service.Recording(ctx, other, saved.ID)
 	assert.ErrorIs(t, err, ErrNotFound, "another account should not see the route")
 
@@ -136,6 +140,58 @@ func TestSaveAndRead(t *testing.T) {
 	all, _ = countPoints(t, pool, saved.ID)
 	assert.Zero(t, all, "deleting a recording should delete its points")
 	assert.ErrorIs(t, service.Delete(ctx, walker, saved.ID), ErrNotFound)
+}
+
+func TestUploadNeedsConsent(t *testing.T) {
+	ctx := t.Context()
+	pool := testPool(t)
+	service := NewService(NewPostgresRepo(pool), nil)
+	walker := createUser(t, pool)
+	started := time.Now().Add(-2 * time.Hour).UTC().Truncate(time.Second)
+	version, unknown := consentVersion, consentVersion+1
+
+	granted, err := service.Consent(ctx, walker)
+	require.NoError(t, err)
+	assert.Equal(t, "granted", granted.Status)
+	again, err := service.UpdateConsent(ctx, walker, true, &version)
+	require.NoError(t, err)
+	assert.True(t, granted.UpdatedAt.Equal(*again.UpdatedAt), "repeating a choice keeps its time")
+
+	seconds := 95
+	first := upload(shift(walk(10), started), started)
+	first.ActiveSeconds = &seconds
+	saved, err := service.Save(ctx, walker, first)
+	require.NoError(t, err)
+	assert.EqualValues(t, 95, saved.ActiveSeconds, "the app's timer is kept")
+
+	revoked, err := service.UpdateConsent(ctx, walker, false, nil)
+	require.NoError(t, err)
+	assert.Equal(t, "revoked", revoked.Status)
+	_, err = service.Save(ctx, walker, upload(shift(walk(10), started), started))
+	require.ErrorIs(t, err, ErrConsentRequired)
+	_, err = service.Recording(ctx, walker, saved.ID)
+	require.NoError(t, err, "withdrawing keeps saved recordings")
+	require.NoError(t, service.Delete(ctx, walker, saved.ID), "and they can still be deleted")
+
+	_, err = pool.Exec(ctx, "UPDATE recording_consents SET status = 'granted', policy_version = $2 WHERE user_id = $1", walker, unknown)
+	require.NoError(t, err)
+	_, err = service.Save(ctx, walker, upload(shift(walk(10), started), started))
+	assert.ErrorIs(t, err, ErrConsentRequired, "a grant of another version does not count")
+
+	_, err = pool.Exec(ctx, "DELETE FROM recording_consents WHERE user_id = $1", walker)
+	require.NoError(t, err)
+	unset, err := service.Consent(ctx, walker)
+	require.NoError(t, err)
+	assert.Equal(t, Consent{Status: "not_set"}, unset)
+	_, err = service.Save(ctx, walker, upload(shift(walk(10), started), started))
+	require.ErrorIs(t, err, ErrConsentRequired)
+	denied, err := service.UpdateConsent(ctx, walker, false, nil)
+	require.NoError(t, err)
+	assert.Equal(t, "denied", denied.Status)
+	_, err = service.UpdateConsent(ctx, walker, true, &unknown)
+	assert.ErrorIs(t, err, ErrInvalidConsentVersion)
+	_, err = service.UpdateConsent(ctx, walker, true, nil)
+	assert.ErrorIs(t, err, ErrInvalidConsentVersion)
 }
 
 func TestPurgeDeletesRoutesAfterRetention(t *testing.T) {

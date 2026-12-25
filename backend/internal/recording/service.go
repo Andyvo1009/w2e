@@ -23,6 +23,9 @@ const (
 	// maxSegments bounds how many times one recording can be paused and resumed.
 	maxSegments = 1_000
 	purgeBatch  = 500
+	// consentVersion 1 describes storing routes and times for backup, use on another
+	// phone and checking activity, with routes deleted after RouteRetention.
+	consentVersion = 1
 )
 
 type Service struct {
@@ -36,12 +39,26 @@ func NewService(repo *PostgresRepo, flags FlagRecorder) *Service {
 }
 
 // Save validates, cleans and stores a finished recording. Uploading the same ID
-// again returns the stored summary unchanged, so a retry is safe.
+// again returns the stored summary unchanged, so a retry is safe. It returns
+// ErrConsentRequired unless the user agreed to the current consent version.
 func (s *Service) Save(ctx context.Context, userID string, upload Upload) (Summary, error) {
 	if err := s.validate(upload); err != nil {
 		return Summary{}, err
 	}
 	return s.repo.save(ctx, userID, upload, process(upload.Points), upload.EndedAt.Add(RouteRetention))
+}
+
+func (s *Service) Consent(ctx context.Context, userID string) (Consent, error) {
+	return s.repo.consent(ctx, userID)
+}
+
+// UpdateConsent saves the user's choice. Withdrawing keeps the stored recordings
+// until the user deletes them.
+func (s *Service) UpdateConsent(ctx context.Context, userID string, granted bool, version *int) (Consent, error) {
+	if granted && (version == nil || *version != consentVersion) {
+		return Consent{}, ErrInvalidConsentVersion
+	}
+	return s.repo.updateConsent(ctx, userID, granted, consentVersion)
 }
 
 func (s *Service) Recording(ctx context.Context, userID, id string) (Recording, error) {
@@ -114,6 +131,9 @@ func (s *Service) validate(u Upload) error {
 	if !u.EndedAt.After(u.StartedAt) || u.EndedAt.Sub(u.StartedAt) > maxDuration ||
 		u.EndedAt.After(now.Add(clockSkew)) || u.EndedAt.Before(now.Add(-maxUploadDelay)) {
 		return invalid("times")
+	}
+	if u.ActiveSeconds != nil && (*u.ActiveSeconds < 0 || float64(*u.ActiveSeconds) > u.EndedAt.Sub(u.StartedAt).Seconds()) {
+		return invalid("active seconds")
 	}
 	if len(u.Points) > MaxPoints {
 		return invalid("too many points")

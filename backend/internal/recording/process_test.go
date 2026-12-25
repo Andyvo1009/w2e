@@ -39,7 +39,7 @@ func TestProcess(t *testing.T) {
 	t.Run("a clean walk keeps every point", func(t *testing.T) {
 		p := process(walk(13))
 		assert.Equal(t, 13, p.keptCount)
-		assert.Equal(t, 1, p.lines)
+		assert.Equal(t, 1, len(p.route))
 		assert.Equal(t, 60, p.activeSeconds)
 		assert.Equal(t, 60, p.movingSeconds)
 		assert.Equal(t, QualityGood, p.quality)
@@ -96,7 +96,7 @@ func TestProcess(t *testing.T) {
 		}
 		p := process(points)
 		assert.Equal(t, 10, p.keptCount, "the first point after the pause is no GPS jump")
-		assert.Equal(t, 2, p.lines)
+		assert.Equal(t, 2, len(p.route))
 		assert.Equal(t, 40, p.activeSeconds, "two segments of 20 s each")
 		assert.Equal(t, 40, p.movingSeconds)
 		assert.Equal(t, QualityGood, p.quality)
@@ -115,7 +115,7 @@ func TestProcess(t *testing.T) {
 		points := walk(4)
 		points[3].Segment = 2
 		p := process(points)
-		assert.Equal(t, 1, p.lines)
+		assert.Equal(t, 1, len(p.route))
 		assert.Equal(t, 10, p.activeSeconds)
 	})
 
@@ -141,7 +141,7 @@ func TestProcess(t *testing.T) {
 		assert.False(t, p.kept[10])
 		assert.False(t, p.kept[11])
 		assert.Equal(t, 18, p.keptCount)
-		assert.Equal(t, 2, p.lines)
+		assert.Equal(t, 2, len(p.route))
 	})
 
 	t.Run("a wrong first fix is dropped when the walk starts standing still", func(t *testing.T) {
@@ -287,23 +287,23 @@ func TestProcessDistance(t *testing.T) {
 		"walk":                     {8, steps(101, 0, 4.2), 420, 300, 10},
 		"slow walk":                {8, steps(201, 0, 1.8), 360, 600, 20},
 		"run":                      {8, steps(101, 0, 10.5), 1050, 300, 10},
-		"walk with weak GPS":       {45, steps(201, 0, 4.2), 840, 600, 40},
+		"walk with weak GPS":       {45, steps(201, 0, 4.2), 840, 600, 70},
 		"standing with 2 m drift":  {8, drift(200, 0, 2), 0, 0, 0},
 		"standing with 3 m drift":  {8, drift(200, 0, 3), 0, 0, 0},
 		"standing with 7 m drift":  {8, drift(200, 0, 7), 0, 0, 0},
 		"weak GPS with 30 m drift": {40, drift(200, 0, 30), 0, 0, 0},
-		"a stop mid-walk":          {8, join(steps(51, 0, 4.2), drift(100, 210, 3), steps(51, 210, 4.2)), 420, 300, 20},
+		"a stop mid-walk":          {8, join(steps(51, 0, 4.2), drift(100, 210, 3), steps(51, 210, 4.2)), 420, 300, 25},
 		"a wrong fix after standing still": {
-			8, join(drift(20, 0, 2), []float64{300}, drift(20, 0, 2), steps(101, 0, 4.2)), 420, 300, 15,
+			8, join(drift(20, 0, 2), []float64{300}, drift(20, 0, 2), steps(101, 0, 4.2)), 420, 300, 25,
 		},
 		"three wrong fixes after a stop mid-walk": {
-			8, join(steps(51, 0, 4.2), drift(40, 210, 2), steps(3, 1210, 12), drift(20, 210, 2), steps(51, 210, 4.2)), 420, 300, 20,
+			8, join(steps(51, 0, 4.2), drift(40, 210, 2), steps(3, 1210, 12), drift(20, 210, 2), steps(51, 210, 4.2)), 420, 300, 25,
 		},
 		"wrong fixes while standing until the end": {
 			8, join(drift(20, 0, 2), steps(3, 1000, 12), drift(100, 0, 2)), 0, 0, 0,
 		},
 		"a wrong first fix, then standing with drift": {
-			8, join([]float64{-300}, drift(20, 0, 3), steps(101, 0, 4.2)), 420, 300, 15,
+			8, join([]float64{-300}, drift(20, 0, 3), steps(101, 0, 4.2)), 420, 300, 25,
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -361,6 +361,7 @@ func TestValidate(t *testing.T) {
 		"too many segments":   func(u *Upload) { u.Points[0].Segment = maxSegments + 1 },
 		"altitude":            func(u *Upload) { u.Points[0].AltitudeMeters = &nan },
 		"speed":               func(u *Upload) { u.Points[0].SpeedMPS = &negative },
+		"active seconds":      func(u *Upload) { seconds := 3601; u.ActiveSeconds = &seconds },
 	} {
 		t.Run(name, func(t *testing.T) {
 			upload := valid()

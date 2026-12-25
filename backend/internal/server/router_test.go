@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Andyvo1009/w2e/backend/internal/activity"
 	"github.com/Andyvo1009/w2e/backend/internal/admin"
@@ -127,6 +128,8 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	call(http.MethodGet, "/api/v1/recordings", "", "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/recordings/00000000-0000-4000-8000-000000000011", "", "", http.StatusUnauthorized)
 	call(http.MethodDelete, "/api/v1/recordings/00000000-0000-4000-8000-000000000011", "", "", http.StatusUnauthorized)
+	call(http.MethodGet, "/api/v1/me/recording-consent", "", "", http.StatusUnauthorized)
+	call(http.MethodPut, "/api/v1/me/recording-consent", "{}", "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/redemptions", "", "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/redemptions/00000000-0000-4000-8000-000000000011", "", "", http.StatusUnauthorized)
 	call(http.MethodGet, "/api/v1/wallet/transactions", "", "", http.StatusUnauthorized)
@@ -134,6 +137,16 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	walker, other := signIn(), signIn()
 	call(http.MethodGet, "/api/v1/vouchers", "", walker, http.StatusOK)
 	assert.JSONEq(t, `{"recordings":[],"next_cursor":null}`, call(http.MethodGet, "/api/v1/recordings", "", walker, http.StatusOK))
+	const recordingConsentPath = "/api/v1/me/recording-consent"
+	recordingBody := fmt.Sprintf(`{"id":%q,"kind":"walk","started_at":%q,"ended_at":%q,"active_seconds":50,"points":[]}`,
+		uuid.New().String(), now.Add(-2*time.Minute).Format(time.RFC3339Nano), now.Add(-time.Minute).Format(time.RFC3339Nano))
+	assert.JSONEq(t, `{"status":"not_set","policy_version":null,"updated_at":null}`, call(http.MethodGet, recordingConsentPath, "", walker, http.StatusOK))
+	assert.JSONEq(t, `{"code":"consent_required"}`, call(http.MethodPost, "/api/v1/recordings", recordingBody, walker, http.StatusForbidden))
+	assert.JSONEq(t, `{"code":"invalid_request"}`, call(http.MethodPut, recordingConsentPath, `{}`, walker, http.StatusBadRequest))
+	assert.JSONEq(t, `{"code":"invalid_consent_version"}`, call(http.MethodPut, recordingConsentPath, `{"granted":true}`, walker, http.StatusBadRequest))
+	call(http.MethodPut, recordingConsentPath, `{"granted":true,"policy_version":1}`, walker, http.StatusOK)
+	assert.Contains(t, call(http.MethodPost, "/api/v1/recordings", recordingBody, walker, http.StatusOK), `"active_seconds":50`)
+	call(http.MethodPost, "/api/v1/recordings", recordingBody, other, http.StatusForbidden)
 	var activeToday bool
 	require.NoError(t, pool.QueryRow(t.Context(), `
 		SELECT EXISTS (SELECT 1 FROM user_active_days WHERE user_id = $1 AND day = (NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date)
