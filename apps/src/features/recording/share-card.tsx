@@ -2,12 +2,13 @@ import type { Ref } from 'react';
 import { type HostInstance, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { textStyles } from '@/styles/components';
+import { recordingStyles } from '@/styles/recording';
 import { size, spacing } from '@/styles/tokens';
 
 import { activityTitle, formatDay, formatDistance, spokenDuration } from './format';
 import { drawLines } from './share-route';
 import { Stats } from './stats';
-import { recordingStyles } from './styles';
 import type { Recording, TrackPoint } from './types';
 import type { Track } from './use-track';
 
@@ -25,10 +26,10 @@ export function ShareCard({ ref, activity, track, lines }: ShareCardProps) {
       accessibilityLabel={`Ảnh sẽ chia sẻ: ${title}, ${day}, ${formatDistance(track.meters)}, ${spokenDuration(activity.recordedMs)}`}
       style={recordingStyles.shareFrame}>
       <View ref={ref} collapsable={false} style={recordingStyles.shareCard}>
-        <ThemedText type="smallBold" allowFontScaling={false} style={recordingStyles.shareBrand}>Walk & Earn</ThemedText>
+        <ThemedText type="smallBold" allowFontScaling={false} style={textStyles.accent}>Walk & Earn</ThemedText>
         <View>
-          <ThemedText type="title" allowFontScaling={false} style={recordingStyles.onForest}>{title}</ThemedText>
-          <ThemedText type="small" allowFontScaling={false} style={recordingStyles.onForestMuted}>{day}</ThemedText>
+          <ThemedText type="title" allowFontScaling={false} style={[textStyles.onForest, textStyles.tabular]}>{title}</ThemedText>
+          <ThemedText type="small" allowFontScaling={false} style={textStyles.onForestMuted}>{day}</ThemedText>
         </View>
         {lines.length > 0 && <RouteShape lines={lines} />}
         <Stats ms={activity.recordedMs} track={track} fixedSize />

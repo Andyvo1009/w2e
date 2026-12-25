@@ -1,14 +1,10 @@
 import { StyleSheet } from 'react-native';
 
-import { palette, radius, size, spacing } from '@/styles/tokens';
+import { palette, radius, size, spacing } from './tokens';
 
 export const recordingStyles = StyleSheet.create({
   loading: { flex: 1, justifyContent: 'center' },
-  timer: { backgroundColor: palette.forest, gap: spacing.md },
-  onForest: { color: palette.surface, fontVariant: ['tabular-nums'] },
-  onForestMuted: { color: palette.forestText },
   heading: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  headingText: { flex: 1 },
   kinds: { flexDirection: 'row', padding: spacing.xs, borderRadius: radius.pill, backgroundColor: palette.secondaryButton },
   kind: {
     flex: 1,
@@ -20,11 +16,9 @@ export const recordingStyles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   kindSelected: { backgroundColor: palette.surface },
-  total: { fontVariant: ['tabular-nums'] },
   // Side by side, or stacked when large text does not fit.
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   action: { flexGrow: 1, minWidth: '45%' },
-  card: { gap: spacing.md },
   map: { height: size.mapHeight, borderRadius: radius.card, overflow: 'hidden' },
   mapFill: { flex: 1 },
   liveMap: { flexGrow: 1, minHeight: size.mapHeight, borderRadius: radius.card, overflow: 'hidden' },
@@ -43,24 +37,9 @@ export const recordingStyles = StyleSheet.create({
   start: { backgroundColor: palette.secondaryText },
   finish: { backgroundColor: palette.forest },
   stats: { flexDirection: 'row', gap: spacing.lg },
-  stat: { flex: 1 },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    minHeight: size.minTouch,
-    paddingVertical: spacing.md,
-    borderBottomColor: palette.divider,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  rowCopy: { flex: 1 },
-  rowValues: { alignItems: 'flex-end' },
-  list: { gap: 0 },
   shareFrame: { borderRadius: radius.card, overflow: 'hidden' },
   shareCard: { backgroundColor: palette.forest, padding: spacing.xl, gap: spacing.lg },
-  shareBrand: { color: palette.lime },
   shareRoute: { width: size.shareRoute, height: size.shareRoute, alignSelf: 'center' },
   shareStroke: { position: 'absolute', borderRadius: radius.pill, backgroundColor: palette.lime },
   shareOption: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  listHeader: { gap: spacing.lg, paddingBottom: spacing.sm },
 });

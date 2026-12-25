@@ -1,10 +1,8 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
-import { ApiError, hasAPI } from '@/api/client';
+import { ApiError, fetchMyVoucher, hasAPI, type OwnedVoucher } from '@/api';
 import { useAuth } from '@/features/auth/session-context';
-
-import { fetchMyVoucher, type OwnedVoucher } from './api';
 
 export type MyVoucherState =
   | { status: 'loading' }

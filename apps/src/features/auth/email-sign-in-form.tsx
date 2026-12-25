@@ -4,12 +4,12 @@ import { useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ApiError, requestPasswordCode, setEmailPassword } from '@/api';
 import { ThemedText } from '@/components/themed-text';
 import { controlStyles, textStyles } from '@/styles/components';
 import { screenStyles } from '@/styles/screens';
 import { palette, size } from '@/styles/tokens';
 
-import { AuthAPIError, requestPasswordCode, setEmailPassword } from './api';
 import { useAuth } from './session-context';
 
 const minimumPasswordLength = 15;
@@ -81,7 +81,7 @@ export function EmailSignInForm({ onBack }: { onBack: () => void }) {
         await signInWithPassword(email.trim(), password);
       }
     } catch (err) {
-      if (err instanceof AuthAPIError) {
+      if (err instanceof ApiError) {
         if (err.status === 401) {
           setError(action === 'signIn'
             ? 'Email hoặc mật khẩu không đúng. Nếu chưa có mật khẩu, hãy chọn “Tạo hoặc đặt lại mật khẩu”.'

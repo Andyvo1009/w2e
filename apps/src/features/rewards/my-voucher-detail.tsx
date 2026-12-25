@@ -3,15 +3,15 @@ import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 
+import type { OwnedVoucher } from '@/api';
 import { ThemedText } from '@/components/themed-text';
 import { controlStyles, textStyles } from '@/styles/components';
+import { rewardStyles } from '@/styles/rewards';
 import { screenStyles } from '@/styles/screens';
 import { palette, size } from '@/styles/tokens';
 
-import type { OwnedVoucher } from './api';
 import { expiryText, formatDate, formatPoints } from './format';
 import { Message } from './message';
-import { rewardStyles } from './styles';
 import { useMyVoucher } from './use-my-voucher';
 import { VoucherImage } from './voucher-image';
 
@@ -34,7 +34,7 @@ export function MyVoucherDetail({ id, onBack }: { id: string; onBack: () => void
             tintColor={palette.forest}
           />
         </Pressable>
-        <ThemedText accessibilityRole="header" type="emphasis" style={rewardStyles.titleBarText}>Mã ưu đãi</ThemedText>
+        <ThemedText accessibilityRole="header" type="emphasis" style={screenStyles.flex}>Mã ưu đãi</ThemedText>
       </View>
       {state.status === 'loading' && (
         <View style={rewardStyles.centered}>
@@ -69,7 +69,7 @@ function Details({ voucher }: { voucher: OwnedVoucher }) {
         <Fact label="Điểm đã dùng" value={formatPoints(voucher.points_price)} />
       </View>
       <View>
-        <ThemedText accessibilityRole="header" type="caption" style={[textStyles.secondary, rewardStyles.eyebrow]}>ĐIỀU KIỆN</ThemedText>
+        <ThemedText accessibilityRole="header" type="caption" style={[textStyles.secondary, textStyles.eyebrow]}>ĐIỀU KIỆN</ThemedText>
         <ThemedText type="small">{voucher.voucher.terms}</ThemedText>
       </View>
     </>
@@ -99,8 +99,8 @@ function CodeCard({ code, expired, expiry }: { code: string; expired: boolean; e
   }
 
   return (
-    <View style={[screenStyles.card, rewardStyles.codeCard]}>
-      <ThemedText type="caption" style={[textStyles.secondary, rewardStyles.eyebrow]}>MÃ ƯU ĐÃI</ThemedText>
+    <View style={[screenStyles.card, screenStyles.spaced]}>
+      <ThemedText type="caption" style={[textStyles.secondary, textStyles.eyebrow]}>MÃ ƯU ĐÃI</ThemedText>
       <ThemedText
         selectable
         accessibilityLabel={`Mã ưu đãi ${code.split('').join(' ')}`}

@@ -3,13 +3,13 @@ import { ActivityIndicator, Platform, Pressable, type StyleProp, type TextStyle,
 
 import { ThemedText } from '@/components/themed-text';
 import { ActivitiesLink, RecordButton } from '@/features/recording/record-button';
+import { dashboardStyles } from '@/styles/activity';
 import { controlStyles, textStyles } from '@/styles/components';
 import { screenStyles } from '@/styles/screens';
 import { palette } from '@/styles/tokens';
 
 import { GoalRing } from './goal-ring';
 import { NextRewardCard, NoRewardCard } from './next-reward-card';
-import { dashboardStyles } from './styles';
 import type { DailyActivity, DailyActivityFeed } from './use-daily-activity';
 
 const numberFormat = new Intl.NumberFormat('vi-VN');
@@ -35,7 +35,7 @@ export function DailyDashboard({ feed, goal }: Props) {
   switch (state.status) {
     case 'loading':
       return (
-        <View style={[screenStyles.card, dashboardStyles.loading]}>
+        <View style={[screenStyles.card, screenStyles.loadingCard]}>
           <ActivityIndicator accessibilityLabel="Đang tải hoạt động hôm nay" color={palette.forest} />
         </View>
       );
@@ -147,23 +147,23 @@ export function DailyDashboard({ feed, goal }: Props) {
 
 function StepsCard({ steps, goal }: { steps: number; goal: number | null }) {
   return (
-    <View style={[screenStyles.card, dashboardStyles.steps]}>
-      <ThemedText type="small" style={dashboardStyles.onForestMuted}>Bước hôm nay</ThemedText>
+    <View style={[screenStyles.card, screenStyles.forest, screenStyles.spaced]}>
+      <ThemedText type="small" style={textStyles.onForestMuted}>Bước hôm nay</ThemedText>
       <View style={dashboardStyles.stepsRow}>
-        <View style={dashboardStyles.stepsCount}>
+        <View style={screenStyles.flex}>
           <ThemedText type="display" numberOfLines={1} adjustsFontSizeToFit style={dashboardStyles.stepsValue}>
             {numberFormat.format(steps)}
           </ThemedText>
-          <ThemedText style={dashboardStyles.onForestMuted}>
+          <ThemedText style={textStyles.onForestMuted}>
             {goal === null ? 'bước' : `/ ${numberFormat.format(goal)} bước`}
           </ThemedText>
         </View>
         {goal !== null && <GoalRing percent={Math.min(100, Math.floor((steps / goal) * 100))} />}
       </View>
       {goal === null ? (
-        <GoalLink label="Đặt mục tiêu" style={dashboardStyles.onForestAction} />
+        <GoalLink label="Đặt mục tiêu" style={textStyles.accent} />
       ) : (
-        <ThemedText type="small" style={dashboardStyles.onForest}>
+        <ThemedText type="small" style={textStyles.onForest}>
           {steps >= goal ? 'Đã đạt mục tiêu hôm nay' : `Còn ${numberFormat.format(goal - steps)} bước để đạt mục tiêu`}
         </ThemedText>
       )}
@@ -193,7 +193,7 @@ function GoalLink({ label, style }: { label: string; style?: StyleProp<TextStyle
 
 function Points({ label, points }: { label: string; points: number }) {
   return (
-    <View accessible style={dashboardStyles.points}>
+    <View accessible style={screenStyles.flex}>
       <ThemedText type="title" numberOfLines={1} adjustsFontSizeToFit>{numberFormat.format(points)}</ThemedText>
       <ThemedText type="small" style={textStyles.secondary}>{label}</ThemedText>
     </View>
@@ -238,7 +238,7 @@ type MessageProps = {
 
 function Message({ title, body, action, alert = false, busy = false, onPress }: MessageProps) {
   return (
-    <View style={[screenStyles.card, dashboardStyles.message]}>
+    <View style={[screenStyles.card, screenStyles.spaced]}>
       <ThemedText accessibilityRole={alert ? 'alert' : undefined} style={alert && textStyles.error}>{title}</ThemedText>
       <ThemedText type="small" style={textStyles.secondary}>{body}</ThemedText>
       {action && (

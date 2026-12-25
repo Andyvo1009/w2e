@@ -5,11 +5,11 @@ import MapView, { Marker } from 'react-native-maps';
 
 import { ThemedText } from '@/components/themed-text';
 import { controlStyles, textStyles } from '@/styles/components';
+import { recordingStyles } from '@/styles/recording';
 import { palette, size } from '@/styles/tokens';
 
 import type { LiveMapProps } from './live-map';
 import { RouteLines } from './route-lines';
-import { recordingStyles } from './styles';
 
 // About 400 meters, enough to recognize the streets around the user.
 const span = 0.004;

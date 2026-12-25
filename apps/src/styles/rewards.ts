@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 
-import { font, palette, radius, size, spacing } from '@/styles/tokens';
+import { font, palette, radius, size, spacing } from './tokens';
 
 // Canva: Walk & Earn Vietnam — Mobile UI, pages 7 and 8.
 export const rewardStyles = StyleSheet.create({
@@ -21,12 +21,11 @@ export const rewardStyles = StyleSheet.create({
     backgroundColor: palette.surface,
   },
   chipSelected: { backgroundColor: palette.forest },
-  chipTextSelected: { color: palette.surface },
-  row: { gap: spacing.md },
   tile: { flex: 1, gap: spacing.xs },
   tileImage: { width: '100%', aspectRatio: 165 / 190 },
   tileTitle: { fontFamily: font.bold, marginTop: spacing.xs },
   detailImage: { width: '100%', aspectRatio: 342 / 150 },
+  image: { position: 'absolute', inset: 0 },
   noImage: { backgroundColor: palette.secondaryButton, alignItems: 'center', justifyContent: 'center' },
   soldOut: {
     position: 'absolute',
@@ -38,9 +37,7 @@ export const rewardStyles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   centered: { alignItems: 'center', paddingVertical: spacing.xl },
-  message: { gap: spacing.md },
   titleBar: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
-  titleBarText: { flex: 1 },
   fact: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -51,10 +48,6 @@ export const rewardStyles = StyleSheet.create({
     borderBottomColor: palette.divider,
   },
   factValue: { fontFamily: font.bold },
-  track: { height: spacing.sm, borderRadius: radius.pill, backgroundColor: palette.divider, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: radius.pill, backgroundColor: palette.forest },
-  redeem: { gap: spacing.md },
-  eyebrow: { letterSpacing: 1 },
   link: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -65,18 +58,8 @@ export const rewardStyles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     backgroundColor: palette.surface,
   },
-  ownedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    minHeight: size.minTouch,
-    paddingVertical: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: palette.divider,
-  },
   ownedThumb: { width: 56, height: 56, borderRadius: radius.input, overflow: 'hidden' },
   ownedText: { flex: 1, gap: spacing.xs },
   expired: { opacity: 0.6 },
-  codeCard: { gap: spacing.md },
   code: { fontFamily: font.bold, fontSize: 28, lineHeight: 34, letterSpacing: 2 },
 });

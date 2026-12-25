@@ -3,6 +3,7 @@ import { type HostInstance, Switch, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { textStyles } from '@/styles/components';
+import { recordingStyles } from '@/styles/recording';
 import { screenStyles } from '@/styles/screens';
 import { palette } from '@/styles/tokens';
 
@@ -11,7 +12,6 @@ import { Failed, Loading, SavedActivity } from './saved-activity';
 import { ShareCard } from './share-card';
 import { shareImage } from './share-image';
 import { hiddenRadius, hideEnds } from './share-route';
-import { recordingStyles } from './styles';
 import type { Recording } from './types';
 import { type Track, useTrack } from './use-track';
 
@@ -48,7 +48,7 @@ function Preview({ activity, track }: { activity: Recording; track: Track }) {
     <>
       <ShareCard ref={card} activity={activity} track={track} lines={lines} />
       <View style={[screenStyles.card, recordingStyles.shareOption]}>
-        <View style={recordingStyles.rowCopy}>
+        <View style={screenStyles.flex}>
           <ThemedText type="smallBold">Ẩn điểm bắt đầu và kết thúc</ThemedText>
           <ThemedText type="small" accessibilityLiveRegion="polite" style={textStyles.secondary}>
             {!endsHidden

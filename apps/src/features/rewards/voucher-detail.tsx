@@ -1,16 +1,16 @@
 import { SymbolView } from 'expo-symbols';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 
+import type { Voucher } from '@/api';
 import { ThemedText } from '@/components/themed-text';
 import { controlStyles, textStyles } from '@/styles/components';
+import { rewardStyles } from '@/styles/rewards';
 import { screenStyles } from '@/styles/screens';
 import { palette, size } from '@/styles/tokens';
 
-import type { Voucher } from './api';
 import { formatDate, formatPoints } from './format';
 import { Message } from './message';
 import { RedeemAction } from './redeem-action';
-import { rewardStyles } from './styles';
 import { type Redeem, useRedeem } from './use-redeem';
 import { useVoucher } from './use-voucher';
 import { VoucherImage } from './voucher-image';
@@ -35,7 +35,7 @@ export function VoucherDetail({ id, onBack, onRedeemed }: Props) {
             tintColor={palette.forest}
           />
         </Pressable>
-        <ThemedText accessibilityRole="header" type="emphasis" style={rewardStyles.titleBarText}>Chi tiết ưu đãi</ThemedText>
+        <ThemedText accessibilityRole="header" type="emphasis" style={screenStyles.flex}>Chi tiết ưu đãi</ThemedText>
       </View>
       {state.status === 'loading' && (
         <View style={rewardStyles.centered}>
@@ -77,7 +77,7 @@ function Details({ voucher, balance, redeem }: { voucher: Voucher; balance: numb
       {balance !== null && <PointsProgress balance={balance} price={voucher.points_price} />}
       <RedeemAction voucher={voucher} balance={balance} redeem={redeem} />
       <View>
-        <ThemedText accessibilityRole="header" type="caption" style={[textStyles.secondary, rewardStyles.eyebrow]}>ĐIỀU KIỆN</ThemedText>
+        <ThemedText accessibilityRole="header" type="caption" style={[textStyles.secondary, textStyles.eyebrow]}>ĐIỀU KIỆN</ThemedText>
         <ThemedText type="small">{voucher.terms}</ThemedText>
       </View>
     </>
@@ -102,8 +102,8 @@ function PointsProgress({ balance, price }: { balance: number; price: number }) 
       accessibilityRole="progressbar"
       accessibilityLabel="Tiến độ đủ điểm"
       accessibilityValue={{ min: 0, max: 100, now: percent }}
-      style={rewardStyles.track}>
-      <View style={[rewardStyles.fill, { width: `${percent}%` }]} />
+      style={screenStyles.progressTrack}>
+      <View style={[screenStyles.progressFill, { width: `${percent}%` }]} />
     </View>
   );
 }

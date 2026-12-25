@@ -3,12 +3,10 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { ApiError, hasAPI } from '@/api/client';
-import { allowsStepSharing, fetchHealthConsent } from '@/features/auth/api';
+import { allowsStepSharing, ApiError, fetchBalance, fetchDashboard, fetchHealthConsent, hasAPI, syncSteps } from '@/api';
 import { useAuth } from '@/features/auth/session-context';
 import { notifyWalletChanged } from '@/features/wallet/wallet-changes';
 
-import { fetchDashboard, fetchWallet, syncSteps } from './api';
 import { getDeviceID } from './device-id';
 import { connectStepSource, readDailySteps } from './step-source';
 import { recentVietnamDays } from './vietnam-days';
@@ -109,7 +107,7 @@ export function useDailyActivity(): DailyActivityFeed {
         }
         // Read the wallet after the sync, which can credit points for any synced day.
         // If only this request fails, keep the new steps and the last known balance.
-        const balance = await withAccessToken((token) => fetchWallet(token, abort.signal)).then(
+        const balance = await withAccessToken((token) => fetchBalance(token, abort.signal)).then(
           (wallet) => wallet.balance,
           (error: unknown) => {
             if (abort.signal.aborted) throw error;

@@ -29,11 +29,17 @@ Keep generated `expo-env.d.ts` and `.expo/` files out of Git.
 - Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
 - Docs: https://docs.expo.dev/router/introduction.md
 
+## API calls
+
+- Define every endpoint and its request and response types in `src/api/index.ts`, and import them from `@/api`. Do not add `api.ts` files to features.
+- `src/api/client.ts` owns the host, auth header, timeout, and errors. Only `src/api/` may call `fetch` or `apiRequest`; lint enforces this.
+
 ## UI styles
 
 - The approved app design is the Canva design "Walk & Earn Vietnam — Mobile UI" (design ID `DAHePtrpj4M`), shared with the team in Canva. Follow its screens for new UI; ask for exported pages if you cannot open it. Never commit Canva edit links.
 - Use Canva page 13 as the design reference. Keep palette values in `src/styles/palette.json` and typography, spacing, radii, and sizes in `src/styles/tokens.ts`.
-- Use the shared styles in `src/styles/` for controls, navigation, and screen layouts. Keep static style declarations out of screens and reuse a token when a design value repeats.
+- Define every style in `src/styles/`; lint rejects `StyleSheet.create` anywhere else. Check `components.ts` (text, controls, navigation) and `screens.ts` (layout, cards, lists, progress bars) first. Put a style only one area uses in that area's file, such as `recording.ts`, and move it to a shared file once a second area needs it.
+- Keep static style declarations out of screens and reuse a token when a design value repeats.
 
 ## Building with EAS
 

@@ -2,11 +2,11 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { AppState, Platform, Pressable, View } from 'react-native';
 
+import { allowsStepSharing, ApiError, fetchHealthConsent, type HealthConsent, saveHealthConsent } from '@/api';
 import { ThemedText } from '@/components/themed-text';
 import { controlStyles, textStyles } from '@/styles/components';
 import { screenStyles } from '@/styles/screens';
 
-import { allowsStepSharing, AuthAPIError, fetchHealthConsent, type HealthConsent, saveHealthConsent } from './api';
 import { useAuth } from './session-context';
 
 const source = Platform.OS === 'ios' ? 'Apple Sức khỏe' : Platform.OS === 'android' ? 'Health Connect' : 'thiết bị của bạn';
@@ -21,7 +21,7 @@ const statusLabel: Record<HealthConsent['status'], string> = {
 const sessionError = 'Chưa thể xác nhận phiên đăng nhập. Hãy thử lại.';
 
 function isUnauthorized(err: unknown) {
-  return err instanceof AuthAPIError && err.status === 401;
+  return err instanceof ApiError && err.status === 401;
 }
 
 export function HealthConsentSection({ disabled }: { disabled: boolean }) {

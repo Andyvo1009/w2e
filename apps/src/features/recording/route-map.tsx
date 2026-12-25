@@ -2,9 +2,9 @@ import { View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { textStyles } from '@/styles/components';
+import { recordingStyles } from '@/styles/recording';
 import { screenStyles } from '@/styles/screens';
 
-import { recordingStyles } from './styles';
 import type { TrackPoint } from './types';
 
 export type RouteMapProps = { lines: TrackPoint[][]; label: string };
@@ -13,7 +13,7 @@ export type RouteMapProps = { lines: TrackPoint[][]; label: string };
 // iOS uses route-map.ios.tsx.
 export function RouteMap({ label }: RouteMapProps) {
   return (
-    <View style={[screenStyles.card, recordingStyles.card, recordingStyles.noMap]} accessibilityLabel={label}>
+    <View style={[screenStyles.card, screenStyles.spaced, recordingStyles.noMap]} accessibilityLabel={label}>
       <ThemedText>Bản đồ chưa sẵn sàng trên thiết bị này</ThemedText>
       <ThemedText type="small" style={textStyles.secondary}>Quãng đường, thời gian và nhịp độ vẫn được tính đầy đủ.</ThemedText>
     </View>

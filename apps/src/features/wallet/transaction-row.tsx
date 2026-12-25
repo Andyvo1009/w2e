@@ -1,10 +1,9 @@
 import { View } from 'react-native';
 
+import type { WalletTransaction } from '@/api';
 import { ThemedText } from '@/components/themed-text';
 import { textStyles } from '@/styles/components';
-
-import type { WalletTransaction } from './api';
-import { walletStyles } from './styles';
+import { screenStyles } from '@/styles/screens';
 
 const numberFormat = new Intl.NumberFormat('vi-VN');
 const dateTimeFormat = new Intl.DateTimeFormat('vi-VN', {
@@ -46,12 +45,12 @@ export function TransactionRow({ transaction }: { transaction: WalletTransaction
         completed,
         `Số dư ${balance} điểm`,
       ].filter(Boolean).join(', ')}
-      style={walletStyles.row}>
-      <View style={walletStyles.rowCopy}>
+      style={screenStyles.listRow}>
+      <View style={screenStyles.flex}>
         <ThemedText type="smallBold">{title(transaction)}</ThemedText>
         <ThemedText type="caption" style={textStyles.secondary}>{completed ? `${time} · ${completed}` : time}</ThemedText>
       </View>
-      <View style={walletStyles.rowAmount}>
+      <View style={screenStyles.rowEnd}>
         <ThemedText type="emphasis">{`${amount < 0 ? '−' : '+'}${points}`}</ThemedText>
         <ThemedText type="caption" style={textStyles.secondary}>{`Số dư ${balance}`}</ThemedText>
       </View>

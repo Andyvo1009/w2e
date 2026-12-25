@@ -5,8 +5,8 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ApiError } from '@/api';
 import { ThemedText } from '@/components/themed-text';
-import { AuthAPIError } from '@/features/auth/api';
 import { authUnavailableReason } from '@/features/auth/availability';
 import { googleUnavailableReason } from '@/features/auth/google';
 import { useAuth } from '@/features/auth/session-context';
@@ -33,7 +33,7 @@ export default function SignInScreen() {
     try {
       await action();
     } catch (err) {
-      setError(err instanceof AuthAPIError && err.status === 404
+      setError(err instanceof ApiError && err.status === 404
         ? 'Máy chủ chưa bật phương thức đăng nhập này.'
         : 'Chưa thể đăng nhập. Hãy kiểm tra kết nối rồi thử lại.');
     } finally {

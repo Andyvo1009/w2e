@@ -1,9 +1,10 @@
 import { View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 
+import { recordingStyles } from '@/styles/recording';
+
 import { RouteLines } from './route-lines';
 import type { RouteMapProps } from './route-map';
-import { recordingStyles } from './styles';
 import type { TrackPoint } from './types';
 
 // About 300 meters, so a short route is not zoomed in to a few houses.

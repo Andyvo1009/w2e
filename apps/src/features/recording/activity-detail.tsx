@@ -3,6 +3,7 @@ import { Alert, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { textStyles } from '@/styles/components';
+import { recordingStyles } from '@/styles/recording';
 import { screenStyles } from '@/styles/screens';
 
 import { Action, Heading, ProblemMessage, useAction } from './controls';
@@ -11,7 +12,6 @@ import { deleteRecording } from './recorder';
 import { RouteMap } from './route-map';
 import { Failed, Loading, SavedActivity } from './saved-activity';
 import { Stats } from './stats';
-import { recordingStyles } from './styles';
 import type { Recording } from './types';
 import { type Track, useTrack } from './use-track';
 
@@ -50,9 +50,9 @@ function Activity({ activity }: { activity: Recording }) {
       {state.status === 'loading' && <Loading />}
       {state.status === 'error' && <Failed onRetry={reload} />}
       {track && <Route track={track} />}
-      <View style={[screenStyles.card, recordingStyles.timer]}>
+      <View style={[screenStyles.card, screenStyles.forest, screenStyles.spaced]}>
         <Stats ms={activity.recordedMs} track={track} />
-        {hasRoute && <ThemedText type="small" style={recordingStyles.onForestMuted}>Quãng đường và nhịp độ là ước tính từ GPS.</ThemedText>}
+        {hasRoute && <ThemedText type="small" style={textStyles.onForestMuted}>Quãng đường và nhịp độ là ước tính từ GPS.</ThemedText>}
       </View>
       <ThemedText type="small" style={textStyles.secondary}>Bản ghi chỉ được lưu trên điện thoại này.</ThemedText>
       {problem && <ProblemMessage problem={problem} />}
@@ -71,7 +71,7 @@ function Activity({ activity }: { activity: Recording }) {
 function Route({ track }: { track: Track }) {
   if (track.lines.length === 0) {
     return (
-      <View style={[screenStyles.card, recordingStyles.card, recordingStyles.noMap]}>
+      <View style={[screenStyles.card, screenStyles.spaced, recordingStyles.noMap]}>
         <ThemedText>Không có quãng đường để hiển thị</ThemedText>
         <ThemedText type="small" style={textStyles.secondary}>
           {track.last === null

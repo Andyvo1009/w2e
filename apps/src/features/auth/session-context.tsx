@@ -1,9 +1,9 @@
 import { createContext, type PropsWithChildren, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
+import { ApiError, type AuthUser, deleteCurrentAccount, exchangeEmailPassword, exchangeGoogleToken, type ProfileUpdate, refreshSession, revokeSession, saveProfile, type Session } from '@/api';
 import { deleteUserRecordings, finishRecording } from '@/features/recording/recorder';
 
-import { AuthAPIError, type AuthUser, deleteCurrentAccount, exchangeEmailPassword, exchangeGoogleToken, type ProfileUpdate, refreshSession, revokeSession, saveProfile, type Session } from './api';
 import { clearGoogleSignIn, getGoogleIDToken } from './google';
 import { deleteRefreshToken, readRefreshToken, writeRefreshToken } from './session-storage';
 
@@ -59,7 +59,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
           if (token) await saveSession(await refreshSession(token));
           else setRecoveryMessage(null);
         } catch (error) {
-          if (error instanceof AuthAPIError && error.status === 401) {
+          if (error instanceof ApiError && error.status === 401) {
             await deleteRefreshToken().catch(() => undefined);
             await finishRecording().catch(() => undefined); // location stops when the account signs out
             sessionRef.current = null;
@@ -115,7 +115,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const signInWithPassword = (email: string, password: string) => finishSignIn(() => exchangeEmailPassword(email, password));
 
   async function updateProfile(profile: ProfileUpdate) {
-    if (!session) throw new AuthAPIError(401);
+    if (!session) throw new ApiError(401);
     if (changingAccount.current) throw new Error('An account operation is already running');
     changingAccount.current = true;
     try {
@@ -134,11 +134,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const withAccessToken = useCallback(async <T,>(call: (accessToken: string) => Promise<T>) => {
     if (sessionRef.current && Date.now() + refreshEarly >= sessionRef.current.expiresAt) await restore();
     const active = sessionRef.current;
-    if (!active) throw new AuthAPIError(401);
+    if (!active) throw new ApiError(401);
     try {
       return await call(active.accessToken);
     } catch (error) {
-      if (!(error instanceof AuthAPIError && error.status === 401)) throw error;
+      if (!(error instanceof ApiError && error.status === 401)) throw error;
       await restore();
       const restored = sessionRef.current;
       if (!restored || restored.accessToken === active.accessToken) throw error;
@@ -165,7 +165,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   async function deleteAccount() {
-    if (!session) throw new AuthAPIError(401);
+    if (!session) throw new ApiError(401);
     if (changingAccount.current) throw new Error('An account operation is already running');
     changingAccount.current = true;
     let refreshAfterFailure = false;
@@ -180,7 +180,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setSession(null);
       await clearGoogleSignIn().catch(() => undefined);
     } catch (err) {
-      refreshAfterFailure = (err instanceof AuthAPIError && err.status === 401)
+      refreshAfterFailure = (err instanceof ApiError && err.status === 401)
         || Date.now() + refreshEarly >= session.expiresAt;
       throw err;
     } finally {

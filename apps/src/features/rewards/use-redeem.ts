@@ -2,10 +2,8 @@ import { randomUUID } from 'expo-crypto';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
-import { ApiError } from '@/api/client';
+import { ApiError, redeemVoucher } from '@/api';
 import { useAuth } from '@/features/auth/session-context';
-
-import { redeemVoucher } from './api';
 
 export type RedeemState =
   | { status: 'idle' }

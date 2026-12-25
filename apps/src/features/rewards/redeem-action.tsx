@@ -1,11 +1,11 @@
 import { Alert, Pressable, View } from 'react-native';
 
+import type { Voucher } from '@/api';
 import { ThemedText } from '@/components/themed-text';
 import { controlStyles, textStyles } from '@/styles/components';
+import { screenStyles } from '@/styles/screens';
 
-import type { Voucher } from './api';
 import { formatPoints } from './format';
-import { rewardStyles } from './styles';
 import type { Redeem, RedeemState } from './use-redeem';
 
 const refusalText: Record<string, string> = {
@@ -48,7 +48,7 @@ export function RedeemAction({ voucher, balance, redeem }: { voucher: Voucher; b
   else if (short) label = 'Chưa đủ điểm';
 
   return (
-    <View style={rewardStyles.redeem}>
+    <View style={screenStyles.spaced}>
       {problem && <ThemedText accessibilityRole="alert" type="small" style={textStyles.error}>{problem}</ThemedText>}
       <Pressable
         accessibilityRole="button"

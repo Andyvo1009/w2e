@@ -6,6 +6,7 @@ import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { useAuth } from '@/features/auth/session-context';
 import { controlStyles, textStyles } from '@/styles/components';
+import { recordingStyles } from '@/styles/recording';
 import { screenStyles } from '@/styles/screens';
 import { palette, size } from '@/styles/tokens';
 
@@ -15,7 +16,6 @@ import { activityName, activityTitle, formatDistance, formatDuration, spokenDura
 import { LiveMap } from './live-map';
 import { finishRecording, pauseRecording, resumeRecording, startRecording } from './recorder';
 import { SignalIcon } from './signal-icon';
-import { recordingStyles } from './styles';
 import { elapsedMs, type Position, type Recording, type RecordingKind } from './types';
 import { useActiveRecording } from './use-active-recording';
 import { useTrack } from './use-track';
@@ -39,7 +39,7 @@ export function RecordingScreen() {
   }
   if (state.status === 'error') {
     return (
-      <View style={[screenStyles.card, recordingStyles.card]}>
+      <View style={[screenStyles.card, screenStyles.spaced]}>
         <ThemedText accessibilityRole="alert" style={textStyles.error}>Chưa thể mở bản ghi trên điện thoại này.</ThemedText>
         <Action label="Thử lại" onPress={reload} />
       </View>
@@ -125,7 +125,7 @@ function Active({ recording, startedNear }: { recording: Recording; startedNear:
         <Total label="Quãng đường" value={formatDistance(track?.meters ?? 0)} />
       </View>
       {paused && recording.interrupted && (
-        <View style={[screenStyles.card, recordingStyles.card]}>
+        <View style={[screenStyles.card, screenStyles.spaced]}>
           <ThemedText accessibilityRole="alert">Bản ghi đã bị gián đoạn</ThemedText>
           <ThemedText type="small" style={textStyles.secondary}>
             Ứng dụng đã bị đóng hoặc quyền vị trí đã bị tắt. Phần bị gián đoạn không được tính. Bạn có thể ghi tiếp hoặc kết thúc.
@@ -152,8 +152,8 @@ function Active({ recording, startedNear }: { recording: Recording; startedNear:
 
 function Total({ label, value, spoken = value }: { label: string; value: string; spoken?: string }) {
   return (
-    <View accessible accessibilityLabel={`${label}: ${spoken}`} style={recordingStyles.stat}>
-      <ThemedText type="title" numberOfLines={1} adjustsFontSizeToFit style={recordingStyles.total}>{value}</ThemedText>
+    <View accessible accessibilityLabel={`${label}: ${spoken}`} style={screenStyles.flex}>
+      <ThemedText type="title" numberOfLines={1} adjustsFontSizeToFit style={textStyles.tabular}>{value}</ThemedText>
       <ThemedText type="small" style={textStyles.secondary}>{label}</ThemedText>
     </View>
   );

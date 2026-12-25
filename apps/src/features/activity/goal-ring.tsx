@@ -1,8 +1,8 @@
 import { View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-
-import { dashboardStyles } from './styles';
+import { dashboardStyles } from '@/styles/activity';
+import { textStyles } from '@/styles/components';
 
 // Two clipped half rings draw the arc, so the app needs no SVG dependency.
 export function GoalRing({ percent }: { percent: number }) {
@@ -19,7 +19,7 @@ export function GoalRing({ percent }: { percent: number }) {
       <HalfArc side="right" angle={Math.min(angle, 180)} />
       {angle > 180 && <HalfArc side="left" angle={angle} />}
       <ThemedText type="title" maxFontSizeMultiplier={1.2} style={dashboardStyles.ringValue}>{percent}%</ThemedText>
-      <ThemedText type="caption" maxFontSizeMultiplier={1.2} style={dashboardStyles.onForestMuted}>mục tiêu</ThemedText>
+      <ThemedText type="caption" maxFontSizeMultiplier={1.2} style={textStyles.onForestMuted}>mục tiêu</ThemedText>
     </View>
   );
 }
