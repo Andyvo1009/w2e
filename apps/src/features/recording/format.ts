@@ -12,6 +12,12 @@ const dateTime = new Intl.DateTimeFormat('vi-VN', {
   minute: '2-digit',
   timeZone: 'Asia/Ho_Chi_Minh',
 });
+const day = new Intl.DateTimeFormat('vi-VN', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  timeZone: 'Asia/Ho_Chi_Minh',
+});
 const kilometers = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export function formatDuration(ms: number) {
@@ -33,6 +39,10 @@ export function formatDistance(meters: number) {
 
 export function formatStart(at: number) {
   return dateTime.format(new Date(at));
+}
+
+export function formatDay(at: number) {
+  return day.format(new Date(at));
 }
 
 // Too short a distance gives a pace that is mostly GPS error.

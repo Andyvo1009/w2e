@@ -40,6 +40,7 @@ function Routes() {
         <Stack.Screen name="record" />
         <Stack.Screen name="activities/index" />
         <Stack.Screen name="activities/[id]" />
+        <Stack.Screen name="activities/[id]/share" />
       </Stack.Protected>
     </Stack>
   );

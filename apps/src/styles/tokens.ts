@@ -26,6 +26,7 @@ export const size = {
   contentWidth: 480,
   welcomeImageHeight: 280,
   mapHeight: 320,
+  shareRoute: 240,
 } as const;
 
 const font = {

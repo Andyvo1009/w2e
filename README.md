@@ -440,6 +440,9 @@ while a recording continues in the background.
 - **Xem các buổi tập đã ghi** on the home screen lists the user's finished recordings. Each
   one shows its route on a map with distance, time and average pace. The pace leaves out the
   parts without a GPS signal, and a recording with no route still shows its time.
+- **Chia sẻ buổi tập** previews an image with the route's shape, distance, time and pace, then
+  opens the system share sheet. The image has no street map and no time of day. It leaves out
+  the route within 200 m of the start and finish unless the user turns that off.
 - The map uses Apple Maps on iOS. Android shows the numbers without a map, because
   `react-native-maps` needs a Google Maps API key there and closes the app without one.
 - Recording needs a native build. In the iOS simulator, choose a moving location under

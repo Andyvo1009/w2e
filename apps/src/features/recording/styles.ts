@@ -36,5 +36,11 @@ export const recordingStyles = StyleSheet.create({
   rowCopy: { flex: 1 },
   rowValues: { alignItems: 'flex-end' },
   list: { gap: 0 },
+  shareFrame: { borderRadius: radius.card, overflow: 'hidden' },
+  shareCard: { backgroundColor: palette.forest, padding: spacing.xl, gap: spacing.lg },
+  shareBrand: { color: palette.lime },
+  shareRoute: { width: size.shareRoute, height: size.shareRoute, alignSelf: 'center' },
+  shareStroke: { position: 'absolute', borderRadius: radius.pill, backgroundColor: palette.lime },
+  shareOption: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   listHeader: { gap: spacing.lg, paddingBottom: spacing.sm },
 });
