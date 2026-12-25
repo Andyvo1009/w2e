@@ -41,6 +41,22 @@ WHERE NOT EXISTS (SELECT 1 FROM earning_status s WHERE s.user_id = a.user_id AND
   AND a.points > (
     SELECT COALESCE(SUM(amount), 0) FROM points_ledger_entries l
     WHERE l.user_id = a.user_id AND l.reason = 'daily_award' AND l.reference = a.day::text
-);
+)
+UNION ALL
+-- A suspended user's reward can be on hold, so theirs may have no credit yet.
+SELECT 'challenge reward without exactly one matching credit', COUNT(*)
+FROM challenge_rewards r
+CROSS JOIN LATERAL (
+    SELECT COUNT(*) AS credits, COUNT(*) FILTER (WHERE l.kind = 'credit' AND l.amount = r.points) AS matching
+    FROM points_ledger_entries l
+    WHERE l.user_id = r.user_id AND l.reason = 'challenge' AND l.reference = r.challenge_id::text
+) ledger
+WHERE (ledger.credits <> 1 OR ledger.matching <> 1)
+  AND NOT (ledger.credits = 0 AND EXISTS (SELECT 1 FROM earning_status s WHERE s.user_id = r.user_id AND s.suspended))
+UNION ALL
+SELECT 'challenge credit without a reward', COUNT(*)
+FROM points_ledger_entries l
+WHERE l.reason = 'challenge'
+  AND NOT EXISTS (SELECT 1 FROM challenge_rewards r WHERE r.challenge_id::text = l.reference AND r.user_id = l.user_id);
 
 COMMIT;

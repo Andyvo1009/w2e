@@ -5,6 +5,8 @@ import { TextAction } from '@/components/button';
 import { Group, Row } from '@/components/group';
 import { Message } from '@/components/message';
 import { ThemedText } from '@/components/themed-text';
+import { ChallengeRow } from '@/features/challenge/challenge-row';
+import { useChallenge } from '@/features/challenge/use-challenge';
 import { RecordButton } from '@/features/recording/record-button';
 import { RewardGoalCard } from '@/features/rewards/reward-goal-card';
 import { HoldNotice } from '@/features/wallet/hold-notice';
@@ -34,6 +36,10 @@ type Props = { feed: DailyActivityFeed; goal: number | null };
 export function DailyDashboard({ feed, goal }: Props) {
   const { state, refreshing, refresh } = feed;
   const { state: streak } = useStreak();
+  const { state: challenge } = useChallenge();
+  // Without a challenge there is no row. After a failed load, its screen says what is wrong.
+  const challengeRow = (challenge.status === 'error' || (challenge.status === 'ready' && challenge.data.challenge !== null))
+    && <ChallengeRow state={challenge} />;
 
   if (state.status !== 'ready') {
     return (
@@ -42,6 +48,7 @@ export function DailyDashboard({ feed, goal }: Props) {
         <Group>
           <GoalRow goal={goal} />
           <StreakRow state={streak} />
+          {challengeRow}
         </Group>
         {/* Recording does not need step data. */}
         <RecordButton secondary />
@@ -59,6 +66,7 @@ export function DailyDashboard({ feed, goal }: Props) {
       </View>
       <Group>
         <StreakRow state={streak} />
+        {challengeRow}
       </Group>
       <RewardGoalCard balance={activity.balance} />
       {activity.held !== null && <HoldNotice held={activity.held} />}
@@ -157,7 +165,7 @@ function GoalRow({ goal }: { goal: number | null }) {
 // The screen it opens says why there is no number yet.
 function StreakRow({ state }: { state: StreakState }) {
   const router = useRouter();
-  const days = state.status === 'ready' ? state.streak.current_streak : 0;
+  const days = state.status === 'ready' ? state.data.current_streak : 0;
   return (
     <Row
       label="Chuỗi ngày đạt mục tiêu"

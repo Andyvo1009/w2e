@@ -38,6 +38,13 @@ test('shows the balance and the latest transactions', async () => {
   expect(screen.getByLabelText('Đi bộ ngày 22/12, Cộng 120 điểm, 23/12, 00:30, Số dư 1.500 điểm')).toBeOnTheScreen();
 });
 
+test('names a challenge reward', async () => {
+  answer({ 'GET wallet/transactions': { transactions: [{ ...award, reason: 'challenge', day: null }], next_cursor: null } });
+  await render();
+
+  expect(await screen.findByText('Thưởng thử thách')).toBeOnTheScreen();
+});
+
 test('shows that it is loading', async () => {
   answer({ 'GET wallet': silent });
   await render();

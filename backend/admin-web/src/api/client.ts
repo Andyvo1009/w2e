@@ -54,6 +54,7 @@ export function errorText(error: unknown): string {
       return 'Biểu mẫu không hợp lệ hoặc quá lớn.';
     case 'partner_not_found':
     case 'campaign_not_found':
+    case 'challenge_not_found':
     case 'user_not_found':
     case 'flag_not_found':
       return 'Mục này không còn nữa. Hãy tải lại trang.';

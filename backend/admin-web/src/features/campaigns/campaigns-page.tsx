@@ -1,6 +1,6 @@
 import { Link, useSearchParams } from 'wouter';
 
-import { Loaded, Table, useTitle } from '../../components/ui';
+import { Loaded, Pages, readPage, Table, useTitle } from '../../components/ui';
 import { formatCount } from '../../format';
 import { useCampaigns } from './api';
 import { StatusLabel } from './campaign-status';
@@ -54,21 +54,10 @@ export function CampaignsPage() {
                 Chưa có chiến dịch nào. Hãy <Link href="/partners">thêm đối tác</Link> trước, rồi tạo chiến dịch.
               </p>
             )}
-            {page > 1 || next ? (
-              <nav className="pages" aria-label="Phân trang">
-                {page > 1 ? <Link href={`/campaigns?page=${page - 1}`}>Trang trước</Link> : null}
-                {next ? <Link href={`/campaigns?page=${next}`}>Trang sau</Link> : null}
-              </nav>
-            ) : null}
+            <Pages path="/campaigns" page={page} next={next} />
           </>
         )}
       </Loaded>
     </>
   );
-}
-
-/** The page in the address, or the first one when it makes no sense. */
-function readPage(text: string | null): number {
-  const page = Number(text);
-  return Number.isInteger(page) && page >= 1 && page <= 10_000 ? page : 1;
 }

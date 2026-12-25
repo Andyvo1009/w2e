@@ -374,6 +374,9 @@ in the Google Cloud console, for each address the pages run on:
 - **Limit per user:** optional, 1 to 1,000 redemptions per user over the whole campaign.
   A new campaign suggests 1; empty means no limit. Lowering it only blocks further
   redemptions.
+- **Challenges:** a new challenge is hidden until an operator turns it on, no later than
+  its first day. Then every user takes part. Challenges that are on cannot share a day.
+  From the first day on, only the title can change; turning a challenge off then is final.
 - **Users:** search by email, name or user ID. A user's page shows their balance,
   points history, redeemed vouchers with codes, and step flags. Operators can review
   each flag there, as with the flag endpoints below.
@@ -418,6 +421,11 @@ two `/login` endpoints need no session.
 | `PUT /campaigns/{id}` | The campaign's details | `204` |
 | `PUT /campaigns/{id}/active` | `{"active":true}` | `204` |
 | `POST /campaigns/{id}/codes` | A `multipart/form-data` form of up to 2 MB with `codes`, as text, or `file` | `{"added":2,"duplicates":1,"elsewhere":0}` |
+| `GET /challenges` | Optional `page`, from 1 | `{"challenges":[...],"next_page":2}`, 50 a page, latest first day first |
+| `POST /challenges` | `id` and the details: `title`, `first_day`, `last_day`, `target_steps` and `reward_points`, or `null` | `204`. The challenge starts turned off |
+| `GET /challenges/{id}` | | The challenge |
+| `PUT /challenges/{id}` | The challenge's details | `204`, `409 challenge_started` when more than the title changes too late, or `409 challenge_overlap` |
+| `PUT /challenges/{id}/active` | `{"active":true}` | `204`, `409 first_day_passed`, `409 challenge_overlap`, or `409 challenge_started` once it was turned off for good |
 | `GET /users` | Optional `q`, up to 200 characters | `{"users":[...],"limit":50}`, the newest 50 matches |
 | `GET /users/{id}` | | The account with `balance`, `earning`, `flags`, `transactions`, `redemptions` and `gps`, each list with its latest 50 |
 | `POST /users/{id}/earning` | `{"suspended":true,"note":"..."}` | `204`, or `400 invalid_note` |
@@ -859,6 +867,48 @@ sync can lengthen or shorten it. A day keeps its own goal, stored in `step_goal_
 - Without a goal, 8,000 steps apply, the number the app suggests.
 - Goals from before this table existed are unknown, so the goal at that time covers all earlier days.
 
+### Weekly challenge
+
+Operators set up a personal step challenge in the [dashboard](#admin-dashboard): a title,
+the first and last day (both count, at most 31 days), a step target and an optional point
+reward. Every user takes part; there is no joining, group or ranking.
+
+`GET /api/v1/challenge` requires a bearer access token and returns the challenge that
+covers today, else the next one, else the one that finished last:
+
+```json
+{
+  "challenge": {
+    "id": "5f0f6f0e-6d1c-4a55-9d0a-0d1f7c2b9a11",
+    "title": "Tuần đi bộ",
+    "status": "active",
+    "first_day": "2026-12-28",
+    "last_day": "2027-01-03",
+    "target_steps": 50000,
+    "steps": 21300,
+    "reached": false,
+    "reward_points": 200,
+    "reward_credited": false
+  }
+}
+```
+
+`challenge` is `null` when none was turned on. `status` is `upcoming`, `active` or
+`finished`, and `reward_points` is `null` for a challenge just for fun. `steps` adds up the
+same reconciled daily totals that earn points, on each request, so steps typed in by hand
+and rejected totals do not count. Days are in `Asia/Ho_Chi_Minh`.
+
+A step sync that brings the total to the target records the reward in `challenge_rewards`
+and credits it to the wallet, in the transaction that awards the synced days. Each user
+gets a challenge's reward once:
+
+- Steps of a challenge day that arrive after the last day still count, for as long as step
+  sync accepts that day.
+- A later correction to fewer steps does not take a reward back; `reached` stays `true`.
+- While the account's earning is suspended, the reward is on hold with the daily awards
+  and is credited when earning is restored.
+- A challenge that was turned off gives no more rewards. Those already recorded stay.
+
 ### Wallet and points ledger
 
 Every change to a user's points is an entry in `points_ledger_entries`: a
@@ -869,7 +919,8 @@ the user's entries and never goes below zero.
 
 Each entry has a per-user idempotency key, so a retried post returns the
 original entry and changes nothing. Daily awards use `daily_award:<day>:<total>`
-and credit only the difference from what the day already earned. Writers lock
+and credit only the difference from what the day already earned. A challenge reward's
+reference is the challenge, and a unique index allows one per user. Writers lock
 the wallet row before posting, so concurrent requests for one user apply one at
 a time. Other features post inside their own transaction through
 `wallet.Service.PostTx`.
@@ -882,7 +933,7 @@ balance, `0` before the first credit:
 ```
 
 `earning_on_hold` is `true` while an operator has suspended the account's earning.
-`held_points` is then the total of awarded points, from any day, that the wallet has
+`held_points` is then the total of awarded points, from any day or challenge, that the wallet has
 not been credited; it is not part of `balance`. Both return to `false` and `0` once
 earning is restored, which credits the held points. `GET /api/v1/dashboard` returns
 the same two fields. While earning is on hold, a day's `points` can include held points.
@@ -910,8 +961,8 @@ the same two fields. While earning is on hold, a day's `points` can include held
 }
 ```
 
-`kind` is `credit`, `debit` or `adjustment`, and `reason` is `daily_award`,
-`redemption` or `adjustment`. `amount` is negative when points leave the wallet.
+`kind` is `credit`, `debit` or `adjustment`, and `reason` is `daily_award`, `challenge`,
+`redemption` or `adjustment`. Apps must accept reasons they do not know. `amount` is negative when points leave the wallet.
 `day` is the earning day of a daily award and `null` otherwise. One day can have
 several credits, because each step sync adds only the points still missing.
 `status` is always `completed`: an entry is written only when its change is final.
