@@ -84,17 +84,8 @@ func (r *Postgres) SetEmailPassword(ctx context.Context, email string, codeHash 
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	// Claim the accepted code by expiring it. The claim fails if the code was
-	// replaced or if account deletion removed it after it was accepted.
-	tag, err := tx.Exec(ctx, `
-		UPDATE auth_email_codes SET expires_at = NOW()
-		WHERE email = $1 AND purpose = $2 AND code_hash = $3 AND attempts_remaining = 0 AND expires_at > NOW()
-	`, email, service.EmailPasswordCode, codeHash)
-	if err != nil {
+	if err := claimEmailCode(ctx, tx, email, service.EmailPasswordCode, codeHash); err != nil {
 		return err
-	}
-	if tag.RowsAffected() == 0 {
-		return service.ErrInvalidCode
 	}
 
 	var id string

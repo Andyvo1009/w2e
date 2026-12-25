@@ -168,8 +168,34 @@ limits at the API ingress when exposing these endpoints publicly.
 The legacy `POST /auth/email/code` and `POST /auth/email/verify` endpoints still
 support older clients for accounts that have yet to set a password.
 
-Google, Apple and email are separate sign-in identities. Keep using the same method for
-an existing account until account linking is supported.
+### Adding a sign-in method
+
+Google, Apple and email are separate sign-in identities, and signing in with a new one
+creates a new account. A signed-in user can add the methods that the account does not have
+in **Cá nhân**. Accounts are never linked because their email addresses match, and a method
+cannot be removed yet. All paths below use the `/api/v1` prefix and need a bearer access token.
+
+| Endpoint | Request body | Result |
+| --- | --- | --- |
+| `GET /me/sign-in-methods` | — | Returns `{"linked":[{"provider":"google","email":"..."}],"available":["apple","email"],"recent_sign_in":true}`. `available` lists what this API offers and the account does not have. |
+| `POST /me/sign-in-methods/google` | `{"id_token":"..."}` | Adds the Google account and returns the same body as `GET`. |
+| `POST /me/sign-in-methods/apple` | Same as `POST /auth/apple` | Adds the Apple account and returns the same body as `GET`. The name is ignored. |
+| `POST /me/sign-in-methods/email/code` | `{"email":"..."}` | Sends an 8-digit code. Returns `204` on delivery, whether or not the address has an account. |
+| `POST /me/sign-in-methods/email` | `{"email":"...","code":"...","password":"..."}` | Uses the code, adds the address with the password, and returns the same body as `GET`. |
+
+- The session must come from a sign-in within the last 15 minutes. Refreshing it does not
+  count, and sessions from before migration V24 never do. Otherwise the `POST` endpoints
+  return `403 recent_sign_in_required` and the app asks the user to sign in again.
+- `409 identity_taken` means that the identity already has its own account. It is only
+  returned after the caller proved that they own the identity. Nothing is merged, and points
+  and vouchers never move. `409 method_already_linked` means that this account already uses a
+  different identity of that kind.
+- Adding the same identity again succeeds and changes nothing; an email keeps its password.
+- A rejected identity, code or password returns `400` with `invalid_identity`, `invalid_code`
+  or `invalid_password`. `401` is only used for the session itself.
+- The `POST` endpoints share a limit of ten requests per minute for each user. Codes have the
+  same cooldown, expiry and guess limit as above, and only work for adding a method.
+- Existing sessions stay valid. The account keeps its name and the `email` in `GET /me`.
 
 ### Profile and daily step goal
 
@@ -259,7 +285,9 @@ make revoke-operator EMAIL=ops@example.com
 
 The address matches regardless of case. If you signed in with both Google and
 email using that address, both accounts change. The command prints the changed
-accounts, or `UPDATE 0` when none match. `GET /api/v1/admin/me` returns
+accounts, or `UPDATE 0` when none match. Access belongs to the account, so every sign-in
+method that the account has or adds later can use it. The command matches the account's own
+`email`, which does not change when a sign-in method is added. `GET /api/v1/admin/me` returns
 `{"id":"...","email":"...","role":"operator"}` for an operator.
 
 ### Admin pages

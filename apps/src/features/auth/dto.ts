@@ -49,6 +49,22 @@ export type PasswordResetRequest = {
   password: string;
 };
 
+export type SignInProvider = 'google' | 'apple' | 'email';
+
+export type SignInMethods = {
+  linked: { provider: SignInProvider; email: string }[];
+  // Offered by the API and not used by this account yet.
+  available: SignInProvider[];
+  // Adding a method needs a sign-in within the last 15 minutes.
+  recent_sign_in: boolean;
+};
+
+export type LinkEmailRequest = {
+  email: string;
+  code: string;
+  password: string;
+};
+
 export type RefreshTokenRequest = {
   refresh_token: string;
 };

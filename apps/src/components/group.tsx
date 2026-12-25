@@ -31,24 +31,32 @@ type RowProps = {
   opens?: boolean;
   destructive?: boolean;
   disabled?: boolean;
-  onPress: () => void;
+  // A row without an action only shows information.
+  onPress?: () => void;
 };
 
 export function Row({ label, detail, value, opens = true, destructive = false, disabled = false, onPress }: RowProps) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={[label, detail, value].filter(Boolean).join(', ')}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [groupStyles.row, (pressed || disabled) && controlStyles.pressed]}>
+  const accessibilityLabel = [label, detail, value].filter(Boolean).join(', ');
+  const content = (
+    <>
       <View style={groupStyles.text}>
         <ThemedText type="headline" style={destructive && textStyles.error}>{label}</ThemedText>
         {detail !== undefined && <ThemedText type="small" style={textStyles.secondary}>{detail}</ThemedText>}
       </View>
       {value !== undefined && <ThemedText type="small" style={[groupStyles.value, textStyles.secondary, textStyles.end]}>{value}</ThemedText>}
-      {opens && <Chevron />}
+      {opens && onPress && <Chevron />}
+    </>
+  );
+  if (!onPress) return <View accessible accessibilityLabel={accessibilityLabel} style={groupStyles.row}>{content}</View>;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [groupStyles.row, (pressed || disabled) && controlStyles.pressed]}>
+      {content}
     </Pressable>
   );
 }

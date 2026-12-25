@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   check:
-    name: Lint and typecheck
+    name: Lint, typecheck and test
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -54,3 +54,7 @@ jobs:
         run: |
           npx --no-install expo customize tsconfig.json
           npx --no-install tsc --noEmit
+
+      - name: Test
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm test
