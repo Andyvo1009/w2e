@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { controlStyles, textStyles } from '@/styles/components';
 
+import { recordingStyles } from './styles';
 import type { StartResult } from './types';
 
 type Problem = Exclude<StartResult, 'started'> | 'failed';
@@ -41,8 +42,13 @@ export function useAction() {
   return { busy, problem, run };
 }
 
-export function Heading({ title }: { title: string }) {
-  return <ThemedText type="title" accessibilityRole="header">{title}</ThemedText>;
+export function Heading({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <View style={recordingStyles.heading}>
+      <ThemedText type="title" accessibilityRole="header" style={recordingStyles.headingText}>{title}</ThemedText>
+      {children}
+    </View>
+  );
 }
 
 export function ProblemMessage({ problem }: { problem: Problem }) {

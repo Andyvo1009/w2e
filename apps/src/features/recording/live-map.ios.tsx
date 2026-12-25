@@ -1,10 +1,11 @@
+import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 
 import { ThemedText } from '@/components/themed-text';
 import { controlStyles, textStyles } from '@/styles/components';
-import { palette } from '@/styles/tokens';
+import { palette, size } from '@/styles/tokens';
 
 import type { LiveMapProps } from './live-map';
 import { RouteLines } from './route-lines';
@@ -29,10 +30,9 @@ export function LiveMap({ lines, place, live }: LiveMapProps) {
   if (latitude === undefined || longitude === undefined) {
     return (
       <View style={[recordingStyles.liveMap, recordingStyles.liveMapEmpty]}>
-        {live && <ActivityIndicator color={palette.forest} />}
-        <ThemedText type="small" style={textStyles.secondary}>
-          {live ? 'Đang tìm vị trí của bạn…' : 'Chưa có vị trí nào được ghi.'}
-        </ThemedText>
+        {live
+          ? <ActivityIndicator accessibilityLabel="Đang tìm vị trí của bạn" color={palette.forest} />
+          : <ThemedText type="small" style={textStyles.secondary}>Chưa có vị trí nào được ghi.</ThemedText>}
       </View>
     );
   }
@@ -59,9 +59,10 @@ export function LiveMap({ lines, place, live }: LiveMapProps) {
       {!following && (
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel="Về vị trí của tôi"
           onPress={() => setFollowing(true)}
-          style={({ pressed }) => [controlStyles.button, controlStyles.primary, recordingStyles.recenter, pressed && controlStyles.pressed]}>
-          <ThemedText type="smallBold">Về vị trí của tôi</ThemedText>
+          style={({ pressed }) => [controlStyles.back, recordingStyles.recenter, pressed && controlStyles.pressed]}>
+          <SymbolView name={{ ios: 'scope', android: 'my_location', web: 'my_location' }} tintColor={palette.forest} size={size.tabIcon} />
         </Pressable>
       )}
     </View>
