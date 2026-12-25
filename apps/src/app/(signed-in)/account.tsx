@@ -14,13 +14,15 @@ import { consentLabel, HealthConsentForm } from '@/features/auth/health-consent-
 import { DeleteAccountForm, GoalForm, NameForm } from '@/features/auth/profile-forms';
 import { useAuth } from '@/features/auth/session-context';
 import { useHealthConsent } from '@/features/auth/use-health-consent';
+import { uploadLabel, UploadSettings } from '@/features/recording/upload-consent-form';
+import { useUploadConsent } from '@/features/recording/use-upload-consent';
 import { accountStyles } from '@/styles/account';
 import { textStyles } from '@/styles/components';
 import { screenStyles } from '@/styles/screens';
 
 const numberFormat = new Intl.NumberFormat('vi-VN');
 
-type SheetName = 'name' | 'goal' | 'steps' | 'delete';
+type SheetName = 'name' | 'goal' | 'steps' | 'uploads' | 'delete';
 
 export default function AccountScreen() {
   const { session } = useAuth();
@@ -33,6 +35,7 @@ function Account({ user }: { user: AuthUser }) {
   // Kept in the route, so Hôm nay can open a sheet here.
   const { sheet } = useLocalSearchParams<{ sheet?: SheetName }>();
   const consent = useHealthConsent();
+  const uploads = useUploadConsent(user.id);
   const [pending, setPending] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState('');
@@ -87,6 +90,7 @@ function Account({ user }: { user: AuthUser }) {
         </Group>
         <Group title="Kết nối">
           <Row label="Số bước" detail="Để tính tiến độ và điểm" value={consentLabel(consent)} disabled={signingOut} onPress={() => open('steps')} />
+          <Row label="Sao lưu buổi tập" detail="Lưu đường đi vào tài khoản" value={uploadLabel(uploads)} disabled={signingOut} onPress={() => open('uploads')} />
           <Row label="Vị trí" detail="Chỉ lưu khi bạn ghi buổi tập" value="Cài đặt" onPress={() => void Linking.openSettings()} />
         </Group>
         <Group title="Tài khoản">
@@ -111,9 +115,17 @@ function Account({ user }: { user: AuthUser }) {
         <HealthConsentForm feed={consent} onSaved={handleConsent} onClose={close} />
       </Sheet>
       <Sheet
+        visible={sheet === 'uploads'}
+        title="Sao lưu buổi tập"
+        subtitle="Bạn chọn có gửi các buổi tập lên Dibo hay không. Bạn có thể đổi lựa chọn bất cứ lúc nào."
+        locked={uploads.saving}
+        onClose={close}>
+        <UploadSettings feed={uploads} />
+      </Sheet>
+      <Sheet
         visible={sheet === 'delete'}
         title="Xóa tài khoản?"
-        subtitle="Hồ sơ và lựa chọn chia sẻ dữ liệu của bạn sẽ bị xóa vĩnh viễn. Bạn sẽ đăng xuất trên mọi thiết bị."
+        subtitle="Hồ sơ, các buổi tập và lựa chọn chia sẻ dữ liệu của bạn sẽ bị xóa vĩnh viễn. Bạn sẽ đăng xuất trên mọi thiết bị."
         locked={pending}
         onClose={close}>
         <DeleteAccountForm {...form} />

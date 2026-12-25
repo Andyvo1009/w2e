@@ -3,6 +3,7 @@ import { SymbolView } from 'expo-symbols';
 import { FlatList, Pressable, View } from 'react-native';
 
 import { BackButton } from '@/components/back-button';
+import { TextAction } from '@/components/button';
 import { Chevron } from '@/components/chevron';
 import { Heading } from '@/components/heading';
 import { Loading } from '@/components/loading';
@@ -17,7 +18,7 @@ import { activityTitle, formatDistance, formatDuration, formatWeekday, spokenDur
 import { RouteShape } from './route-shape';
 import type { Recording } from './types';
 import { useActivities } from './use-activities';
-import { hasRoute, useTrack } from './use-track';
+import { hasDistance, hasRoute, useTrack } from './use-track';
 import { useWeek } from './use-week';
 import { WeekCard } from './week-card';
 
@@ -25,6 +26,7 @@ export function ActivityList({ userID }: { userID: string }) {
   const { state, reload } = useActivities(userID);
   const activities = state.status === 'ready' ? state.activities : null;
   const week = useWeek(activities);
+  const saved = state.status === 'ready' ? state.saved : null;
   const filled = activities !== null && activities.length > 0;
 
   return (
@@ -43,17 +45,31 @@ export function ActivityList({ userID }: { userID: string }) {
         </View>
       }
       ListEmptyComponent={
-        state.status === 'loading' ? (
+        state.status === 'loading' || saved === 'loading' ? (
           <Loading label="Đang tải các buổi tập" />
         ) : state.status === 'error' ? (
           <Message alert title="Chưa thể mở các buổi tập trên điện thoại này." action="Thử lại" onPress={reload} />
+        ) : saved === 'error' ? (
+          <Message
+            alert
+            title="Chưa thể tải các buổi tập đã sao lưu."
+            body="Điện thoại này chưa có buổi tập nào. Hãy kiểm tra kết nối rồi thử lại."
+            action="Thử lại"
+            onPress={reload}
+          />
         ) : (
           <Message
             title="Chưa có buổi tập nào"
-            body="Các buổi đi bộ và chạy bộ bạn ghi sẽ xuất hiện ở đây. Bản ghi chỉ được lưu trên điện thoại này."
+            body="Các buổi đi bộ và chạy bộ bạn ghi sẽ xuất hiện ở đây."
           />
         )
       }
+      ListFooterComponent={filled && saved === 'error' ? (
+        <View>
+          <ThemedText type="small" style={textStyles.secondary}>Chưa tải được các buổi tập chỉ có trên Dibo.</ThemedText>
+          <TextAction label="Thử lại" onPress={reload} />
+        </View>
+      ) : undefined}
     />
   );
 }
@@ -61,7 +77,7 @@ export function ActivityList({ userID }: { userID: string }) {
 function ActivityRow({ activity }: { activity: Recording }) {
   const router = useRouter();
   const { state } = useTrack(activity);
-  const track = state.status === 'ready' && hasRoute(state.track) ? state.track : null;
+  const track = state.status === 'ready' && hasDistance(state.track) ? state.track : null;
   const distance = track && formatDistance(track.meters);
   const title = `${activityTitle[activity.kind]} ${formatWeekday(activity.startedAt)}`;
 
@@ -72,7 +88,7 @@ function ActivityRow({ activity }: { activity: Recording }) {
       onPress={() => router.push({ pathname: '/activities/[id]', params: { id: activity.id } })}
       style={({ pressed }) => [historyStyles.activity, pressed && controlStyles.pressed]}>
       <View style={historyStyles.route}>
-        {track ? (
+        {track && hasRoute(track) ? (
           <RouteShape lines={track.lines} side={size.smallRoute} thickness={size.smallRouteLine} color={palette.accent} />
         ) : (
           <SymbolView

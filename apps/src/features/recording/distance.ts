@@ -1,7 +1,8 @@
 import type { TrackPoint } from './types';
 
-// The server still uses its older rules in backend/internal/recording/process.go. Bring it in line
-// with these before the app uploads recordings, or the saved distance will differ from the screen.
+// The server measures uploaded recordings with the same rules, in backend/internal/recording/process.go.
+// Change both together, or another phone will show a different distance. Its tests compare the two with
+// tracks from backend/internal/recording/testdata/generate.mjs: run that after a change here.
 const earthRadius = 6_371_000;
 // Fixes worse than this cannot place someone on a street.
 export const usableAccuracy = 50;
