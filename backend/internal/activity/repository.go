@@ -41,6 +41,11 @@ func (r *PostgresRepo) SaveReports(
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
+	// One user's syncs run one after the other. Locking only the reports would let two of
+	// them block each other, because days that are new have no row to lock yet.
+	if _, err := tx.Exec(ctx, "SELECT 1 FROM users WHERE id = $1 FOR NO KEY UPDATE", userID); err != nil {
+		return nil, nil, err
+	}
 	previous, err := lockReports(ctx, tx, userID, source, deviceID, reports)
 	if err != nil {
 		return nil, nil, err
