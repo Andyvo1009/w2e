@@ -12,14 +12,17 @@ Use npm and the checked-in `apps/package-lock.json`. Run `make mobile` from the 
 
 Run Expo commands from `apps/`. Use `npx expo install <package>` for SDK dependencies, `npx expo-doctor` to diagnose compatibility, and `npx expo install --fix` when correcting SDK dependency versions.
 
-Run the same lint and type checks as CI. Generate Expo Router types before typechecking a clean checkout.
+Run the same lint, type checks and tests as CI. Generate Expo Router types before typechecking a clean checkout.
 
 ```sh
 npm ci
 npm run lint
 npx --no-install expo customize tsconfig.json
 npx --no-install tsc --noEmit
+npm test
 ```
+
+Tests run with Jest, `jest-expo` and React Native Testing Library, on fake data only. Put them in a `__tests__` folder beside the code, named `<name>-test.ts` or `.tsx`. `src/testing/` has a fake API, a fake recorder and helpers to open a screen as a signed-in user. Every test starts at the same fixed time; do not depend on the computer's time zone.
 
 Keep generated `expo-env.d.ts` and `.expo/` files out of Git.
 
