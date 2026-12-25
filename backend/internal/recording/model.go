@@ -66,6 +66,7 @@ type Summary struct {
 	Quality        Quality
 	PointsReceived int32
 	PointsKept     int32
+	PointsRejected int32 // dropped as GPS errors; for review, never sent to the app
 	RouteExpiresAt time.Time
 	RouteDeleted   bool // the retention period passed and the route and points are gone
 }

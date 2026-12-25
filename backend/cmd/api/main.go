@@ -83,7 +83,7 @@ func run(ctx context.Context) error {
 		walletHandler = wallet.NewHandler(walletService)
 		voucherService := voucher.NewService(voucher.NewPostgresRepo(db), walletService)
 		voucherHandler = voucher.NewHandler(voucherService)
-		recordingService = recording.NewService(recording.NewPostgresRepo(db))
+		recordingService = recording.NewService(recording.NewPostgresRepo(db), activityService)
 		recordingHandler = recording.NewHandler(recordingService)
 		analyticsService, err = analytics.NewService(analytics.NewPostgresRepo(db))
 		if err != nil {
@@ -91,7 +91,7 @@ func run(ctx context.Context) error {
 		}
 		adminHandler, err = admin.NewHandler(admin.Services{
 			Auth: auth, Vouchers: voucherService, Activity: activityService, Wallet: walletService, Earning: earningService,
-			Analytics: analyticsService,
+			Analytics: analyticsService, Recordings: recordingService,
 		}, authConfig.GoogleClientID)
 		if err != nil {
 			return fmt.Errorf("set up admin pages: %w", err)
@@ -107,14 +107,14 @@ func run(ctx context.Context) error {
 		IdleTimeout:       60 * time.Second,
 	}
 
-	// Delete routes past their retention every hour until run returns. The cancel
+	// Delete routes past their retention and review GPS signals every hour until run returns. The cancel
 	// runs before the wait, however run ends.
 	var background sync.WaitGroup
 	defer background.Wait()
 	backgroundCtx, stopBackground := context.WithCancel(ctx)
 	defer stopBackground()
 	if recordingService != nil {
-		background.Go(func() { recordingService.PurgeEvery(backgroundCtx, time.Hour) })
+		background.Go(func() { recordingService.MaintainEvery(backgroundCtx, time.Hour) })
 	}
 
 	serverErrors := make(chan error, 1)

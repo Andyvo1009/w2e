@@ -42,6 +42,9 @@ type flagResponse struct {
 	Rejected  bool            `json:"rejected"`
 	CreatedAt time.Time       `json:"created_at"`
 	Review    *reviewResponse `json:"review"`
+	// GPS rules only: the recording behind the flag, and what the rule measured.
+	RecordingID *string  `json:"recording_id,omitempty"`
+	Measured    *float64 `json:"measured,omitempty"`
 }
 
 func (h *Handler) flags(w http.ResponseWriter, r *http.Request) {
@@ -67,6 +70,7 @@ func (h *Handler) flags(w http.ResponseWriter, r *http.Request) {
 		response[i] = flagResponse{
 			ID: strconv.FormatInt(flag.ID, 10), UserID: flag.UserID, Date: flag.Day.Format(time.DateOnly),
 			Rule: flag.Rule, Steps: flag.Steps, Rejected: flag.Rule.rejects(), CreatedAt: flag.CreatedAt.UTC(),
+			RecordingID: flag.RecordingID, Measured: flag.Measured,
 		}
 		if flag.Review != nil {
 			review := toReviewResponse(*flag.Review)

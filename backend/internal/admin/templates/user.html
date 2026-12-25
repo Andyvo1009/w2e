@@ -52,17 +52,18 @@
 </section>
 
 <section id="flags">
-  <h2>Bước chân đáng ngờ</h2>
+  <h2>Cờ cần xem xét</h2>
   {{if $d.Flags}}
   <div class="table">
   <table>
-    <thead><tr><th>Ngày</th><th>Quy tắc</th><th class="number">Số bước</th><th>Kết luận</th></tr></thead>
+    <thead><tr><th>Ngày</th><th>Quy tắc</th><th class="number">Số bước</th><th>Chi tiết</th><th>Kết luận</th></tr></thead>
     <tbody>
       {{range $d.Flags}}
       <tr>
         <td>{{day .Day}}</td>
         <td>{{or .RuleLabel .Rule}}</td>
         <td class="number">{{points .Steps}}</td>
+        <td>{{measured .Rule .Measured}}{{if .RecordingID}}<br><span class="muted">Buổi ghi {{.RecordingID}}</span>{{end}}</td>
         <td>
           {{with .Review}}
           <p>{{if eq .Decision "cleared"}}Hợp lệ{{else}}Gian lận{{end}} · {{time .CreatedAt}}{{with .Note}}<br><span class="muted">{{.}}</span>{{end}}</p>
@@ -88,6 +89,53 @@
   <p>Không có cờ nào.</p>
   {{end}}
 </section>
+
+{{with $d.GPSLimits}}
+<section id="gps">
+  <h2>Dấu hiệu GPS</h2>
+  <p class="muted">Từ các buổi đi bộ, chạy bộ người dùng tự bật ghi, nên nhiều người không có. Đây chỉ là bằng chứng để xem xét và không tự thay đổi điểm. Được đánh dấu khi đi bộ nhanh hơn {{kmh .WalkSpeed}}, chạy nhanh hơn {{kmh .RunSpeed}}, hơn {{percent .RejectedShare}} điểm GPS bị loại vì lỗi, hoặc quãng đường ghi trong ngày dài hơn {{perstep .MetersPerStep}}.</p>
+  {{if $d.Recordings}}
+  <h3>Buổi ghi</h3>
+  <div class="table">
+  <table>
+    <thead><tr><th>Bắt đầu</th><th>Loại</th><th class="number">Quãng đường</th><th class="number">Di chuyển</th><th class="number">Tốc độ TB</th><th class="number">Điểm GPS lỗi</th></tr></thead>
+    <tbody>
+      {{range $d.Recordings}}
+      <tr>
+        <td>{{time .StartedAt}}</td>
+        <td>{{if eq .Kind "run"}}Chạy bộ{{else}}Đi bộ{{end}}</td>
+        <td class="number">{{points .DistanceMeters}} m</td>
+        <td class="number">{{minutes .MovingSeconds}}</td>
+        <td class="number">{{with .Speed}}{{kmh .}}{{else}}—{{end}}{{if .TooFast}} <span class="status warning">Quá nhanh</span>{{end}}</td>
+        <td class="number">{{with .RejectedShare}}{{percent .}}{{else}}—{{end}}{{if .TooManyErrors}} <span class="status warning">Nhiều lỗi</span>{{end}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  </div>
+  {{if $d.MoreGPS}}<p class="muted">Đang hiển thị các buổi ghi mới nhất.</p>{{end}}
+  <h3>Theo ngày</h3>
+  <div class="table">
+  <table>
+    <thead><tr><th>Ngày</th><th class="number">Quãng đường ghi</th><th class="number">Số bước</th><th class="number">Mét mỗi bước</th></tr></thead>
+    <tbody>
+      {{range $d.GPSDays}}
+      <tr>
+        <td>{{day .Day}}</td>
+        <td class="number">{{count64 .DistanceMeters}} m</td>
+        <td class="number">{{with .Steps}}{{points .}}{{else}}Chưa đồng bộ{{end}}</td>
+        <td class="number">{{with .MetersPerStep}}{{perstep .}}{{else}}—{{end}}{{if .TooFar}} <span class="status warning">Vượt số bước</span>{{end}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted">Cờ theo ngày chỉ được tạo khi ngày đã kết thúc và điện thoại đã đồng bộ số bước sau đó.</p>
+  {{else}}
+  <p>Người dùng chưa ghi buổi nào.</p>
+  {{end}}
+</section>
+{{end}}
 
 <section>
   <h2>Lịch sử điểm</h2>
