@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { ApiError } from '@/api/client';
 import { onReconnected } from '@/features/auth/session-changes';
 import { useAuth } from '@/features/auth/session-context';
+import { onWalletChanged } from '@/features/wallet/wallet-changes';
 
 import { fetchVoucher } from './api';
 import type { Voucher } from './dto';
@@ -40,7 +41,8 @@ export type RewardGoalState =
   | { status: 'error' }
   | { status: 'ready'; voucher: Voucher };
 
-// Loads the chosen voucher each time the screen is focused and when the app reconnects.
+// Loads the chosen voucher each time the screen is focused, when the app reconnects and after a
+// step sync.
 export function useRewardGoal(): RewardGoalState {
   const { session } = useAuth();
   const userID = session?.user.id;
@@ -83,8 +85,10 @@ export function useRewardGoal(): RewardGoalState {
     };
     start();
     const unsubscribe = onReconnected(start);
+    const stopWatching = onWalletChanged(start); // a step sync can also unlock the voucher
     return () => {
       unsubscribe();
+      stopWatching();
       abort.abort();
     };
   }, [userID]));

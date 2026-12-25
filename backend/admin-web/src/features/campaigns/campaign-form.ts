@@ -18,6 +18,7 @@ export function inputsOf(campaign: Campaign): CampaignInputs {
     ends_at: campaign.ends_at ? toInputTime(campaign.ends_at) : '',
     unit_cost_vnd: optional(campaign.unit_cost_vnd),
     limit_per_user: optional(campaign.limit_per_user),
+    required_steps: optional(campaign.required_steps),
   };
 }
 
@@ -33,6 +34,7 @@ export const newInputs = (now: Date): CampaignInputs => ({
   ends_at: '',
   unit_cost_vnd: '',
   limit_per_user: '1',
+  required_steps: '',
 });
 
 /**
@@ -54,6 +56,7 @@ export function readDetails(form: FormData): CampaignDetails {
     ends_at: optional('ends_at', fromInputTime),
     // Dots and commas group thousands, as operators often type them.
     unit_cost_vnd: optional('unit_cost_vnd', (value) => readWhole(value.replace(/[., ]/g, '')) ?? -1),
+    required_steps: optional('required_steps', (value) => readWhole(value.replace(/[., ]/g, '')) ?? 0),
     limit_per_user: optional('limit_per_user', (value) => readWhole(value) ?? 0),
   };
 }
@@ -78,4 +81,5 @@ export const fieldErrors: Record<string, string> = {
   ends_at: 'Ngày kết thúc phải sau ngày bắt đầu.',
   unit_cost_vnd: 'Nhập số nguyên từ 0 đến 100.000.000, hoặc để trống.',
   limit_per_user: 'Nhập số nguyên từ 1 đến 1.000, hoặc để trống.',
+  required_steps: 'Nhập số nguyên từ 1 đến 10.000.000, hoặc để trống.',
 };

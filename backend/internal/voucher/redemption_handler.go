@@ -40,6 +40,8 @@ func (h *Handler) redeem(w http.ResponseWriter, r *http.Request) {
 		httpjson.WriteError(w, http.StatusConflict, "redemption_limit_reached")
 	case errors.Is(err, ErrPriceChanged):
 		httpjson.WriteError(w, http.StatusConflict, "price_changed")
+	case errors.Is(err, ErrStepsRequired):
+		httpjson.WriteError(w, http.StatusConflict, "steps_required")
 	case errors.Is(err, ErrInsufficientPoints):
 		httpjson.WriteError(w, http.StatusConflict, "insufficient_points")
 	case errors.Is(err, ErrSoldOut):

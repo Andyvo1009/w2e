@@ -92,23 +92,25 @@ func (h *Handler) renamePartner(w http.ResponseWriter, r *http.Request) {
 
 // campaignDetails are the parts of a campaign that operators can edit.
 type campaignDetails struct {
-	Title        string           `json:"title"`
-	Description  string           `json:"description"`
-	Category     voucher.Category `json:"category"`
-	PointsPrice  int32            `json:"points_price"`
-	Terms        string           `json:"terms"`
-	ValidDays    int32            `json:"valid_days"`
-	ImageURL     *string          `json:"image_url"`
-	StartsAt     *time.Time       `json:"starts_at"`
-	EndsAt       *time.Time       `json:"ends_at"`
-	UnitCostVND  *int64           `json:"unit_cost_vnd"`
-	LimitPerUser *int32           `json:"limit_per_user"`
+	Title         string           `json:"title"`
+	Description   string           `json:"description"`
+	Category      voucher.Category `json:"category"`
+	PointsPrice   int32            `json:"points_price"`
+	Terms         string           `json:"terms"`
+	ValidDays     int32            `json:"valid_days"`
+	ImageURL      *string          `json:"image_url"`
+	StartsAt      *time.Time       `json:"starts_at"`
+	EndsAt        *time.Time       `json:"ends_at"`
+	UnitCostVND   *int64           `json:"unit_cost_vnd"`
+	LimitPerUser  *int32           `json:"limit_per_user"`
+	RequiredSteps *int32           `json:"required_steps"`
 }
 
 func (d campaignDetails) model() voucher.CampaignDetails {
 	details := voucher.CampaignDetails{
 		Title: d.Title, Description: d.Description, Category: d.Category, PointsPrice: d.PointsPrice, Terms: d.Terms,
 		ValidDays: d.ValidDays, ImageURL: d.ImageURL, EndsAt: d.EndsAt, UnitCostVND: d.UnitCostVND, UserLimit: d.LimitPerUser,
+		RequiredSteps: d.RequiredSteps,
 	}
 	if d.StartsAt != nil { // a missing start stays zero, which the service rejects
 		details.StartsAt = *d.StartsAt
@@ -133,7 +135,7 @@ func newCampaignResponse(c voucher.Campaign, now time.Time) campaignResponse {
 		campaignDetails: campaignDetails{
 			Title: c.Title, Description: c.Description, Category: c.Category, PointsPrice: c.PointsPrice, Terms: c.Terms,
 			ValidDays: c.ValidDays, ImageURL: c.ImageURL, StartsAt: utc(&c.StartsAt), EndsAt: utc(c.EndsAt),
-			UnitCostVND: c.UnitCostVND, LimitPerUser: c.UserLimit,
+			UnitCostVND: c.UnitCostVND, LimitPerUser: c.UserLimit, RequiredSteps: c.RequiredSteps,
 		},
 		Active: c.Active, Status: statusOf(c, now), CodesLeft: c.CodesLeft, CodesAssigned: c.CodesAssigned,
 	}

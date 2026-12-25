@@ -8,7 +8,7 @@ import { dashboardStyles } from '@/styles/activity';
 import { controlStyles, textStyles } from '@/styles/components';
 import { screenStyles } from '@/styles/screens';
 
-import { formatPoints } from './format';
+import { formatPoints, formatSteps, stepsToUnlock } from './format';
 import { useRewardGoal } from './use-reward-goal';
 import { VoucherImage } from './voucher-image';
 
@@ -28,6 +28,7 @@ export function RewardGoalCard({ balance }: { balance: number | null }) {
 
   const { voucher } = state;
   const missing = balance === null ? null : Math.max(0, voucher.points_price - balance);
+  const steps = stepsToUnlock(voucher);
   return (
     <Pressable
       accessibilityRole="link"
@@ -43,7 +44,7 @@ export function RewardGoalCard({ balance }: { balance: number | null }) {
       </View>
       {balance !== null && <ProgressBar label="Tiến độ đổi ưu đãi" value={balance} total={voucher.points_price} />}
       <View style={screenStyles.spread}>
-        {missing !== null && <ThemedText type="smallBold">{missing > 0 ? `Còn ${formatPoints(missing)}` : 'Đã đủ điểm'}</ThemedText>}
+        {missing !== null && <ThemedText type="smallBold">{missing > 0 ? `Còn ${formatPoints(missing)}` : steps > 0 ? `Còn ${formatSteps(steps)} để mở khóa` : 'Đã đủ điểm'}</ThemedText>}
         <ThemedText type="small" style={textStyles.secondary}>{formatPoints(voucher.points_price)}</ThemedText>
       </View>
     </Pressable>

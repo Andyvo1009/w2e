@@ -17,6 +17,8 @@ export interface CampaignDetails {
   ends_at: string | null;
   unit_cost_vnd: number | null;
   limit_per_user: number | null;
+  /** Steps to walk from the first day before redeeming, on top of the points. */
+  required_steps: number | null;
 }
 
 export interface Campaign extends CampaignDetails {

@@ -57,6 +57,7 @@ type campaign struct {
 	startsIn, ends string // PostgreSQL intervals from now
 	codes          []bool // one per code; true means assigned
 	limit          int32  // redemptions per user; 0 means unlimited
+	steps          int32  // required steps; 0 means none
 }
 
 func createCampaign(t *testing.T, pool *pgxpool.Pool, partnerID string, c campaign) string {
@@ -66,10 +67,10 @@ func createCampaign(t *testing.T, pool *pgxpool.Pool, partnerID string, c campai
 	}
 	var id string
 	require.NoError(t, pool.QueryRow(t.Context(), `
-		INSERT INTO voucher_campaigns (partner_id, title, category, points_price, terms, valid_days, active, starts_at, ends_at, limit_per_user)
-		VALUES ($1, 'Test voucher', $2, $3, 'Test terms', 30, $4, NOW() + $5::text::interval, NOW() + NULLIF($6::text, '')::interval, NULLIF($7::integer, 0))
+		INSERT INTO voucher_campaigns (partner_id, title, category, points_price, terms, valid_days, active, starts_at, ends_at, limit_per_user, required_steps)
+		VALUES ($1, 'Test voucher', $2, $3, 'Test terms', 30, $4, NOW() + $5::text::interval, NOW() + NULLIF($6::text, '')::interval, NULLIF($7::integer, 0), NULLIF($8::integer, 0))
 		RETURNING id::text
-	`, partnerID, string(c.category), c.price, !c.inactive, c.startsIn, c.ends, c.limit).Scan(&id))
+	`, partnerID, string(c.category), c.price, !c.inactive, c.startsIn, c.ends, c.limit, c.steps).Scan(&id))
 	for i, assigned := range c.codes {
 		_, err := pool.Exec(t.Context(), `
 			INSERT INTO voucher_codes (campaign_id, code, assigned_at)

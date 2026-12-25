@@ -64,6 +64,7 @@ func TestCampaignDetailsValidation(t *testing.T) {
 		{"ends at its start", func(d *CampaignDetails) { d.EndsAt = &d.StartsAt }, InvalidFieldsError{FieldEndsAt}},
 		{"no redemptions per user", func(d *CampaignDetails) { d.UserLimit = new(int32(0)) }, InvalidFieldsError{FieldUserLimit}},
 		{"too many redemptions per user", func(d *CampaignDetails) { d.UserLimit = new(int32(1001)) }, InvalidFieldsError{FieldUserLimit}},
+		{"no required steps", func(d *CampaignDetails) { d.RequiredSteps = new(int32(0)) }, InvalidFieldsError{FieldSteps}},
 		{"empty", func(d *CampaignDetails) { *d = CampaignDetails{} },
 			InvalidFieldsError{FieldTitle, FieldCategory, FieldPointsPrice, FieldTerms, FieldValidDays, FieldStartsAt}},
 	}
@@ -138,13 +139,17 @@ func TestCampaignLifecycle(t *testing.T) {
 
 	require.NoError(t, service.SetActive(ctx, id, true))
 	endsAt := time.Now().Add(time.Hour).Truncate(time.Second)
-	details.PointsPrice, details.EndsAt = 1200, &endsAt
+	details.PointsPrice, details.EndsAt, details.RequiredSteps = 1200, &endsAt, new(int32(5000))
 	require.NoError(t, service.UpdateCampaign(ctx, id, details))
 	visible, err := service.Get(ctx, walker, id)
 	require.NoError(t, err)
 	assert.EqualValues(t, 1200, visible.PointsPrice)
 	assert.True(t, endsAt.Equal(*visible.EndsAt))
 	assert.False(t, visible.Available)
+	assert.EqualValues(t, 5000, *visible.RequiredSteps)
+	campaign, err = service.Campaign(ctx, id)
+	require.NoError(t, err)
+	assert.Equal(t, details.RequiredSteps, campaign.RequiredSteps)
 
 	details.Title = ""
 	assert.Equal(t, InvalidFieldsError{FieldTitle}, service.UpdateCampaign(ctx, id, details))

@@ -14,6 +14,8 @@ var (
 	ErrSoldOut            = errors.New("no voucher codes left")
 	// ErrLimitReached means the user has no redemptions of this voucher left.
 	ErrLimitReached = errors.New("redemption limit reached")
+	// ErrStepsRequired means the user has not walked enough yet to unlock the voucher.
+	ErrStepsRequired = errors.New("more steps required")
 	// ErrPriceChanged means the voucher no longer costs what the user agreed to.
 	ErrPriceChanged = errors.New("voucher price changed")
 	// ErrIdempotencyConflict means the key was already used for a different redemption.
@@ -77,6 +79,9 @@ func (s *Service) Redeem(ctx context.Context, userID string, request RedeemReque
 	}
 	if voucher.PointsPrice != request.PointsPrice {
 		return Redemption{}, ErrPriceChanged
+	}
+	if voucher.locked() {
+		return Redemption{}, ErrStepsRequired
 	}
 	if balance < voucher.PointsPrice {
 		return Redemption{}, ErrInsufficientPoints

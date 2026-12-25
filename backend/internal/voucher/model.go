@@ -35,6 +35,15 @@ type Voucher struct {
 	// UserLimit is how many times one user can redeem the campaign; nil when unlimited.
 	UserLimit *int32
 	Redeemed  int // times the user reading the voucher has redeemed it
+	// RequiredSteps must be walked before redeeming; nil when only points are needed.
+	RequiredSteps *int32
+	StepsFrom     time.Time // the campaign's first day in Vietnam, from which steps count
+	Steps         *int64    // the user's accepted steps since then; nil without RequiredSteps
+}
+
+// locked says whether the user still has to walk before redeeming.
+func (v Voucher) locked() bool {
+	return v.RequiredSteps != nil && (v.Steps == nil || *v.Steps < int64(*v.RequiredSteps))
 }
 
 // limitReached says whether the user has no redemptions left. Lowering a limit can

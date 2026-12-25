@@ -23,6 +23,14 @@ test('lists the vouchers and opens one', async () => {
   expect(screen).toHavePathname('/explore/b');
 });
 
+test('says how far a locked voucher is from opening', async () => {
+  const unlock = { required_steps: 5_000, steps: 2_000, first_day: '2026-12-20' };
+  answer({ 'GET vouchers': { vouchers: [{ ...voucher('a'), unlock }, { ...voucher('b'), unlock: { ...unlock, steps: 9_000 } }], next_cursor: null } });
+  await render();
+
+  expect(await screen.findAllByText('Còn 3.000 bước')).toHaveLength(1);
+});
+
 test('shows that it is loading', async () => {
   answer({ 'GET vouchers': silent });
   await render();
