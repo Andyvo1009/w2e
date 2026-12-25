@@ -139,7 +139,7 @@ export function VoucherRow({ voucher, first, last, onPress, selected, disabled }
       </View>
       {selected !== undefined && (
         <View style={rewardStyles.choice}>
-          {selected && <SymbolView name={{ ios: 'checkmark', android: 'check', web: 'check' }} size={size.smallIcon} tintColor={palette.accent} weight="semibold" />}
+          {selected && <SymbolView name={{ ios: 'checkmark', android: 'check', web: 'check' }} size={size.icon} tintColor={palette.accent} weight="semibold" />}
         </View>
       )}
       {!first && <View style={rewardStyles.rowDivider} />}

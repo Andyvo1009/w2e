@@ -30,6 +30,7 @@ export function Onboarding({ user }: { user: AuthUser }) {
   const { signOut } = useAuth();
   const consent = useHealthConsent();
   const [step, setStep] = useState(0);
+  const [reward, setReward] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const locked = pending || consent.saving;
@@ -78,7 +79,7 @@ export function Onboarding({ user }: { user: AuthUser }) {
   const form = { user, pending, setPending, onDone: next };
 
   if (step === steps.length - 1) {
-    return <RewardStep userID={user.id} header={header} pending={pending} setPending={setPending} />;
+    return <RewardStep userID={user.id} header={header} selected={reward} onSelect={setReward} pending={pending} setPending={setPending} />;
   }
   return (
     <SafeAreaView style={screenStyles.screen}>

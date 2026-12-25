@@ -1,4 +1,4 @@
-import { type ReactElement, useRef, useState } from 'react';
+import { type ReactElement, useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -16,27 +16,27 @@ import { screenStyles } from '@/styles/screens';
 type Props = {
   userID: string;
   header: ReactElement;
+  // Kept by the caller, so the choice survives going back a step.
+  selected: string | null;
+  onSelect: (voucherID: string) => void;
   pending: boolean;
   setPending: (pending: boolean) => void;
 };
 
 // The last step. Choosing a voucher or skipping finishes the setup, and the app then shows Hôm nay.
-export function RewardStep({ userID, header, pending, setPending }: Props) {
+export function RewardStep({ userID, header, selected, onSelect, pending, setPending }: Props) {
   const { completeOnboarding } = useAuth();
   const { state, refreshing, refresh, more, loadMore } = useVouchers();
-  const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState('');
-  // A choice saved by an attempt that did not finish.
-  const saved = useRef(false);
   const vouchers = state.status === 'ready' ? state.catalog.vouchers : [];
 
   async function finish(voucherID: string | null) {
     setPending(true);
     setError('');
     try {
-      // Saved first, because Hôm nay reads it as soon as the setup is complete.
-      if (voucherID !== null || saved.current) await writeRewardGoal(userID, voucherID);
-      saved.current = voucherID !== null;
+      // Saved first, because Hôm nay reads it as soon as the setup is complete. Skipping clears
+      // a choice that an earlier attempt saved without finishing.
+      if (selected !== null) await writeRewardGoal(userID, voucherID);
       await completeOnboarding();
     } catch {
       setError('Chưa thể hoàn tất. Hãy kiểm tra kết nối rồi thử lại.');
@@ -60,7 +60,7 @@ export function RewardStep({ userID, header, pending, setPending }: Props) {
             last={index === vouchers.length - 1}
             selected={item.id === selected}
             disabled={pending}
-            onPress={() => setSelected(item.id)}
+            onPress={() => onSelect(item.id)}
           />
         )}
         onEndReached={more === 'idle' ? loadMore : undefined}

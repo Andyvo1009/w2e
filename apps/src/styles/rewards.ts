@@ -23,7 +23,7 @@ export const rewardStyles = StyleSheet.create({
   rowFirst: { borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
   rowLast: { borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },
   // Keeps the row still when its checkmark appears.
-  choice: { width: size.smallIcon },
+  choice: { width: size.icon },
   rowDivider: {
     position: 'absolute',
     top: 0,
