@@ -7,6 +7,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { BackButton } from '@/components/back-button';
 import { Button } from '@/components/button';
 import { Fact } from '@/components/fact';
+import { haptics } from '@/components/haptics';
 import { Heading } from '@/components/heading';
 import { Loading } from '@/components/loading';
 import { Message } from '@/components/message';
@@ -28,7 +29,7 @@ import { LiveMap } from './live-map';
 import { finishRecording, pauseRecording, resumeRecording, startRecording } from './recorder';
 import { signalName, signalOf, signalText } from './signal';
 import { Stat } from './stat';
-import { elapsedMs, type Position, type Recording, type RecordingKind } from './types';
+import { elapsedMs, type Position, type Recording, type RecordingKind, type StartResult } from './types';
 import { useActiveRecording } from './use-active-recording';
 import { useTrack } from './use-track';
 import { useWarmUp } from './use-warm-up';
@@ -37,6 +38,13 @@ const kinds: { value: RecordingKind; label: string }[] = [
   { value: 'walk', label: activityTitle.walk },
   { value: 'run', label: activityTitle.run },
 ];
+
+// Lets the user feel that it worked without looking at the screen.
+async function withTap(action: () => Promise<StartResult | void>) {
+  const result = await action();
+  if (!result || result === 'started') haptics.tap();
+  return result;
+}
 
 export function RecordingScreen() {
   const { state, reload } = useActiveRecording();
@@ -92,7 +100,7 @@ function Start({ searching, position }: { searching: boolean; position: Position
         <Button
           busy={busy}
           label={busy ? 'Đang bắt đầu…' : 'Bắt đầu'}
-          onPress={() => void run(async () => session ? startRecording(session.user.id, kind) : undefined)}
+          onPress={() => void run(async () => session ? withTap(() => startRecording(session.user.id, kind)) : undefined)}
         />
       </View>
     </>
@@ -159,7 +167,9 @@ function Controls({ recording, elapsed, meters, signal }: { recording: Recording
       style: 'destructive',
       onPress: () => void run(async () => {
         const finished = await finishRecording();
-        if (finished) router.replace({ pathname: '/activities/[id]', params: { id: finished.id, finished: '1' } });
+        if (!finished) return;
+        haptics.tap();
+        router.replace({ pathname: '/activities/[id]', params: { id: finished.id, finished: '1' } });
       }),
     },
   ]);
@@ -191,7 +201,7 @@ function Controls({ recording, elapsed, meters, signal }: { recording: Recording
             fadeLabel
             disabled={busy}
             label={paused ? 'Ghi tiếp' : 'Tạm dừng'}
-            onPress={() => void run(paused ? resumeRecording : pauseRecording)}
+            onPress={() => void run(() => withTap(paused ? resumeRecording : pauseRecording))}
           />
         </View>
         <View style={recordingStyles.action}>

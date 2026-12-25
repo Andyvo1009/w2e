@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { ApiError } from '@/api/client';
+import { haptics } from '@/components/haptics';
 
 import type { Consent } from './dto';
 import { onReconnected } from './session-changes';
@@ -69,6 +70,7 @@ export function useConsent(choice: Choice) {
       setConsent(await choice.save(granted));
       return true;
     } catch (err) {
+      haptics.failed();
       setConsent(null);
       setError(isUnauthorized(err) ? sessionError : 'Chưa xác nhận được lựa chọn. Hãy tải lại để kiểm tra.');
       return false;

@@ -7,6 +7,7 @@ import { ApiError } from '@/api/client';
 import { BackButton } from '@/components/back-button';
 import { Button, TextAction } from '@/components/button';
 import { Group } from '@/components/group';
+import { haptics } from '@/components/haptics';
 import { Heading } from '@/components/heading';
 import { ThemedText } from '@/components/themed-text';
 import { textStyles } from '@/styles/components';
@@ -77,6 +78,7 @@ export function EmailSignInForm({ onBack }: { onBack: () => void }) {
         await signInWithPassword(email.trim(), password);
       }
     } catch (err) {
+      haptics.failed();
       if (err instanceof ApiError) {
         if (err.status === 401) {
           setError(action === 'signIn'

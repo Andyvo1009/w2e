@@ -3,6 +3,7 @@ import { View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Fact } from '@/components/fact';
+import { haptics } from '@/components/haptics';
 import { Sheet } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
 import { textStyles } from '@/styles/components';
@@ -111,7 +112,10 @@ function GoalButton({ voucherID }: { voucherID: string }) {
 
   const change = (next: boolean) => {
     setFailed(false);
-    choose(next).catch(() => setFailed(true));
+    choose(next).catch(() => {
+      setFailed(true);
+      haptics.failed();
+    });
   };
 
   return (

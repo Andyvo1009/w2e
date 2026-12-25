@@ -1,8 +1,9 @@
 import { randomUUID } from 'expo-crypto';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
 import { ApiError } from '@/api/client';
+import { haptics } from '@/components/haptics';
 import { useAuth } from '@/features/auth/session-context';
 
 import { redeemVoucher } from './api';
@@ -35,6 +36,7 @@ export type Redeem = ReturnType<typeof useRedeem>;
 
 export function useRedeem(voucherID: string, { onRedeemed, onRefused }: Options) {
   const { session } = useAuth();
+  const navigation = useNavigation();
   const attemptID = `${session?.user.id}/${voucherID}`;
   const [state, setState] = useState<RedeemState>(() => restoreState(attempts.get(attemptID)));
   const sending = useRef(false);
@@ -48,7 +50,10 @@ export function useRedeem(voucherID: string, { onRedeemed, onRefused }: Options)
       attempt.redemptionID = id;
       setState({ status: 'redeemed', redemptionID: id });
     } catch (error) {
-      if (error instanceof ApiError && refusals.includes(error.status)) {
+      const refused = error instanceof ApiError && refusals.includes(error.status);
+      // The user may have left this screen while waiting.
+      if (navigation.isFocused()) (refused ? haptics.refused : haptics.failed)();
+      if (refused) {
         attempts.delete(attemptID);
         setState({ status: 'refused', code: error.code });
         onRefused();
@@ -79,6 +84,7 @@ export function useRedeem(voucherID: string, { onRedeemed, onRefused }: Options)
     if (state.status !== 'redeemed') return;
     attempts.delete(attemptID);
     setState({ status: 'idle' });
+    haptics.success();
     onRedeemed(state.redemptionID);
   }, [attemptID, onRedeemed, state]));
 

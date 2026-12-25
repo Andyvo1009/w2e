@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useTabBarSpace } from '@/components/app-tabs';
 import { Group, Row } from '@/components/group';
+import { haptics } from '@/components/haptics';
 import { Sheet } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
 import { connectStepSource } from '@/features/activity/step-source';
@@ -63,6 +64,7 @@ function Account({ user }: { user: AuthUser }) {
     try {
       await signOut();
     } catch {
+      haptics.failed();
       setError('Chưa thể đăng xuất. Hãy thử lại.');
     } finally {
       setSigningOut(false);
