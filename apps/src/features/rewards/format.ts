@@ -1,4 +1,4 @@
-import type { OwnedVoucher } from '@/api';
+import type { OwnedVoucher } from './dto';
 
 const numberFormat = new Intl.NumberFormat('vi-VN');
 const dateFormat = new Intl.DateTimeFormat('vi-VN', {

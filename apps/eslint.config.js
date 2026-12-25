@@ -11,8 +11,20 @@ module.exports = defineConfig([
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/api/**'],
     rules: {
-      'no-restricted-globals': ['error', { name: 'fetch', message: 'Add the endpoint to src/api/index.ts.' }],
-      'no-restricted-imports': ['error', { paths: [{ name: '@/api/client', message: "Add the endpoint to src/api/index.ts and import it from '@/api'." }] }],
+      'no-restricted-globals': ['error', { name: 'fetch', message: "Use apiRequest in the feature's api.ts." }],
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/api/**', 'src/features/*/api.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { paths: [{ name: '@/api/client', importNames: ['apiRequest'], message: "Add the call to the feature's api.ts." }] }],
+    },
+  },
+  {
+    files: ['src/features/*/api.ts'],
+    rules: {
+      'no-restricted-syntax': ['error', { selector: 'ExportNamedDeclaration > :matches(TSTypeAliasDeclaration, TSInterfaceDeclaration)', message: "Define request and response types in the feature's dto.ts." }],
     },
   },
   {

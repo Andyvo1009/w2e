@@ -2,13 +2,13 @@ import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native';
 
-import { categories, type Category, type Voucher } from '@/api';
 import { ThemedText } from '@/components/themed-text';
 import { controlStyles, textStyles } from '@/styles/components';
 import { rewardStyles } from '@/styles/rewards';
 import { screenStyles } from '@/styles/screens';
 import { palette, size } from '@/styles/tokens';
 
+import { categories, type Category, type Voucher } from './dto';
 import { categoryLabels, formatPoints } from './format';
 import { Message } from './message';
 import { useVouchers } from './use-vouchers';

@@ -2,8 +2,12 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { type Category, fetchBalance, fetchVouchers, hasAPI, type Voucher } from '@/api';
+import { hasAPI } from '@/api/client';
 import { useAuth } from '@/features/auth/session-context';
+import { fetchBalance } from '@/features/wallet/api';
+
+import { fetchVouchers } from './api';
+import type { Category, Voucher } from './dto';
 
 type Catalog = { vouchers: Voucher[]; cursor: string | null };
 

@@ -111,7 +111,7 @@ See [apps/AGENTS.md](apps/AGENTS.md) for SDK documentation, commands, routing, a
 
 - Use strict TypeScript and functional components.
 - Keep routing and navigation layouts in `apps/src/app/`. Keep business logic in feature modules outside the route directory.
-- Prefer feature folders such as features/auth, features/activity, features/wallet and features/rewards for UI and logic. Keep all API endpoints in `apps/src/api/` and all styles in `apps/src/styles/`, not in feature folders; keep shared UI and platform services separate.
+- Prefer feature folders such as features/auth, features/activity, features/wallet and features/rewards for UI, logic, API calls (`api.ts`) and DTOs (`dto.ts`). Keep the shared API client in `apps/src/api/` and all styles in `apps/src/styles/`; keep shared UI and platform services separate.
 - Keep server state separate from local UI state and device sensor state. Reuse existing state/data-fetching libraries; do not introduce global state for everything.
 - Centralize HTTP requests, auth headers, request cancellation, timeouts, and normalized API errors. Do not hardcode API hosts; use EXPO_PUBLIC_API_URL for non-secret environment configuration.
 - Never put private keys, backend credentials or OAuth client secrets into the app, including EXPO_PUBLIC_* variables.

@@ -2,8 +2,11 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { fetchMyVouchers, hasAPI, type OwnedVoucher } from '@/api';
+import { hasAPI } from '@/api/client';
 import { useAuth } from '@/features/auth/session-context';
+
+import { fetchMyVouchers } from './api';
+import type { OwnedVoucher } from './dto';
 
 type List = { vouchers: OwnedVoucher[]; cursor: string | null };
 

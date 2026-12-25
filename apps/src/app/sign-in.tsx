@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ApiError } from '@/api';
+import { ApiError } from '@/api/client';
 import { ThemedText } from '@/components/themed-text';
 import { authUnavailableReason } from '@/features/auth/availability';
 import { googleUnavailableReason } from '@/features/auth/google';

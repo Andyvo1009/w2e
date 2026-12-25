@@ -3,13 +3,13 @@ import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 
-import type { OwnedVoucher } from '@/api';
 import { ThemedText } from '@/components/themed-text';
 import { controlStyles, textStyles } from '@/styles/components';
 import { rewardStyles } from '@/styles/rewards';
 import { screenStyles } from '@/styles/screens';
 import { palette, size } from '@/styles/tokens';
 
+import type { OwnedVoucher } from './dto';
 import { expiryText, formatDate, formatPoints } from './format';
 import { Message } from './message';
 import { useMyVoucher } from './use-my-voucher';

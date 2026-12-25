@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ApiError, type AuthUser } from '@/api';
+import { ApiError } from '@/api/client';
 import { ThemedText } from '@/components/themed-text';
+import type { AuthUser } from '@/features/auth/dto';
 import { HealthConsentSection } from '@/features/auth/health-consent-section';
 import { useAuth } from '@/features/auth/session-context';
 import { controlStyles, textStyles } from '@/styles/components';

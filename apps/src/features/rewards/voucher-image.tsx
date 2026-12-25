@@ -2,9 +2,10 @@ import { Image } from 'expo-image';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { type StyleProp, View, type ViewStyle } from 'react-native';
 
-import type { Voucher } from '@/api';
 import { rewardStyles } from '@/styles/rewards';
 import { palette } from '@/styles/tokens';
+
+import type { Voucher } from './dto';
 
 const icons: Record<string, SymbolViewProps['name']> = {
   coffee: { ios: 'cup.and.saucer', android: 'local_cafe', web: 'local_cafe' },

@@ -3,10 +3,13 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { allowsStepSharing, ApiError, fetchBalance, fetchDashboard, fetchHealthConsent, hasAPI, syncSteps } from '@/api';
+import { ApiError, hasAPI } from '@/api/client';
+import { allowsStepSharing, fetchHealthConsent } from '@/features/auth/api';
 import { useAuth } from '@/features/auth/session-context';
+import { fetchBalance } from '@/features/wallet/api';
 import { notifyWalletChanged } from '@/features/wallet/wallet-changes';
 
+import { fetchDashboard, syncSteps } from './api';
 import { getDeviceID } from './device-id';
 import { connectStepSource, readDailySteps } from './step-source';
 import { recentVietnamDays } from './vietnam-days';

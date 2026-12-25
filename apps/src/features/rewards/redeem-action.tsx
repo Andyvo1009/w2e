@@ -1,10 +1,10 @@
 import { Alert, Pressable, View } from 'react-native';
 
-import type { Voucher } from '@/api';
 import { ThemedText } from '@/components/themed-text';
 import { controlStyles, textStyles } from '@/styles/components';
 import { screenStyles } from '@/styles/screens';
 
+import type { Voucher } from './dto';
 import { formatPoints } from './format';
 import type { Redeem, RedeemState } from './use-redeem';
 

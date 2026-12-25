@@ -1,9 +1,11 @@
 import { createContext, type PropsWithChildren, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { ApiError, type AuthUser, deleteCurrentAccount, exchangeEmailPassword, exchangeGoogleToken, type ProfileUpdate, refreshSession, revokeSession, saveProfile, type Session } from '@/api';
+import { ApiError } from '@/api/client';
 import { deleteUserRecordings, finishRecording } from '@/features/recording/recorder';
 
+import { deleteCurrentAccount, exchangeEmailPassword, exchangeGoogleToken, refreshSession, revokeSession, saveProfile } from './api';
+import type { AuthUser, ProfileUpdate, Session } from './dto';
 import { clearGoogleSignIn, getGoogleIDToken } from './google';
 import { deleteRefreshToken, readRefreshToken, writeRefreshToken } from './session-storage';
 

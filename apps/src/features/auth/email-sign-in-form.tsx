@@ -4,12 +4,13 @@ import { useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ApiError, requestPasswordCode, setEmailPassword } from '@/api';
+import { ApiError } from '@/api/client';
 import { ThemedText } from '@/components/themed-text';
 import { controlStyles, textStyles } from '@/styles/components';
 import { screenStyles } from '@/styles/screens';
 import { palette, size } from '@/styles/tokens';
 
+import { requestPasswordCode, setEmailPassword } from './api';
 import { useAuth } from './session-context';
 
 const minimumPasswordLength = 15;

@@ -1,9 +1,10 @@
 import { View } from 'react-native';
 
-import type { WalletTransaction } from '@/api';
 import { ThemedText } from '@/components/themed-text';
 import { textStyles } from '@/styles/components';
 import { screenStyles } from '@/styles/screens';
+
+import type { WalletTransaction } from './dto';
 
 const numberFormat = new Intl.NumberFormat('vi-VN');
 const dateTimeFormat = new Intl.DateTimeFormat('vi-VN', {

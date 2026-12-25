@@ -2,11 +2,13 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { AppState, Platform, Pressable, View } from 'react-native';
 
-import { allowsStepSharing, ApiError, fetchHealthConsent, type HealthConsent, saveHealthConsent } from '@/api';
+import { ApiError } from '@/api/client';
 import { ThemedText } from '@/components/themed-text';
 import { controlStyles, textStyles } from '@/styles/components';
 import { screenStyles } from '@/styles/screens';
 
+import { allowsStepSharing, fetchHealthConsent, saveHealthConsent } from './api';
+import type { HealthConsent } from './dto';
 import { useAuth } from './session-context';
 
 const source = Platform.OS === 'ios' ? 'Apple Sức khỏe' : Platform.OS === 'android' ? 'Health Connect' : 'thiết bị của bạn';

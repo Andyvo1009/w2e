@@ -2,9 +2,11 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { fetchBalance, fetchTransactions, hasAPI, type TransactionPage, type WalletTransaction } from '@/api';
+import { hasAPI } from '@/api/client';
 import { useAuth } from '@/features/auth/session-context';
 
+import { fetchBalance, fetchTransactions } from './api';
+import type { TransactionPage, WalletTransaction } from './dto';
 import { onWalletChanged } from './wallet-changes';
 
 export type Wallet = {

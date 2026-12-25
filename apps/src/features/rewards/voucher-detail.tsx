@@ -1,13 +1,13 @@
 import { SymbolView } from 'expo-symbols';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 
-import type { Voucher } from '@/api';
 import { ThemedText } from '@/components/themed-text';
 import { controlStyles, textStyles } from '@/styles/components';
 import { rewardStyles } from '@/styles/rewards';
 import { screenStyles } from '@/styles/screens';
 import { palette, size } from '@/styles/tokens';
 
+import type { Voucher } from './dto';
 import { formatDate, formatPoints } from './format';
 import { Message } from './message';
 import { RedeemAction } from './redeem-action';
