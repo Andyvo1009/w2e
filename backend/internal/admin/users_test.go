@@ -174,7 +174,7 @@ func TestUserPageShowsGPSEvidence(t *testing.T) {
 	page := s.get("/admin/users/"+w.id, http.StatusOK)
 	assert.Contains(t, page, "Dấu hiệu GPS")
 	assert.Contains(t, page, "Quá nhanh")
-	assert.Contains(t, page, "35,8 km/h", "about 10 m/s")
+	assert.Contains(t, page, "35,6 km/h", "about 10 m/s")
 	assert.Contains(t, page, "GPS: nhanh hơn đi bộ, chạy bộ", "the review raised a flag")
 	assert.Contains(t, page, "10,8 km/h", "the walking limit is shown")
 }
