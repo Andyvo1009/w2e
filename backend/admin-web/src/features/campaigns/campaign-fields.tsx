@@ -28,7 +28,8 @@ export function CampaignFields({ inputs, refused }: { inputs: CampaignInputs; re
       <div className="columns">
         <Field {...field('category')} label="Danh mục">
           {(control) => (
-            <select {...control} required defaultValue={inputs.category}>
+            // Unlike an input, a select ignores a new default, so a changed one starts over.
+            <select key={inputs.category} {...control} required defaultValue={inputs.category}>
               <option value="">Chọn danh mục</option>
               {categories.map(({ value, label }) => (
                 <option key={value} value={value}>

@@ -80,7 +80,7 @@ Exit: two concurrent attempts cannot oversell the last voucher or spend the same
 | Feature | Lead | Size / PD | Implementation scope |
 | :---- | :---- | :---- | :---- |
 | E6.1 Admin access | Backend | XS / 1 | Role checks and admin-only endpoints; separate authorization from customer access. |
-| E6.2 Voucher & partner inventory | Shared | M / 2.5 | Minimal admin web screens via simple server-rendered pages: create/edit campaign, import unique codes, stock and deactivate. |
+| E6.2 Voucher & partner inventory | Shared | M / 2.5 | Minimal admin web screens in a React app served by the Go API at /admin: create/edit campaign, import unique codes, stock and deactivate. |
 | E6.3 User & operational view | Shared | S / 1.5 | Search users, view ledger/vouchers and suspicious claims; suspend earning with audited action. |
 
 Exit: authorized operator can load codes, adjust availability, inspect claims and review users; customer cannot access admin.

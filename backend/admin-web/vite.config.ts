@@ -2,7 +2,8 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
 // `npm run dev` passes API requests, and Google's sign-in result, to a local API.
-const api = process.env.API_URL ?? 'http://localhost:8080';
+// The Host header stays the same, so the API sees requests from its own address.
+const api = { target: process.env.API_URL ?? 'http://localhost:8080', changeOrigin: false };
 
 export default defineConfig({
   base: '/admin/',
