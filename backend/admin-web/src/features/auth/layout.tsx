@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 
+import icon from '../../assets/dibo-icon.svg';
 import { ErrorText, Loaded } from '../../components/ui';
 import { useLogout, useOperator } from './api';
 
@@ -32,7 +33,10 @@ export function Layout({ onSignedOut, children }: { onSignedOut: () => void; chi
     <>
       {operator.data ? (
         <header className="bar">
-          <strong>Dibo</strong>
+          <strong className="brand">
+            <img src={icon} alt="" width="28" height="28" />
+            Dibo
+          </strong>
           <nav aria-label="Trang quản trị">
             {pages.map((page) => (
               <Link key={page.path} href={page.path} aria-current={isWithin(path, page.path) ? 'page' : undefined}>
