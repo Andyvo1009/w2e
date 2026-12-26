@@ -8,7 +8,7 @@ insufficient points and two people redeeming the last code. The rows below need 
 
 ## Account
 
-- [ ] Sign in with Google, with email, and with Apple on iPhone if it is on.
+- [ ] Sign in with Google, and with email and Apple (iPhone) if they are on.
 - [ ] Close and reopen the app: still signed in, also without a connection.
 - [ ] Sign out and sign in as another account: nothing from the first account is shown.
 - [ ] In **Cá nhân**, add each other sign-in method, then sign in with it: same account and points.

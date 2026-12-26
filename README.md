@@ -79,6 +79,7 @@ variables in `apps/.env.local` or the development build environment:
 | `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | The same OAuth web client ID used by `GOOGLE_CLIENT_ID` |
 | `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | The platform OAuth client ID for iOS |
 | `EXPO_PUBLIC_SUPPORT_EMAIL` | Optional. Public support address that users can email from the app; without it, the app hides the contact action |
+| `EXPO_PUBLIC_EMAIL_SIGN_IN` | Optional. `true` offers email sign-in. Set it only when the API can send email; see [Email and password sign-in](#email-and-password-sign-in) |
 | `EXPO_PUBLIC_APPLE_SIGN_IN` | Optional. `true` offers Apple sign-in on iOS; see [Sign in with Apple](#sign-in-with-apple) |
 | `EXPO_PUBLIC_SENTRY_DSN` | Optional. Where release builds send crash reports, see [Crash reports](#crash-reports); without it, nothing is sent |
 | `IOS_BUNDLE_IDENTIFIER` | Bundle identifier registered for the iOS client |
@@ -192,6 +193,8 @@ For password setup and recovery, set
 `SMTP_FROM` to a verified sender address, and `SMTP_USERNAME` and `SMTP_PASSWORD`
 if the relay requires SMTP authentication. The API requires STARTTLS for delivery.
 The password sign-in endpoint works with `JWT_SECRET` even when SMTP is offline.
+Railway blocks SMTP below its Pro plan. The app shows email sign-in only in builds with
+`EXPO_PUBLIC_EMAIL_SIGN_IN=true`, since nobody can create an account without a code.
 Set `EXPO_PUBLIC_API_URL` to an HTTPS origin for release builds.
 
 All paths below use the `/api/v1` prefix.

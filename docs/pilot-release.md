@@ -32,6 +32,7 @@ build number, and send it through TestFlight and Google Play internal testing. T
 | `EXPO_PUBLIC_API_URL` | The production API |
 | `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | Google sign-in |
 | `EXPO_PUBLIC_SUPPORT_EMAIL` | Contacting support |
+| `EXPO_PUBLIC_EMAIL_SIGN_IN` | Email sign-in, only when the API can send email |
 | `EXPO_PUBLIC_APPLE_SIGN_IN` | Apple sign-in, only after its setup in the README |
 | `IOS_BUNDLE_IDENTIFIER`, `ANDROID_PACKAGE` | The app's identity in each store |
 | `GOOGLE_MAPS_ANDROID_API_KEY` | Maps on Android |

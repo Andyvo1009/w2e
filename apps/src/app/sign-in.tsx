@@ -10,7 +10,7 @@ import { haptics } from '@/components/haptics';
 import { PhotoStatusBar, usePhotoStatusBar } from '@/components/photo-status-bar';
 import { ThemedText } from '@/components/themed-text';
 import { AppleButton } from '@/features/auth/apple-button';
-import { authUnavailableReason } from '@/features/auth/availability';
+import { authUnavailableReason, offersEmailSignIn } from '@/features/auth/availability';
 import { googleUnavailableReason } from '@/features/auth/google';
 import { GoogleButton } from '@/features/auth/google-button';
 import { useAuth } from '@/features/auth/session-context';
@@ -95,15 +95,17 @@ export default function SignInScreen() {
                 void attempt(signIn);
               }}
             />
-            <Button
-              variant="secondary"
-              label="Tiếp tục với email"
-              disabled={pending}
-              onPress={() => {
-                setError(authUnavailableReason);
-                if (!authUnavailableReason) router.push('/email-sign-in');
-              }}
-            />
+            {offersEmailSignIn && (
+              <Button
+                variant="secondary"
+                label="Tiếp tục với email"
+                disabled={pending}
+                onPress={() => {
+                  setError(authUnavailableReason);
+                  if (!authUnavailableReason) router.push('/email-sign-in');
+                }}
+              />
+            )}
           </View>
           {accountDeleted && (
             <ThemedText accessibilityLiveRegion="polite" type="smallBold">Tài khoản của bạn đã được xóa.</ThemedText>
