@@ -733,8 +733,12 @@ while a recording continues in the background. Both also show the recording on t
   one shows its route on a map with distance, time and average pace. The pace leaves out the
   parts without a GPS signal, and a recording with no route still shows its time.
 - **Chia sẻ buổi tập** previews an image with the route's shape, distance, time and pace, then
-  opens the system share sheet. The image has no street map and no time of day. It leaves out
-  the route within 200 m of the start and finish unless the user turns that off.
+  opens the system share sheet. The user picks one of three designs, a background and a line color.
+  The background is a color, a light, dark or satellite map, one of the user's photos, or transparent for
+  use as a sticker. The phone's own photo picker opens, so the app asks for no access to the photos.
+  The image never shows the time of day. It leaves out the route within 200 m of the start and finish unless the user turns
+  that off, and a map is centered on the visible part only. A recording without a visible route
+  can be shared with its numbers.
 - The map uses Apple Maps on iOS and Google Maps on Android. An Android build without a
   [Google Maps key](#google-maps-on-android) shows the numbers without a map.
 - Recording needs a native build. In the iOS simulator, choose a moving location under

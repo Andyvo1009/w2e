@@ -1,7 +1,7 @@
 import { fix, walk } from '@/testing/track';
 
 import type { TrackPoint } from '../types';
-import { drawLines, hiddenRadius, hideEnds } from '../share-route';
+import { areaBehind, drawLines, hiddenRadius, hideEnds, smallestMap } from '../share-route';
 
 // Meters between two places that are close together.
 function metersApart(a: TrackPoint, b: TrackPoint) {
@@ -68,4 +68,42 @@ test('draws the route inside the square', () => {
   expect(strokes[1].length).toBeCloseTo(50);
   expect(strokes[1].radians).toBeCloseTo(-Math.PI / 2);
   expect(drawLines([], 100)).toEqual([]);
+});
+
+test('draws a very short route smaller than the square on a map', () => {
+  const [stroke] = drawLines([[fix({ seconds: 0 }), fix({ seconds: 1, east: 30 })]], 100, 300);
+
+  expect(stroke.length).toBeCloseTo(10);
+  expect(stroke.x).toBeCloseTo(50);
+});
+
+describe('the map behind the route', () => {
+  const card = { width: 360, height: 450 };
+  const square = { left: 40, top: 200, side: 200 };
+
+  // Where a place is on the card, for a map that shows this area.
+  function onCard({ latitude, longitude }: TrackPoint, area: ReturnType<typeof areaBehind>) {
+    return {
+      x: card.width * (0.5 + (longitude - area.longitude) / area.longitudeDelta),
+      y: card.height * (0.5 - (latitude - area.latitude) / area.latitudeDelta),
+    };
+  }
+
+  test('has its streets under the drawn route', () => {
+    const line = [fix({ seconds: 0 }), fix({ seconds: 1, east: 800 }), fix({ seconds: 2, east: 800, north: 400 })];
+    const area = areaBehind([line], square, card);
+    const [first, second] = drawLines([line], square.side, smallestMap);
+    const [a, b, c] = line.map((point) => onCard(point, area));
+
+    expect((a.x + b.x) / 2).toBeCloseTo(square.left + first.x, 1);
+    expect((a.y + b.y) / 2).toBeCloseTo(square.top + first.y, 1);
+    expect((b.x + c.x) / 2).toBeCloseTo(square.left + second.x, 1);
+    expect((b.y + c.y) / 2).toBeCloseTo(square.top + second.y, 1);
+  });
+
+  test('is not zoomed in to a few houses', () => {
+    const { latitudeDelta } = areaBehind([[fix({ seconds: 0 }), fix({ seconds: 1, east: 20 })]], square, card);
+
+    expect(latitudeDelta * 111_195).toBeCloseTo((smallestMap * card.height) / square.side);
+  });
 });

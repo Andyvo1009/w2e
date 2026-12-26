@@ -4,3 +4,7 @@ import type { HostInstance } from 'react-native';
 export async function shareImage(view: HostInstance): Promise<void> {
   void view;
 }
+
+export async function copyImage(view: HostInstance): Promise<void> {
+  void view;
+}

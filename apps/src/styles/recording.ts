@@ -46,13 +46,103 @@ export const recordingStyles = StyleSheet.create({
   action: { flex: 1 },
 });
 
+// The shared image has one size on every phone. The preview only scales it down.
+export const shareCard = { width: 360, height: 450 } as const;
+
+// The square that each design gives to the route. A map is placed so that its streets lie under it.
+export const shareRoutes = {
+  route: { left: 69, top: 78, side: 222 },
+  stats: { left: 117, top: 236, side: 126 },
+  number: { left: 176, top: 246, side: 160 },
+} as const;
+
+// The colors of each background, from top to bottom.
+export const shareColors = {
+  orange: [palette.accent],
+  sunset: [palette.sunset, palette.accent],
+  night: [palette.night, palette.dusk],
+  river: [palette.river, palette.leaf],
+  black: [palette.ink],
+  white: [palette.surface],
+} as const;
+
+function fill([top, bottom = top]: readonly string[]) {
+  return { backgroundColor: top, experimental_backgroundImage: `linear-gradient(to bottom, ${top}, ${bottom})` };
+}
+
+export const shareFills = StyleSheet.create({
+  orange: fill(shareColors.orange),
+  sunset: fill(shareColors.sunset),
+  night: fill(shareColors.night),
+  river: fill(shareColors.river),
+  black: fill(shareColors.black),
+  white: fill(shareColors.white),
+  map: { backgroundColor: palette.fill },
+  darkMap: { backgroundColor: palette.night },
+  satellite: { backgroundColor: palette.leaf },
+  photo: { backgroundColor: palette.fill },
+  // Nothing, so the image stays transparent.
+  sticker: {},
+});
+
+// Darkens a photo behind the text of each design, and leaves the route clear.
+export const shareShades = StyleSheet.create({
+  route: { experimental_backgroundImage: 'linear-gradient(to bottom, rgba(0, 0, 0, 0.6) 0%, transparent 22%, transparent 62%, rgba(0, 0, 0, 0.75) 76%)' },
+  stats: { experimental_backgroundImage: 'linear-gradient(to bottom, rgba(0, 0, 0, 0.7) 46%, transparent 56%, transparent 80%, rgba(0, 0, 0, 0.7) 90%)' },
+  number: { experimental_backgroundImage: 'linear-gradient(to bottom, rgba(0, 0, 0, 0.7) 42%, transparent 56%), linear-gradient(to right, rgba(0, 0, 0, 0.7) 36%, transparent 52%)' },
+});
+
 // Page 11.
 export const shareStyles = StyleSheet.create({
+  // Covers the padding of the screen, because its rows scroll to the edges.
+  designer: { flex: 1, marginHorizontal: -spacing.lg, marginBottom: -spacing.lg },
+  // Reaches the edges of the screen, so the designs beside the chosen one can be seen.
+  designs: { flexGrow: 0, marginHorizontal: -spacing.lg },
+  designList: { gap: spacing.md },
   frame: { borderRadius: radius.card, overflow: 'hidden' },
-  card: { backgroundColor: palette.accent, padding: spacing.xl, gap: spacing.xl },
+  // Shows through a transparent image.
+  checkers: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: palette.secondary,
+    experimental_backgroundImage: `linear-gradient(45deg, ${palette.checker} 25%, transparent 25%, transparent 75%, ${palette.checker} 75%), linear-gradient(45deg, ${palette.checker} 25%, transparent 25%, transparent 75%, ${palette.checker} 75%)`,
+    experimental_backgroundSize: '24px 24px',
+    experimental_backgroundPosition: '0px 0px, 12px 12px',
+  },
+  scaled: { ...shareCard, transformOrigin: 'top left' },
+  card: { ...shareCard, overflow: 'hidden' },
+  cover: { ...StyleSheet.absoluteFill },
+  coverCenter: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   logo: { height: size.shareLogo, aspectRatio: size.logoRatio },
-  route: { alignSelf: 'center' },
+  route: { position: 'absolute' },
   stroke: { position: 'absolute', borderRadius: radius.round },
+  // On the whole edge at once, so its pieces do not add up where they meet.
+  darkEdge: { opacity: 0.55 },
+  // The text of a design, over the whole image.
+  text: { ...StyleSheet.absoluteFill, padding: spacing.xl, justifyContent: 'space-between' },
+  // A map keeps its own colors, so its text lies on dark panels above the name of the provider.
+  textOnMap: { padding: spacing.md, paddingBottom: size.mapCredit },
+  panel: { padding: spacing.md, borderRadius: radius.card, backgroundColor: palette.mapPanel },
+  logoPanel: { alignSelf: 'flex-start', padding: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radius.card, backgroundColor: palette.mapPanel },
+  centered: { alignItems: 'center' },
+  middle: { alignSelf: 'center' },
+  stats: { gap: spacing.md },
+  // Keeps the text beside the route of the big number design.
+  besideRoute: { maxWidth: shareRoutes.number.left - spacing.xl - spacing.sm },
+  swatchList: { flexGrow: 0, marginHorizontal: -spacing.lg },
+  swatchContent: { gap: spacing.xs, paddingHorizontal: spacing.lg },
+  option: { minWidth: size.swatch + spacing.lg, alignItems: 'center', gap: spacing.xs },
+  ring: { padding: 3, borderWidth: 2, borderColor: 'transparent', borderRadius: radius.round },
+  ringChosen: { borderColor: palette.ink },
+  swatch: {
+    width: size.swatch - 10,
+    height: size.swatch - 10,
+    borderRadius: radius.round,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.secondary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
 });
 
 // Page 12.
