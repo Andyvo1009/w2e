@@ -2,7 +2,6 @@
 # look for it in the root directory.
 [build]
 builder = "DOCKERFILE"
-dockerfilePath = "backend/Dockerfile"
 
 [deploy]
 preDeployCommand = ["migrate"]

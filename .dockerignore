@@ -1,7 +1,0 @@
-# The image needs only the API and the dashboard. Railway builds it from this folder.
-*
-!backend
-!admin-web
-admin-web/dist
-admin-web/node_modules
-**/.env*

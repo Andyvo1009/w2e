@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { controlStyles, holdStyles, textStyles } from '@/styles/components';
@@ -9,16 +9,17 @@ import { CrossFade } from './motion';
 import { ThemedText } from './themed-text';
 import { useReducedMotion } from './use-reduced-motion';
 
-// `pressed` may still become a short press. `done` starts at the end of the hold and lasts unless its action fails.
+// `pressed` comes before the hold counts. `done` starts at the end of the hold and lasts unless its action fails.
 type Phase = 'idle' | 'pressed' | 'holding' | 'done';
 
 type Props = {
   label: string;
+  accessibilityLabel: string;
   holdingLabel: string;
   hint: string;
   disabled?: boolean;
-  // A short press. Keyboards and screen readers press this way, so it must lead to the same action.
-  onPress: () => void;
+  // Screen readers cannot hold, so activating the button with one calls this instead. A tap never does.
+  onAssistivePress: () => void;
   // Answers whether it worked. The button then stays full, because the screen is closing.
   onHold: () => Promise<boolean>;
 };
@@ -26,11 +27,12 @@ type Props = {
 const fills = { duration: duration.press + duration.hold, easing: Easing.linear, reduceMotion: ReduceMotion.Never };
 const settles = { duration: duration.fade, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never };
 
-// A primary button that acts at once when held until it fills. Letting go early does nothing.
-export function HoldButton({ label, holdingLabel, hint, disabled = false, onPress, onHold }: Props) {
+// A primary button that acts only when held until it fills. A tap or letting go early does nothing.
+export function HoldButton({ label, accessibilityLabel, holdingLabel, hint, disabled = false, onAssistivePress, onHold }: Props) {
   const [phase, setPhase] = useState<Phase>('idle');
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const reducedMotion = useReducedMotion();
+  const inactive = disabled || phase === 'done';
   const off = disabled && phase !== 'done';
   const held = phase === 'holding' || phase === 'done';
 
@@ -52,13 +54,13 @@ export function HoldButton({ label, holdingLabel, hint, disabled = false, onPres
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel}
       accessibilityHint={hint}
-      accessibilityState={{ busy: phase === 'done', disabled: disabled || phase === 'done' }}
-      disabled={disabled || phase === 'done'}
+      accessibilityState={{ busy: phase === 'done', disabled: inactive }}
+      {...(inactive ? null : assistive(onAssistivePress))}
+      disabled={inactive}
       delayLongPress={duration.press}
       onPressIn={() => setPhase('pressed')}
-      onPress={onPress}
       onLongPress={start}
       onPressOut={release}
       style={[
@@ -77,6 +79,11 @@ export function HoldButton({ label, holdingLabel, hint, disabled = false, onPres
     </Pressable>
   );
 }
+
+// Each system reports this apart from touches. On iOS, an action would also appear in VoiceOver's own menu.
+const assistive = (onActivate: () => void) => Platform.OS === 'ios'
+  ? { onAccessibilityTap: onActivate }
+  : { accessibilityActions: [{ name: 'activate' }], onAccessibilityAction: onActivate };
 
 // Fills from the left while the button is pressed and drains when it is let go. Left out with reduced motion,
 // where the label alone shows the hold.
