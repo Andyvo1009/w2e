@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native';
 
 import { palette, radius, size, spacing } from './tokens';
 
-// Canva: Walk & Earn Vietnam — Mobile UI, pages 15 to 19.
+// Canva: Dibo — Mobile UI, pages 6 and 19 to 23.
 export const rewardStyles = StyleSheet.create({
   image: { position: 'absolute', inset: 0 },
   noImage: { backgroundColor: palette.fill, alignItems: 'center', justifyContent: 'center' },
@@ -35,6 +35,6 @@ export const rewardStyles = StyleSheet.create({
   detailImage: { width: '100%', aspectRatio: 358 / 230 },
   owned: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.card, backgroundColor: palette.surface },
   success: { alignItems: 'center', gap: spacing.sm },
-  successMark: { width: 64, height: 64, borderRadius: radius.round, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.accent },
+  successMark: { width: 64, height: 64, borderRadius: radius.round, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.reached },
   code: { letterSpacing: 1 },
 });

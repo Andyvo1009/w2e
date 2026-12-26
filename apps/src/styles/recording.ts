@@ -10,7 +10,7 @@ const mapEnd = {
   borderColor: palette.surface,
 } as const;
 
-// Canva: Walk & Earn Vietnam — Mobile UI, pages 8 to 10.
+// Canva: Dibo — Mobile UI, pages 8 to 10.
 export const recordingStyles = StyleSheet.create({
   map: { height: size.map, borderRadius: radius.card, overflow: 'hidden', backgroundColor: palette.fill },
   mapFill: { flex: 1 },
@@ -58,11 +58,11 @@ export const shareRoutes = {
 
 // The colors of each background, from top to bottom.
 export const shareColors = {
-  orange: [palette.accent],
-  sunset: [palette.sunset, palette.accent],
+  orange: [palette.orange],
+  sunset: [palette.sunset, palette.orange],
   night: [palette.night, palette.dusk],
   river: [palette.river, palette.leaf],
-  black: [palette.ink],
+  black: [palette.black],
   white: [palette.surface],
 } as const;
 
@@ -92,7 +92,7 @@ export const shareShades = StyleSheet.create({
   number: { experimental_backgroundImage: 'linear-gradient(to bottom, rgba(0, 0, 0, 0.7) 42%, transparent 56%), linear-gradient(to right, rgba(0, 0, 0, 0.7) 36%, transparent 52%)' },
 });
 
-// Page 11.
+// Pages 11 to 15.
 export const shareStyles = StyleSheet.create({
   // Covers the padding of the screen, because its rows scroll to the edges.
   designer: { flex: 1, marginHorizontal: -spacing.lg, marginBottom: -spacing.lg },
@@ -145,14 +145,14 @@ export const shareStyles = StyleSheet.create({
   },
 });
 
-// Page 12.
+// Page 16.
 export const historyStyles = StyleSheet.create({
   week: { padding: spacing.xl - spacing.xs, gap: spacing.xs },
   bars: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md, marginTop: spacing.md },
   day: { flex: 1, maxWidth: 40, alignItems: 'center', gap: spacing.sm },
   bar: { width: '100%', height: 64, borderRadius: spacing.sm, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: palette.canvas },
   barFill: { borderRadius: spacing.sm, backgroundColor: palette.track },
-  barToday: { backgroundColor: palette.accent },
+  barToday: { backgroundColor: palette.reached },
   activity: {
     flexDirection: 'row',
     alignItems: 'center',

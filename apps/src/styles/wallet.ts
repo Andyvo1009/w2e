@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native';
 
 import { palette, size, spacing } from './tokens';
 
-// Canva: Walk & Earn Vietnam — Mobile UI, page 20.
+// Canva: Dibo — Mobile UI, page 24.
 export const walletStyles = StyleSheet.create({
   transaction: {
     flexDirection: 'row',

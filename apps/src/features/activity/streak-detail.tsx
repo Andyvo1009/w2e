@@ -86,7 +86,7 @@ function Summary({ streak, sharingOff }: { streak: Streak; sharingOff: boolean }
       {current > 0 ? (
         <>
           <ThemedText type="small" style={textStyles.secondary}>Chuỗi hiện tại</ThemedText>
-          <ThemedText type="display" numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>{formatDays(current)}</ThemedText>
+          <ThemedText type="amount" numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>{formatDays(current)}</ThemedText>
         </>
       ) : (
         <ThemedText type="section">{longest > 0 ? 'Sẵn sàng cho chuỗi mới' : 'Chưa có chuỗi ngày nào'}</ThemedText>
@@ -128,7 +128,7 @@ function Day({ day, today }: { day: GoalDay; today: boolean }) {
       accessibilityLabel={[today ? 'Hôm nay' : dateFormat.format(date), day.reached && 'đạt mục tiêu', steps].filter(Boolean).join(', ')}
       style={streakStyles.day}>
       <View style={[streakStyles.mark, today && streakStyles.today, day.reached && streakStyles.reached]}>
-        {day.reached && <SymbolView name={{ ios: 'checkmark', android: 'check', web: 'check' }} size={size.smallIcon} tintColor={palette.surface} weight="semibold" />}
+        {day.reached && <SymbolView name={{ ios: 'checkmark', android: 'check', web: 'check' }} size={size.smallIcon} tintColor={palette.ink} weight="semibold" />}
       </View>
       <ThemedText type="caption" allowFontScaling={false} style={today ? textStyles.accent : textStyles.secondary}>
         {weekdayLabels[(date.getUTCDay() + 6) % 7]}

@@ -12,9 +12,9 @@ export type Design = (typeof designs)[number]['value'];
 // `edge` keeps the line apart from a map or a photo, which can have any color behind it.
 export const lineColors = {
   white: { label: 'Trắng', color: palette.surface, edge: 'dark' },
-  black: { label: 'Đen', color: palette.ink, edge: 'light' },
-  orange: { label: 'Cam', color: palette.accent, edge: 'light' },
-  brightOrange: { label: 'Cam sáng', color: palette.onPhoto, edge: 'dark' },
+  black: { label: 'Đen', color: palette.black, edge: 'light' },
+  orange: { label: 'Cam', color: palette.orange, edge: 'light' },
+  brightOrange: { label: 'Cam sáng', color: palette.brightOrange, edge: 'dark' },
   yellow: { label: 'Vàng', color: palette.sun, edge: 'dark' },
   red: { label: 'Đỏ', color: palette.sunset, edge: 'light' },
   green: { label: 'Xanh', color: palette.river, edge: 'light' },
@@ -48,7 +48,7 @@ export const backgrounds = [
   { id: 'night', label: 'Đêm', picture: null, text: palette.surface, lines: ['brightOrange', 'white', 'yellow'] },
   { id: 'river', label: 'Sông', picture: null, text: palette.surface, lines: ['yellow', 'white'] },
   { id: 'black', label: 'Đen', picture: null, text: palette.surface, lines: ['brightOrange', 'white', 'yellow'] },
-  { id: 'white', label: 'Trắng', picture: null, text: palette.ink, lines: ['orange', 'black', 'red', 'green'] },
+  { id: 'white', label: 'Trắng', picture: null, text: palette.black, lines: ['orange', 'black', 'red', 'green'] },
 ] as const satisfies readonly Option[];
 
 export type Background = (typeof backgrounds)[number];
