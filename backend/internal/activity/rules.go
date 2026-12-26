@@ -12,7 +12,8 @@ const (
 	RuleStepJump         Rule = "step_jump"
 
 	// GPS rules come from recorded walks and runs, which users start themselves.
-	// They are evidence for review only and never change steps or points.
+	// They are evidence for review only: they never change steps, and only put points on
+	// hold together with a step jump.
 	RuleGPSSpeed    Rule = "gps_speed"    // a recording too fast to be on foot
 	RuleGPSErrors   Rule = "gps_errors"   // too many of a recording's points were GPS errors
 	RuleGPSDistance Rule = "gps_distance" // more recorded distance than the day's steps explain
@@ -28,7 +29,8 @@ const (
 )
 
 // rejects reports whether a total that breaks the rule is discarded. Every other
-// rule only flags the total for review and leaves its steps and points alone.
+// rule only flags the total for review and leaves its steps alone. earning.Suspicious
+// decides which flags put a day's points on hold.
 func (r Rule) rejects() bool {
 	return r == RuleImpossibleVolume
 }

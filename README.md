@@ -392,11 +392,13 @@ in the Google Cloud console, for each address the pages run on:
   as held. Restoring earning credits the held points at once. Suspension does not
   stop redemptions with points the user already has. The app tells the user that
   new points are on hold and how many, but never the note, the operator or any flag.
-
+- **Points review:** `/admin/holds` lists the days whose points wait for a decision, with
+  the reasons, and the decisions already made. An operator approves or rejects the whole
+  day with a note. The first decision is final. See [Points on hold](#points-on-hold).
 - **Report:** `/admin/analytics` shows, for customers who signed up between two optional
   dates: sign-ups; how many granted health sharing, synced steps, earned points and
   redeemed vouchers; D1 and D7 retention; average accepted steps per earning day;
-  points awarded and spent; and reward cost in total, per sign-up and per redeeming
+  points awarded, without rejected ones, and spent; and reward cost in total, per sign-up and per redeeming
   user. Operator accounts are left out. Redemptions from campaigns without a cost are
   counted separately, not as zero.
 
@@ -436,6 +438,8 @@ two `/login` endpoints need no session.
 | `GET /users/{id}` | | The account with `balance`, `earning`, `flags`, `transactions`, `redemptions` and `gps`, each list with its latest 50 |
 | `POST /users/{id}/earning` | `{"suspended":true,"note":"..."}` | `204`, or `400 invalid_note` |
 | `POST /users/{id}/step-flags/{flag}/reviews` | `{"decision":"cleared","note":"..."}` | `204`, `400 invalid_review`, or `404 flag_not_found` when the flag is not this user's |
+| `GET /holds` | Optional `status` (`open`, the default, or `decided`) and `cursor` | `{"holds":[...],"next_cursor":"42"}`, 20 a page. Open holds start with the oldest, decided ones with the newest |
+| `POST /holds/{id}/decision` | `{"decision":"approved","note":"..."}`, or `rejected` | `204`, `400 invalid_note`, `404 hold_not_found`, or `409 hold_decided` when another decision came first |
 | `GET /analytics` | Optional `from` and `to`, as `YYYY-MM-DD` | The report's totals |
 
 The step flag endpoints below belong here too. A campaign looks like this; its details
@@ -499,12 +503,13 @@ pilot limits:
 | `step_jump` | More than 200 steps a minute between two readings from one device | Flagged |
 
 Both rates allow 5 extra minutes for clock differences and batched steps. A flagged
-day keeps its steps and points; the flag only asks an operator to look. Each rule is
-recorded once per user and day. The app is not told about flags.
+day keeps its steps and the points already in the wallet. Some flags put the rest of the
+day's points on hold; see [Points on hold](#points-on-hold). Each rule is recorded once
+per user and day. The app is not told about flags.
 
 Walks and runs that users record themselves add three GPS rules. Each API process
 checks them hourly, so a flag can take up to an hour to appear. They are evidence
-for review only, and most users never record:
+for review, never hold points on their own, and most users never record:
 
 | Rule | Broken when |
 | --- | --- |
@@ -542,8 +547,60 @@ A GPS flag adds `"recording_id"` (for `gps_speed` and `gps_errors`) and
 `"measured"`, for example `"rule": "gps_speed", "measured": 9.8`.
 
 Reviews are an append-only audit trail. A changed decision adds a review, and the
-latest one applies. Reviews do not change points. Deleting an account removes its
-flags and their reviews.
+latest one applies. Reviews do not change points, but a flag whose latest review is
+`cleared` no longer causes a new hold. Deleting an account removes its flags and their
+reviews.
+
+### Points on hold
+
+A step sync puts a day on hold, in the transaction that awards it, when the day has points
+that are not in the wallet yet and one of these flags:
+
+| Flag | Holds the day |
+| --- | --- |
+| `impossible_volume`, `high_volume` or `high_rate` | Yes |
+| `step_jump` | Only together with `gps_speed` or `gps_distance` on the same day |
+| `gps_speed`, `gps_distance` or `gps_errors` | Not on their own |
+
+- **What is held:** only the day's points that are not in the wallet. Points already there
+  stay, and other days earn as usual. A challenge reward waits too when the user needs that
+  day's steps to reach the target. Held days still count towards a voucher's required steps
+  and the streak.
+- **Decision:** an operator approves or rejects the whole day once, with a note. Approving
+  credits the points at once and the day then earns as usual. Rejecting adds nothing: the
+  day earns no more points, and its steps stop counting towards challenges. Wallet entries
+  are never changed or removed.
+- **No decision:** after 7 days the points are credited automatically. The API checks
+  hourly and records the decision without an operator.
+- **Suspended accounts:** a sync puts no day on hold while earning is suspended. Restoring
+  earning credits everything except days that are on hold or were rejected. A day approved
+  during a suspension is credited when earning is restored.
+- **Concurrency:** syncs, decisions and suspension changes for one user run one at a time.
+  Sending the same decision again returns `204`; a different one returns `409`.
+
+Holds are in `award_holds` and decisions in the append-only `award_hold_decisions`. Days
+flagged before holds existed are held only if a later sync finds points still to credit.
+Deleting an account removes both. An item of `GET /api/v1/admin/holds` looks like this:
+
+```json
+{
+  "id": "42",
+  "user_id": "5f0c...",
+  "email": "walker@example.com",
+  "date": "2026-12-24",
+  "steps": 60000,
+  "points": 80,
+  "reward_points": 200,
+  "flags": [],
+  "created_at": "2026-12-24T12:30:00Z",
+  "release_at": "2026-12-31T12:30:00Z",
+  "decision": null
+}
+```
+
+`flags` lists all of the day's step flags in the form shown above, and `points` is the
+day's part without `reward_points`. `decision` holds `decision`, `operator_id` (`null`
+for an automatic release), `note` and `created_at`.
 
 Each user can call `POST /health/sync` 30 times a minute and `POST /redemptions`
 10 times a minute. Further requests return `429 retry_later` with a `Retry-After`
@@ -848,7 +905,8 @@ or for steps synced before points were introduced. The next sync of that day
 awards it. A day keeps its highest award: a replay, a concurrent sync, or a
 lower revised total cannot reduce it or award it twice. Points are recorded per
 day in `daily_point_awards`, and each increase is credited to the wallet in the
-same transaction.
+same transaction, unless it is [on hold](#points-on-hold). `points` includes points on
+hold; for a day whose points were rejected, it shows only what was credited.
 
 ### Daily streak
 
@@ -926,6 +984,8 @@ gets a challenge's reward once:
 - A later correction to fewer steps does not take a reward back; `reached` stays `true`.
 - While the account's earning is suspended, the reward is on hold with the daily awards
   and is credited when earning is restored.
+- While a day the user needs to reach the target is [on hold](#points-on-hold), so is the
+  reward. The steps of a rejected day do not count, and other days can still earn the reward.
 - A challenge that was turned off gives no more rewards. Those already recorded stay.
 
 ### Wallet and points ledger
@@ -948,14 +1008,17 @@ a time. Other features post inside their own transaction through
 balance, `0` before the first credit:
 
 ```json
-{"balance":340,"earning_on_hold":false,"held_points":0}
+{"balance":340,"earning_on_hold":false,"held_points":0,"rejected_points":0}
 ```
 
-`earning_on_hold` is `true` while an operator has suspended the account's earning.
-`held_points` is then the total of awarded points, from any day or challenge, that the wallet has
-not been credited; it is not part of `balance`. Both return to `false` and `0` once
-earning is restored, which credits the held points. `GET /api/v1/dashboard` returns
-the same two fields. While earning is on hold, a day's `points` can include held points.
+`earning_on_hold` is `true` while an operator has suspended the account's earning or some
+points are [on hold](#points-on-hold). `held_points` is the total of awarded points, from
+any day or challenge, that wait to be credited; it is not part of `balance` and cannot be
+redeemed. `GET /api/v1/dashboard` returns the same two fields. A day's `points` can include
+held points.
+
+`rejected_points` is the total that reviews in the last 7 days did not add, so the app can
+say so. The API never tells the app why points are on hold or were rejected.
 
 `GET /api/v1/wallet/transactions` returns the account's history, newest first.
 `limit` is 1 to 50 (default 20). To read the next page, pass `next_cursor` as

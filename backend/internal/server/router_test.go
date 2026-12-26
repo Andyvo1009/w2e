@@ -299,7 +299,7 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	// Comparing whole bodies also proves that nothing else about the hold is exposed.
 	requireHold := func(balance int, onHold bool, points int) {
 		t.Helper()
-		assert.JSONEq(t, fmt.Sprintf(`{"balance":%d,"earning_on_hold":%t,"held_points":%d}`, balance, onHold, points),
+		assert.JSONEq(t, fmt.Sprintf(`{"balance":%d,"earning_on_hold":%t,"held_points":%d,"rejected_points":0}`, balance, onHold, points),
 			call(http.MethodGet, "/api/v1/wallet", "", held, http.StatusOK))
 		var today map[string]any
 		require.NoError(t, json.Unmarshal([]byte(call(http.MethodGet, "/api/v1/dashboard", "", held, http.StatusOK)), &today))

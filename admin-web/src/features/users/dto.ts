@@ -81,7 +81,14 @@ export interface GPSEvidence {
 
 export interface User extends Account {
   balance: number;
-  earning: { suspended: boolean; held_points: number; changes: EarningChange[] };
+  earning: {
+    suspended: boolean;
+    /** What restoring a suspended account credits. */
+    held_points: number;
+    /** Points that wait for a decision on their day. */
+    under_review_points: number;
+    changes: EarningChange[];
+  };
   flags: Flag[];
   transactions: Transaction[];
   more_transactions: boolean;

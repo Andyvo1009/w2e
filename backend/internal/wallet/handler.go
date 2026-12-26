@@ -41,6 +41,8 @@ type walletResponse struct {
 	Balance       int32 `json:"balance"`
 	EarningOnHold bool  `json:"earning_on_hold"`
 	HeldPoints    int64 `json:"held_points"`
+	// RejectedPoints were reviewed and not added; shown for a few days.
+	RejectedPoints int64 `json:"rejected_points"`
 }
 
 func (h *Handler) wallet(w http.ResponseWriter, r *http.Request) {
@@ -50,14 +52,16 @@ func (h *Handler) wallet(w http.ResponseWriter, r *http.Request) {
 		httpjson.WriteError(w, http.StatusInternalServerError, "internal_error")
 		return
 	}
-	// Read after the balance, so a restore in between never shows points as both
+	// Read after the balance, so a restore or approval in between never shows points as both
 	// held and in the balance.
 	hold, err := h.holds.Hold(r.Context(), user.ID)
 	if err != nil {
 		httpjson.WriteError(w, http.StatusInternalServerError, "internal_error")
 		return
 	}
-	httpjson.Write(w, http.StatusOK, walletResponse{Balance: balance, EarningOnHold: hold.Active, HeldPoints: hold.Points})
+	httpjson.Write(w, http.StatusOK, walletResponse{
+		Balance: balance, EarningOnHold: hold.Active, HeldPoints: hold.Points, RejectedPoints: hold.Rejected,
+	})
 }
 
 type transactionResponse struct {

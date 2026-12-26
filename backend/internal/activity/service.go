@@ -100,7 +100,8 @@ func (s *Service) Flags(ctx context.Context, reviewed bool, before int64, limit 
 	return s.repo.Flags(ctx, reviewed, before, limit)
 }
 
-// ReviewFlag records an operator's decision. It does not change steps or points.
+// ReviewFlag records an operator's decision. It does not change steps or points, and it
+// does not decide a hold; a cleared flag only stops counting towards a new one.
 func (s *Service) ReviewFlag(ctx context.Context, flagID int64, review Review) (Review, error) {
 	return s.ReviewUserFlag(ctx, "", flagID, review)
 }
@@ -118,6 +119,14 @@ func (s *Service) ReviewUserFlag(ctx context.Context, userID string, flagID int6
 // UserFlags returns up to limit of the user's flags, newest day first.
 func (s *Service) UserFlags(ctx context.Context, userID string, limit int) ([]Flag, error) {
 	return s.repo.UserFlags(ctx, userID, limit)
+}
+
+// DayFlags returns the flags raised on each of the days that has one.
+func (s *Service) DayFlags(ctx context.Context, days []UserDay) (map[UserDay][]Flag, error) {
+	if len(days) == 0 {
+		return map[UserDay][]Flag{}, nil
+	}
+	return s.repo.DayFlags(ctx, days)
 }
 
 // Today returns the current earning day and its summary, or nil before the day's first sync.
@@ -138,7 +147,7 @@ func (s *Service) Today(ctx context.Context, userID string) (time.Time, *DaySumm
 	return day, summary, nil
 }
 
-// Hold reports whether the user's earning is on hold and the points held.
+// Hold reports whether points of the user are on hold, and how many.
 func (s *Service) Hold(ctx context.Context, userID string) (wallet.Hold, error) {
 	return s.awarder.Hold(ctx, userID)
 }

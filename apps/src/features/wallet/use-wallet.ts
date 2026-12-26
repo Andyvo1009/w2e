@@ -14,8 +14,10 @@ export type Wallet = {
   balance: number;
   // Points earned today; null before the first award of the day, or when it could not be loaded.
   today: number | null;
-  // Points on hold; null when earning is not on hold.
+  // Points on hold; null when nothing is on hold.
   held: number | null;
+  // Points that a recent review did not add.
+  rejected: number;
   transactions: WalletTransaction[];
   // Null when the oldest transaction has loaded.
   cursor: string | null;
@@ -38,7 +40,7 @@ export type WalletFeed = {
 
 // Puts the newest page in front of the history that is already loaded, so a refresh
 // keeps the reader's place. Starts over when there is a gap between the two.
-function mergeNewest(latest: Pick<Wallet, 'balance' | 'today' | 'held'>, page: TransactionPage, current: Wallet | null): Wallet {
+function mergeNewest(latest: Pick<Wallet, 'balance' | 'today' | 'held' | 'rejected'>, page: TransactionPage, current: Wallet | null): Wallet {
   const oldest = page.transactions.at(-1);
   const overlap = current?.transactions.findIndex(({ id }) => id === oldest?.id) ?? -1;
   if (!current || overlap === -1) return { ...latest, transactions: page.transactions, cursor: page.next_cursor };
@@ -73,7 +75,7 @@ export function useWallet(): WalletFeed {
         fetchDashboard(abort.signal).then(({ points }) => points, () => null),
       ]);
       if (abort.signal.aborted) return;
-      wallet.current = mergeNewest({ balance: latest.balance, held: heldPoints(latest), today }, page, wallet.current);
+      wallet.current = mergeNewest({ balance: latest.balance, held: heldPoints(latest), rejected: latest.rejected_points ?? 0, today }, page, wallet.current);
       setState({ status: 'ready', wallet: wallet.current, stale: false });
     } catch {
       if (abort.signal.aborted) return;

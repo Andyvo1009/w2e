@@ -16,15 +16,14 @@ var ErrNoPolicy = errors.New("no earning policy for the day")
 // Ledger credits award points inside the transaction that saves the award.
 type Ledger interface {
 	CreditUpToTx(ctx context.Context, tx pgx.Tx, userID string, reason wallet.Reason, reference string, total int32) (wallet.Posted, bool, error)
-	Credited(ctx context.Context, userID string, reason wallet.Reason) (int64, error)
 }
 
 // Challenges records the challenge rewards that a user's steps reach. They are credited or
 // held together with the daily awards.
 type Challenges interface {
-	RewardTx(ctx context.Context, tx pgx.Tx, userID string, days []time.Time) ([]challenge.Reward, error)
-	RewardsTx(ctx context.Context, tx pgx.Tx, userID string) ([]challenge.Reward, error)
-	Rewarded(ctx context.Context, userID string) (int64, error)
+	RecordRewardsTx(ctx context.Context, tx pgx.Tx, userID string, days []time.Time) error
+	PayableRewardsTx(ctx context.Context, tx pgx.Tx, userID string) ([]challenge.Reward, error)
+	Uncredited(ctx context.Context, userID string, rejectedSince time.Time) (challenge.Uncredited, error)
 }
 
 type Service struct {
@@ -39,8 +38,8 @@ func NewService(repo *PostgresRepo, ledger Ledger, challenges Challenges) *Servi
 
 // AwardDays applies each day's earning policy to its eligible steps, records the challenge
 // rewards that the days complete, credits any increase to the wallet unless earning is
-// suspended, and returns the stored awards by day. Calling it again with the same or lower
-// totals returns the existing awards and credits nothing.
+// suspended or the day is on hold, and returns the stored awards by day. Calling it again
+// with the same or lower totals returns the existing awards and credits nothing.
 func (s *Service) AwardDays(ctx context.Context, userID string, totals []DayTotal) ([]Award, error) {
 	if len(totals) == 0 {
 		return nil, nil
@@ -64,18 +63,20 @@ func (s *Service) AwardDays(ctx context.Context, userID string, totals []DayTota
 			PolicyVersion: policy.Version,
 		}
 	}
-	return s.repo.SaveAwards(ctx, userID, awards, func(ctx context.Context, tx pgx.Tx, saved []Award) error {
-		rewards, err := s.challenges.RewardTx(ctx, tx, userID, days)
-		if err != nil {
+	return s.repo.SaveAwards(ctx, userID, awards, func(ctx context.Context, tx pgx.Tx) error {
+		if err := s.challenges.RecordRewardsTx(ctx, tx, userID, days); err != nil {
 			return fmt.Errorf("record challenge rewards: %w", err)
 		}
-		// A suspended account's awards are held until an operator restores earning. This
-		// is read after the rewards are recorded, so a restore that missed them has ended.
+		// A suspended account's awards are all held until an operator restores earning, so
+		// its days need no hold of their own.
 		suspended, err := s.repo.suspendedTx(ctx, tx, userID)
 		if err != nil || suspended {
 			return err
 		}
-		return s.credit(ctx, tx, userID, saved, rewards)
+		if err := s.repo.holdSuspiciousDays(ctx, tx, userID, days); err != nil {
+			return fmt.Errorf("hold suspicious days: %w", err)
+		}
+		return s.creditTx(ctx, tx, userID, days)
 	})
 }
 

@@ -168,6 +168,37 @@ func (r *PostgresRepo) UserFlags(ctx context.Context, userID string, limit int) 
 	return pgx.CollectRows(rows, scanFlag)
 }
 
+// DayFlags returns every flag on the days with its latest review, oldest first.
+func (r *PostgresRepo) DayFlags(ctx context.Context, days []UserDay) (map[UserDay][]Flag, error) {
+	users, dates := make([]string, len(days)), make([]time.Time, len(days))
+	for i, d := range days {
+		users[i], dates[i] = d.UserID, d.Day
+	}
+	rows, err := r.db.Query(ctx, `
+		SELECT f.id, f.user_id::text, f.day, f.rule, f.steps, f.created_at,
+			f.recording_id::text, f.measured, v.operator_id::text, v.decision, v.note, v.created_at
+		FROM step_flags f
+		JOIN unnest($1::uuid[], $2::date[]) AS d(user_id, day) ON f.user_id = d.user_id AND f.day = d.day
+		LEFT JOIN LATERAL (
+			SELECT * FROM step_flag_reviews WHERE flag_id = f.id ORDER BY id DESC LIMIT 1
+		) v ON TRUE
+		ORDER BY f.id
+	`, users, dates)
+	if err != nil {
+		return nil, err
+	}
+	flags, err := pgx.CollectRows(rows, scanFlag)
+	if err != nil {
+		return nil, err
+	}
+	byDay := make(map[UserDay][]Flag)
+	for _, flag := range flags {
+		key := UserDay{flag.UserID, dateOnly(flag.Day)}
+		byDay[key] = append(byDay[key], flag)
+	}
+	return byDay, nil
+}
+
 // SaveReview adds a review to the flag's audit trail. Repeating the latest review
 // returns it instead of adding another, so a retry is safe. A non-empty userID
 // must own the flag, or the flag counts as not found.

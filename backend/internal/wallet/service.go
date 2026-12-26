@@ -58,11 +58,6 @@ func (s *Service) CreditUpToTx(ctx context.Context, tx pgx.Tx, userID string, re
 	return s.repo.CreditUpTo(ctx, tx, userID, reason, reference, total)
 }
 
-// Credited returns the user's net points for reason across the whole ledger.
-func (s *Service) Credited(ctx context.Context, userID string, reason Reason) (int64, error) {
-	return s.repo.Credited(ctx, userID, reason)
-}
-
 func (s *Service) Balance(ctx context.Context, userID string) (int32, error) {
 	return s.repo.Balance(ctx, userID)
 }

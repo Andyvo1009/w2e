@@ -141,10 +141,6 @@ func (failingLedger) CreditUpToTx(context.Context, pgx.Tx, string, wallet.Reason
 	return wallet.Posted{}, false, errors.New("ledger unavailable")
 }
 
-func (failingLedger) Credited(context.Context, string, wallet.Reason) (int64, error) {
-	return 0, errors.New("ledger unavailable")
-}
-
 func TestAwardDaysRollsBackWhenCreditFails(t *testing.T) {
 	ctx := t.Context()
 	pool := testPool(t)

@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import { App } from './app';
 import type { Campaign } from './features/campaigns/dto';
 import type { Challenge } from './features/challenges/dto';
+import type { Hold } from './features/holds/dto';
 import type { User } from './features/users/dto';
 import * as navigation from './navigation';
 
@@ -77,6 +78,20 @@ export const challenge: Challenge = {
   rewarded_users: 0,
 };
 
+export const hold: Hold = {
+  id: '5',
+  user_id: 'u1',
+  email: 'walker@example.com',
+  date: '2026-12-21',
+  steps: 60000,
+  points: 100,
+  reward_points: 200,
+  flags: [{ id: '9', date: '2026-12-21', rule: 'high_volume', steps: 60000, review: null }],
+  created_at: '2026-12-21T03:00:00Z',
+  release_at: '2026-12-28T03:00:00Z',
+  decision: null,
+};
+
 export const walker: User = {
   id: 'u1',
   email: 'walker@example.com',
@@ -84,7 +99,7 @@ export const walker: User = {
   role: 'customer',
   created_at: '2026-12-01T18:00:00Z',
   balance: 40,
-  earning: { suspended: false, held_points: 0, changes: [] },
+  earning: { suspended: false, held_points: 0, under_review_points: 0, changes: [] },
   flags: [{ id: '7', date: '2026-12-20', rule: 'step_jump', steps: 5000, review: null }],
   transactions: [
     { id: '2', amount: -10, reason: 'redemption', reference: 'r1', balance_after: 40, created_at: '2026-12-20T03:00:00Z' },

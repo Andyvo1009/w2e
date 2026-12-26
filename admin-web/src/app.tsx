@@ -11,6 +11,7 @@ import { CampaignPage, NewCampaignPage } from './features/campaigns/campaign-pag
 import { CampaignsPage } from './features/campaigns/campaigns-page';
 import { ChallengePage, NewChallengePage } from './features/challenges/challenge-page';
 import { ChallengesPage } from './features/challenges/challenges-page';
+import { HoldsPage } from './features/holds/holds-page';
 import { PartnersPage } from './features/partners/partners-page';
 import { ReportPage } from './features/report/report-page';
 import { UserPage } from './features/users/user-page';
@@ -52,6 +53,7 @@ export function App() {
                 <Route path="/challenges" component={ChallengesPage} />
                 <Route path="/challenges/new" component={NewChallengePage} />
                 <Route path="/challenges/:id">{({ id }) => <ChallengePage key={id} id={id} />}</Route>
+                <Route path="/holds" component={HoldsPage} />
                 <Route path="/users" component={UsersPage} />
                 <Route path="/users/:id">{({ id }) => <UserPage key={id} id={id} />}</Route>
                 <Route path="/analytics" component={ReportPage} />

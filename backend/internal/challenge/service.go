@@ -34,21 +34,23 @@ func (s *Service) Progress(ctx context.Context, userID string) (*Progress, error
 	return s.repo.progress(ctx, userID, s.today())
 }
 
-// RewardTx records, inside the transaction that awards a sync's days, the rewards that the
-// user has now reached and returns the new ones to credit. Each user gets a challenge's
-// reward once. Lower steps later do not take it back.
-func (s *Service) RewardTx(ctx context.Context, tx pgx.Tx, userID string, days []time.Time) ([]Reward, error) {
-	return s.repo.rewardTx(ctx, tx, userID, days)
+// RecordRewardsTx records, inside the transaction that awards a sync's days, the rewards
+// that the user has now reached. Each user gets a challenge's reward once. Lower steps
+// later do not take it back.
+func (s *Service) RecordRewardsTx(ctx context.Context, tx pgx.Tx, userID string, days []time.Time) error {
+	return s.repo.recordRewardsTx(ctx, tx, userID, days)
 }
 
-// RewardsTx returns every reward the user has reached, credited or on hold.
-func (s *Service) RewardsTx(ctx context.Context, tx pgx.Tx, userID string) ([]Reward, error) {
-	return s.repo.rewardsTx(ctx, tx, userID)
+// PayableRewardsTx returns the recorded rewards that are not in the wallet and do not
+// depend on a day that is on hold or rejected.
+func (s *Service) PayableRewardsTx(ctx context.Context, tx pgx.Tx, userID string) ([]Reward, error) {
+	return s.repo.payableRewardsTx(ctx, tx, userID)
 }
 
-// Rewarded returns the total points of the rewards the user has reached.
-func (s *Service) Rewarded(ctx context.Context, userID string) (int64, error) {
-	return s.repo.rewarded(ctx, userID)
+// Uncredited adds up the recorded rewards that are not in the wallet. Rejected ones only
+// count when their day was rejected after rejectedSince.
+func (s *Service) Uncredited(ctx context.Context, userID string, rejectedSince time.Time) (Uncredited, error) {
+	return s.repo.uncredited(ctx, userID, rejectedSince)
 }
 
 // List returns one page of challenges, latest first day first, and whether more follow.

@@ -30,15 +30,25 @@ func (r *PostgresRepo) Policies(ctx context.Context) ([]Policy, error) {
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[Policy])
 }
 
-// SaveAwards records each day's award, passes the stored awards to credit inside
-// the same transaction and returns them by day. A day keeps its highest award: a
-// replay, a concurrent sync or a lower revised total cannot reduce it.
-// Award rows are locked before credit runs, so callers lock awards then wallet.
+// awardColumns reads an award from daily_point_awards a. A rejected day shows only the
+// points that reached the wallet.
+const awardColumns = `
+	a.day, a.eligible_steps,
+	CASE WHEN EXISTS (SELECT 1 FROM blocked_award_days b WHERE b.user_id = a.user_id AND b.day = a.day AND b.rejected)
+		THEN a.points - COALESCE((SELECT u.points FROM uncredited_daily_awards u WHERE u.user_id = a.user_id AND u.day = a.day), 0)
+		ELSE a.points END,
+	a.policy_version
+`
+
+// SaveAwards records each day's award, runs credit inside the same transaction and
+// returns the stored awards by day. A day keeps its highest award: a replay, a
+// concurrent sync or a lower revised total cannot reduce it. The user is locked first,
+// then the wallet.
 func (r *PostgresRepo) SaveAwards(
 	ctx context.Context,
 	userID string,
 	awards []Award,
-	credit func(ctx context.Context, tx pgx.Tx, saved []Award) error,
+	credit func(ctx context.Context, tx pgx.Tx) error,
 ) ([]Award, error) {
 	days := make([]time.Time, len(awards))
 	versions := make([]int32, len(awards))
@@ -54,9 +64,7 @@ func (r *PostgresRepo) SaveAwards(
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	// The rows below refer to the user. Locking it first makes deleting the account wait
-	// here, instead of holding the user while it waits for these rows.
-	if _, err := tx.Exec(ctx, "SELECT 1 FROM users WHERE id = $1 FOR KEY SHARE", userID); err != nil {
+	if err := lockUser(ctx, tx, userID); err != nil {
 		return nil, err
 	}
 
@@ -78,21 +86,15 @@ func (r *PostgresRepo) SaveAwards(
 		return nil, err
 	}
 
-	rows, err := tx.Query(ctx, `
-		SELECT day, eligible_steps, points, policy_version
-		FROM daily_point_awards
-		WHERE user_id = $1 AND day = ANY($2::date[])
-		ORDER BY day
-		FOR UPDATE
-	`, userID, days)
+	if err := credit(ctx, tx); err != nil {
+		return nil, err
+	}
+	rows, err := tx.Query(ctx, "SELECT "+awardColumns+" FROM daily_point_awards a WHERE a.user_id = $1 AND a.day = ANY($2::date[]) ORDER BY a.day", userID, days)
 	if err != nil {
 		return nil, err
 	}
 	saved, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Award])
 	if err != nil {
-		return nil, err
-	}
-	if err := credit(ctx, tx, saved); err != nil {
 		return nil, err
 	}
 	return saved, tx.Commit(ctx)
@@ -101,11 +103,7 @@ func (r *PostgresRepo) SaveAwards(
 // DayAward returns nil when the day has no award.
 func (r *PostgresRepo) DayAward(ctx context.Context, userID string, day time.Time) (*Award, error) {
 	var award Award
-	err := r.db.QueryRow(ctx, `
-		SELECT day, eligible_steps, points, policy_version
-		FROM daily_point_awards
-		WHERE user_id = $1 AND day = $2
-	`, userID, day).Scan(&award.Day, &award.EligibleSteps, &award.Points, &award.PolicyVersion)
+	err := r.db.QueryRow(ctx, "SELECT "+awardColumns+" FROM daily_point_awards a WHERE a.user_id = $1 AND a.day = $2", userID, day).Scan(&award.Day, &award.EligibleSteps, &award.Points, &award.PolicyVersion)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

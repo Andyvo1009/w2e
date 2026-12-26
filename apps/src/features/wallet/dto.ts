@@ -1,9 +1,11 @@
 export type WalletBalance = {
   balance: number;
-  // True while new points are not being added to the wallet.
+  // True while some or all new points wait for a review.
   earning_on_hold: boolean;
-  // Awarded points missing from the balance because of the hold.
+  // Awarded points missing from the balance because of the review.
   held_points: number;
+  // Points that a recent review did not add. Servers from before the review leave it out.
+  rejected_points?: number;
 };
 
 export type WalletTransaction = {

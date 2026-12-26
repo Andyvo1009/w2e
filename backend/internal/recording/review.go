@@ -8,7 +8,8 @@ import (
 )
 
 // GPS signals for fraud review, approved for the pilot on 25 December 2026 (#29).
-// They raise flags for operators to review and never change steps or points.
+// They raise flags for operators to review and never change steps. The speed and distance
+// flags put points on hold only together with a step jump; see earning.Suspicious.
 const (
 	// Average moving speed, distance over moving time, so one GPS spike does not
 	// count. Faster than almost anyone on foot, slower than a motorbike.

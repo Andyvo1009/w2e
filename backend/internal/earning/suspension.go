@@ -9,10 +9,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/Andyvo1009/w2e/backend/internal/challenge"
 	"github.com/Andyvo1009/w2e/backend/internal/wallet"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 )
 
 var (
@@ -30,87 +28,101 @@ type StatusChange struct {
 	CreatedAt  time.Time
 }
 
-// Status says whether an account's earning is suspended, how many awarded points
-// it has not been credited, and its audit trail, newest first.
+// Status says whether an account's earning is suspended, how many points restoring it
+// credits, how many wait for a decision on their day, and its audit trail, newest first.
 type Status struct {
-	Suspended bool
-	Held      int64
-	Changes   []StatusChange
+	Suspended   bool
+	Held        int64
+	UnderReview int64
+	Changes     []StatusChange
 }
 
 // SetSuspended suspends or restores an account's earning and records who did it.
 // While earning is suspended, step sync records awards but credits nothing.
-// Restoring credits every held award in the same transaction. Asking for the
-// state the account is already in changes nothing, so a retry is safe.
+// Restoring credits every held award in the same transaction, except on days that are
+// on hold or rejected themselves. Asking for the state the account is already in
+// changes nothing, so a retry is safe.
 func (s *Service) SetSuspended(ctx context.Context, userID, operatorID string, suspended bool, note string) error {
-	note = strings.TrimSpace(note)
-	if note == "" || utf8.RuneCountInString(note) > maxNoteLength || strings.ContainsFunc(note, isControlExceptNewline) {
+	note, ok := cleanNote(note)
+	if !ok {
 		return ErrInvalidNote
 	}
 	return s.repo.setSuspended(ctx, userID, StatusChange{OperatorID: operatorID, Suspended: suspended, Note: note},
-		func(ctx context.Context, tx pgx.Tx, awards []Award) error {
-			rewards, err := s.challenges.RewardsTx(ctx, tx, userID)
-			if err != nil {
-				return fmt.Errorf("read challenge rewards: %w", err)
-			}
-			return s.credit(ctx, tx, userID, awards, rewards)
-		})
+		func(ctx context.Context, tx pgx.Tx) error { return s.creditTx(ctx, tx, userID, nil) })
 }
 
 // Status returns the account's earning status with up to limit audit entries.
 func (s *Service) Status(ctx context.Context, userID string, limit int) (Status, error) {
-	status, awarded, err := s.repo.status(ctx, userID, limit)
+	status, err := s.repo.status(ctx, userID, limit)
 	if err != nil {
 		return Status{}, err
 	}
-	status.Held, err = s.held(ctx, userID, awarded)
-	return status, err
+	points, err := s.uncredited(ctx, userID)
+	if err != nil {
+		return Status{}, err
+	}
+	status.UnderReview = points.onHold
+	if status.Suspended {
+		status.Held = points.payable
+	}
+	return status, nil
 }
 
-// Hold returns what the account's owner may know about a suspension. Without one,
-// nothing is held.
+// Hold returns what the account's owner may know about points that did not reach the
+// wallet: that some wait, how many, and how many were recently not added. It never says why.
 func (s *Service) Hold(ctx context.Context, userID string) (wallet.Hold, error) {
-	suspended, awarded, err := s.repo.suspendedAwards(ctx, userID)
-	if err != nil {
-		return wallet.Hold{}, fmt.Errorf("read earning status: %w", err)
-	}
-	if !suspended {
-		return wallet.Hold{}, nil
-	}
-	held, err := s.held(ctx, userID, awarded)
+	points, err := s.uncredited(ctx, userID)
 	if err != nil {
 		return wallet.Hold{}, err
 	}
-	return wallet.Hold{Active: true, Points: held}, nil
+	held := points.onHold
+	if points.suspended {
+		held += points.payable
+	}
+	return wallet.Hold{Active: points.suspended || held > 0, Points: held, Rejected: points.rejected}, nil
 }
 
-// held returns the points of daily awards and challenge rewards that are not credited yet.
-func (s *Service) held(ctx context.Context, userID string, awarded int64) (int64, error) {
-	rewarded, err := s.challenges.Rewarded(ctx, userID)
+// uncreditedPoints are awarded points and challenge rewards that are not in the wallet.
+type uncreditedPoints struct {
+	suspended bool
+	onHold    int64 // wait for a decision on a day
+	payable   int64 // wait only for a suspended account
+	rejected  int64 // rejected within holdPeriod
+}
+
+func (s *Service) uncredited(ctx context.Context, userID string) (uncreditedPoints, error) {
+	since := time.Now().Add(-holdPeriod)
+	points, err := s.repo.uncreditedAwards(ctx, userID, since)
 	if err != nil {
-		return 0, fmt.Errorf("read challenge rewards: %w", err)
+		return uncreditedPoints{}, fmt.Errorf("read uncredited awards: %w", err)
 	}
-	held := awarded + rewarded
-	for _, reason := range []wallet.Reason{wallet.ReasonDailyAward, wallet.ReasonChallenge} {
-		credited, err := s.ledger.Credited(ctx, userID, reason)
-		if err != nil {
-			return 0, fmt.Errorf("read credited points: %w", err)
-		}
-		held -= credited
+	rewards, err := s.challenges.Uncredited(ctx, userID, since)
+	if err != nil {
+		return uncreditedPoints{}, fmt.Errorf("read uncredited challenge rewards: %w", err)
 	}
-	return max(held, 0), nil
+	points.onHold += rewards.OnHold
+	points.payable += rewards.Payable
+	points.rejected += rewards.Rejected
+	return points, nil
 }
 
-// credit brings each award's and reward's credit up to its points.
-func (s *Service) credit(ctx context.Context, tx pgx.Tx, userID string, awards []Award, rewards []challenge.Reward) error {
+// creditTx brings the credit of each of the days up to its award, or of every day when
+// days is nil, and pays the challenge rewards that are due. Days on hold or rejected get
+// nothing. The caller has locked the user and checked that earning is not suspended.
+func (s *Service) creditTx(ctx context.Context, tx pgx.Tx, userID string, days []time.Time) error {
+	awards, err := s.repo.payableAwardsTx(ctx, tx, userID, days)
+	if err != nil {
+		return fmt.Errorf("read payable awards: %w", err)
+	}
 	for _, award := range awards {
-		if award.Points == 0 {
-			continue
-		}
 		day := award.Day.Format(time.DateOnly)
 		if _, _, err := s.ledger.CreditUpToTx(ctx, tx, userID, wallet.ReasonDailyAward, day, award.Points); err != nil {
 			return fmt.Errorf("credit points for %s: %w", day, err)
 		}
+	}
+	rewards, err := s.challenges.PayableRewardsTx(ctx, tx, userID)
+	if err != nil {
+		return fmt.Errorf("read payable challenge rewards: %w", err)
 	}
 	for _, reward := range rewards {
 		if _, _, err := s.ledger.CreditUpToTx(ctx, tx, userID, wallet.ReasonChallenge, reward.ChallengeID, reward.Points); err != nil {
@@ -120,49 +132,50 @@ func (s *Service) credit(ctx context.Context, tx pgx.Tx, userID string, awards [
 	return nil
 }
 
+// cleanNote trims an operator's note and reports whether it can be saved.
+func cleanNote(note string) (string, bool) {
+	note = strings.TrimSpace(note)
+	return note, note != "" && utf8.RuneCountInString(note) <= maxNoteLength && !strings.ContainsFunc(note, isControlExceptNewline)
+}
+
 func isControlExceptNewline(r rune) bool {
 	return unicode.IsControl(r) && r != '\n' && r != '\r' && r != '\t'
 }
 
-// suspendedTx reports whether the account's earning is suspended. It holds a share
-// lock on the status until the transaction ends, so a suspension or restore waits
-// for the caller and the caller never credits points that a restore also credits
-// or that a committed suspension holds.
+// suspendedTx reports whether the account's earning is suspended. The caller has locked
+// the user, so a suspension or restore waits for the caller and the caller never credits
+// points that a restore also credits or that a committed suspension holds.
 func (r *PostgresRepo) suspendedTx(ctx context.Context, tx pgx.Tx, userID string) (bool, error) {
 	var suspended bool
-	err := tx.QueryRow(ctx, "SELECT suspended FROM earning_status WHERE user_id = $1 FOR SHARE", userID).Scan(&suspended)
+	err := tx.QueryRow(ctx, "SELECT suspended FROM earning_status WHERE user_id = $1", userID).Scan(&suspended)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
 	return suspended, err
 }
 
-func (r *PostgresRepo) setSuspended(ctx context.Context, userID string, change StatusChange, credit func(context.Context, pgx.Tx, []Award) error) error {
+func (r *PostgresRepo) setSuspended(ctx context.Context, userID string, change StatusChange, credit func(context.Context, pgx.Tx) error) error {
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	// Create the status row if needed, then lock it, so changes and syncs for the
-	// account run one at a time.
-	_, err = tx.Exec(ctx, "INSERT INTO earning_status (user_id, suspended) VALUES ($1, FALSE) ON CONFLICT (user_id) DO NOTHING", userID)
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "23503" {
-		return ErrUserNotFound
+	if err := lockUser(ctx, tx, userID); err != nil {
+		return err
 	}
+	previous, err := r.suspendedTx(ctx, tx, userID)
 	if err != nil {
 		return err
 	}
-	var previous bool
-	if err := tx.QueryRow(ctx, "SELECT suspended FROM earning_status WHERE user_id = $1 FOR UPDATE", userID).Scan(&previous); err != nil {
-		return err
-	}
 	if previous == change.Suspended {
-		return tx.Commit(ctx)
+		return nil
 	}
 
-	if _, err := tx.Exec(ctx, "UPDATE earning_status SET suspended = $2, updated_at = NOW() WHERE user_id = $1", userID, change.Suspended); err != nil {
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO earning_status (user_id, suspended) VALUES ($1, $2)
+		ON CONFLICT (user_id) DO UPDATE SET suspended = EXCLUDED.suspended, updated_at = NOW()
+	`, userID, change.Suspended); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `
@@ -171,53 +184,57 @@ func (r *PostgresRepo) setSuspended(ctx context.Context, userID string, change S
 		return err
 	}
 	if !change.Suspended {
-		rows, err := tx.Query(ctx, `
-			SELECT day, eligible_steps, points, policy_version
-			FROM daily_point_awards WHERE user_id = $1 AND points > 0
-			ORDER BY day
-		`, userID)
-		if err != nil {
-			return err
-		}
-		awards, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Award])
-		if err != nil {
-			return err
-		}
-		if err := credit(ctx, tx, awards); err != nil {
+		if err := credit(ctx, tx); err != nil {
 			return err
 		}
 	}
 	return tx.Commit(ctx)
 }
 
-// suspendedAwards reports whether the account's earning is suspended and its total
-// awarded points.
-func (r *PostgresRepo) suspendedAwards(ctx context.Context, userID string) (suspended bool, awarded int64, err error) {
-	err = r.db.QueryRow(ctx, `
-		SELECT suspended, COALESCE((SELECT SUM(points) FROM daily_point_awards WHERE user_id = $1), 0)
-		FROM earning_status WHERE user_id = $1
-	`, userID).Scan(&suspended, &awarded)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return false, 0, nil
+// payableAwardsTx returns the awards that are not in the wallet yet and that nothing
+// holds, on the given days or on every day when days is nil.
+func (r *PostgresRepo) payableAwardsTx(ctx context.Context, tx pgx.Tx, userID string, days []time.Time) ([]Award, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT a.day, a.eligible_steps, a.points, a.policy_version
+		FROM daily_point_awards a
+		JOIN uncredited_daily_awards u ON u.user_id = a.user_id AND u.day = a.day
+		WHERE a.user_id = $1 AND ($2::date[] IS NULL OR a.day = ANY($2::date[]))
+			AND NOT EXISTS (SELECT 1 FROM blocked_award_days b WHERE b.user_id = a.user_id AND b.day = a.day)
+		ORDER BY a.day
+	`, userID, days)
+	if err != nil {
+		return nil, err
 	}
-	return suspended, awarded, err
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[Award])
 }
 
-// status returns the account's status and audit trail, and its total awarded points.
-func (r *PostgresRepo) status(ctx context.Context, userID string, limit int) (Status, int64, error) {
+func (r *PostgresRepo) uncreditedAwards(ctx context.Context, userID string, rejectedSince time.Time) (uncreditedPoints, error) {
+	var points uncreditedPoints
+	err := r.db.QueryRow(ctx, `
+		SELECT COALESCE((SELECT suspended FROM earning_status WHERE user_id = $1), FALSE),
+			COALESCE(SUM(u.points) FILTER (WHERE NOT b.rejected), 0),
+			COALESCE(SUM(u.points) FILTER (WHERE b.day IS NULL), 0),
+			COALESCE(SUM(u.points) FILTER (WHERE b.rejected AND b.rejected_at > $2), 0)
+		FROM uncredited_daily_awards u
+		LEFT JOIN blocked_award_days b ON b.user_id = u.user_id AND b.day = u.day
+		WHERE u.user_id = $1
+	`, userID, rejectedSince).Scan(&points.suspended, &points.onHold, &points.payable, &points.rejected)
+	return points, err
+}
+
+// status returns whether earning is suspended and the audit trail.
+func (r *PostgresRepo) status(ctx context.Context, userID string, limit int) (Status, error) {
 	var status Status
-	var awarded int64
 	var exists bool
 	err := r.db.QueryRow(ctx, `
 		SELECT EXISTS (SELECT 1 FROM users WHERE id = $1),
-			COALESCE((SELECT suspended FROM earning_status WHERE user_id = $1), FALSE),
-			COALESCE((SELECT SUM(points) FROM daily_point_awards WHERE user_id = $1), 0)
-	`, userID).Scan(&exists, &status.Suspended, &awarded)
+			COALESCE((SELECT suspended FROM earning_status WHERE user_id = $1), FALSE)
+	`, userID).Scan(&exists, &status.Suspended)
 	if err != nil {
-		return Status{}, 0, err
+		return Status{}, err
 	}
 	if !exists {
-		return Status{}, 0, ErrUserNotFound
+		return Status{}, ErrUserNotFound
 	}
 	rows, err := r.db.Query(ctx, `
 		SELECT operator_id::text, suspended, note, created_at
@@ -225,8 +242,8 @@ func (r *PostgresRepo) status(ctx context.Context, userID string, limit int) (St
 		ORDER BY id DESC LIMIT $2
 	`, userID, limit)
 	if err != nil {
-		return Status{}, 0, err
+		return Status{}, err
 	}
 	status.Changes, err = pgx.CollectRows(rows, pgx.RowToStructByPos[StatusChange])
-	return status, awarded, err
+	return status, err
 }
