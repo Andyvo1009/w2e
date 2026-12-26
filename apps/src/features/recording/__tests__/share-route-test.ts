@@ -1,7 +1,7 @@
 import { fix, walk } from '@/testing/track';
 
 import type { TrackPoint } from '../types';
-import { areaBehind, drawLines, hiddenRadius, hideEnds, smallestMap } from '../share-route';
+import { areaBehind, dashLine, drawLines, hiddenRadius, hideEnds, smallestMap } from '../share-route';
 
 // Meters between two places that are close together.
 function metersApart(a: TrackPoint, b: TrackPoint) {
@@ -68,6 +68,27 @@ test('draws the route inside the square', () => {
   expect(strokes[1].length).toBeCloseTo(50);
   expect(strokes[1].radians).toBeCloseTo(-Math.PI / 2);
   expect(drawLines([], 100)).toEqual([]);
+});
+
+describe('a dashed line', () => {
+  const corner = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }];
+
+  test('goes on around a corner', () => {
+    const strokes = dashLine(corner, [6, 2]);
+
+    // 0 to 6, then 8 to 14 in two pieces, then 16 to 20.
+    expect(strokes.map(({ length }) => length)).toEqual([6, 2, 4, 4]);
+    expect(strokes[1].x).toBeCloseTo(9);
+    expect(strokes[2].y).toBeCloseTo(2);
+  });
+
+  test('has dots where a dash has no length', () => {
+    expect(dashLine(corner, [0, 5]).map(({ length }) => length)).toEqual([0, 0, 0, 0]);
+  });
+
+  test('is one piece for each side without dashes', () => {
+    expect(dashLine(corner, [Infinity]).map(({ length }) => length)).toEqual([10, 10]);
+  });
 });
 
 test('draws a very short route smaller than the square on a map', () => {

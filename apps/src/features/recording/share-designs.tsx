@@ -71,7 +71,7 @@ function Row({ options, selected, onSelect, label, transparent, children, scale 
           accessibilityLabel={label}
           accessibilityElementsHidden={value !== selected}
           importantForAccessibility={value === selected ? 'yes' : 'no-hide-descendants'}
-          style={[shareStyles.frame, frame]}>
+          style={[shareStyles.preview, frame]}>
           {transparent && <View style={shareStyles.checkers} />}
           <View style={[shareStyles.scaled, { transform: [{ scale }] }]}>{children(value)}</View>
         </View>

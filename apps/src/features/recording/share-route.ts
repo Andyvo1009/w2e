@@ -70,9 +70,36 @@ function extentOf(places: Place[][]) {
   return { x: (west + east) / 2, y: (south + north) / 2, meters: Math.max(east - west, north - south) };
 }
 
+// Cuts a line into dashes that go on around its corners. A dash of 0 becomes a dot.
+export function dashLine(points: Place[], dashes: readonly number[]): Stroke[] {
+  const strokes: Stroke[] = [];
+  let part = 0;
+  let left = dashes[0];
+  points.slice(1).forEach((to, index) => {
+    const from = points[index];
+    const length = Math.hypot(to.x - from.x, to.y - from.y);
+    const radians = Math.atan2(to.y - from.y, to.x - from.x);
+    const add = (start: number, end: number) => {
+      const middle = (start + end) / 2;
+      strokes.push({ x: from.x + Math.cos(radians) * middle, y: from.y + Math.sin(radians) * middle, length: end - start, radians });
+    };
+    let at = 0;
+    while (at < length) {
+      const end = Math.min(length, at + left);
+      if (part % 2 === 0) add(at, end);
+      left -= end - at;
+      at = end;
+      if (left > 0) break;
+      part = (part + 1) % dashes.length;
+      left = dashes[part];
+    }
+  });
+  return strokes;
+}
+
 // Scales the lines to fit a square, with north at the top. A short route stays smaller than the
 // square when it would show fewer meters than `smallest`.
-export function drawLines(lines: TrackPoint[][], side: number, smallest = 1): Stroke[] {
+export function drawLines(lines: TrackPoint[][], side: number, smallest = 1, dashes: readonly number[] | null = null): Stroke[] {
   if (lines.length === 0) return [];
   const places = lines.map((line) => line.map(placeFrom(lines[0][0])));
   const middle = extentOf(places);
@@ -80,13 +107,13 @@ export function drawLines(lines: TrackPoint[][], side: number, smallest = 1): St
   const strokes: Stroke[] = [];
   for (const line of places) {
     const points = line.map(({ x, y }) => ({ x: side / 2 + (x - middle.x) * scale, y: side / 2 - (y - middle.y) * scale }));
-    let from = points[0];
+    const corners = [points[0]];
     points.slice(1).forEach((to, index) => {
-      const length = Math.hypot(to.x - from.x, to.y - from.y);
-      if (length < shortestStroke && index < points.length - 2) return;
-      strokes.push({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2, length, radians: Math.atan2(to.y - from.y, to.x - from.x) });
-      from = to;
+      const from = corners[corners.length - 1];
+      if (Math.hypot(to.x - from.x, to.y - from.y) >= shortestStroke || index === points.length - 2) corners.push(to);
     });
+    // A dash without an end is a line that is not cut.
+    strokes.push(...dashLine(corners, dashes ?? [Infinity]));
   }
   return strokes;
 }

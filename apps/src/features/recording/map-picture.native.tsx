@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import MapView from 'react-native-maps';
 
-import { shareCard, shareStyles } from '@/styles/recording';
+import { shareStyles } from '@/styles/recording';
 
 import type { MapPictureProps } from './map-picture';
 
@@ -13,7 +13,7 @@ import type { MapPictureProps } from './map-picture';
 const needsSnapshot = Platform.OS === 'android';
 const longestWait = 15_000;
 
-export function MapPicture({ area, look, onDone }: MapPictureProps) {
+export function MapPicture({ area, size, look, onDone }: MapPictureProps) {
   const map = useRef<MapView>(null);
   // Kept in memory, so no picture of where the user walks is left in a file.
   const [snapshot, setSnapshot] = useState<string | null>(null);
@@ -33,7 +33,7 @@ export function MapPicture({ area, look, onDone }: MapPictureProps) {
 
   const takeSnapshot = async () => {
     try {
-      const jpg = await map.current?.takeSnapshot({ ...shareCard, format: 'jpg', quality: 0.9, result: 'base64' });
+      const jpg = await map.current?.takeSnapshot({ ...size, format: 'jpg', quality: 0.9, result: 'base64' });
       if (jpg) setSnapshot(`data:image/jpeg;base64,${jpg}`);
     } catch {
       onDone(false);

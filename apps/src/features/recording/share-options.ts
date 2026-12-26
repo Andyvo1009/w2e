@@ -1,10 +1,14 @@
 import { palette } from '@/styles/tokens';
 
-// How the numbers and the route are arranged. Only `route` is empty without a route.
+// How the numbers and the route are arranged. Most keep the numbers small, so the picture leads.
 export const designs = [
-  { value: 'route', label: 'Đường đi' },
-  { value: 'stats', label: 'Số liệu' },
-  { value: 'number', label: 'Con số' },
+  { value: 'strip', label: 'Dải số', needsRoute: false },
+  { value: 'framed', label: 'Khung ảnh', needsRoute: false },
+  { value: 'corner', label: 'Góc ảnh', needsRoute: false },
+  { value: 'minimal', label: 'Tối giản', needsRoute: true },
+  { value: 'route', label: 'Đường đi', needsRoute: true },
+  { value: 'stats', label: 'Số liệu', needsRoute: false },
+  { value: 'number', label: 'Số lớn', needsRoute: false },
 ] as const;
 
 export type Design = (typeof designs)[number]['value'];
@@ -22,6 +26,21 @@ export const lineColors = {
 
 export type LineColor = keyof typeof lineColors;
 
+// `width` and `dashes` are multiples of the line width of the design. Dashes take turns with gaps,
+// measured without the round ends, so a dash of 0 is a dot. A `core` is a thin line of the edge color.
+type LineTypeOption = { label: string; width: number; dashes: readonly number[] | null; core: boolean };
+
+export const lineTypes = {
+  solid: { label: 'Liền', width: 1, dashes: null, core: false },
+  bold: { label: 'Đậm', width: 1.8, dashes: null, core: false },
+  dashed: { label: 'Nét đứt', width: 1, dashes: [2, 3], core: false },
+  dotted: { label: 'Chấm tròn', width: 1.2, dashes: [0, 2.6], core: false },
+  dashDot: { label: 'Gạch chấm', width: 1, dashes: [2.4, 2.4, 0, 2.4], core: false },
+  twoTone: { label: 'Hai màu', width: 1.8, dashes: null, core: true },
+} as const satisfies Record<string, LineTypeOption>;
+
+export type LineType = keyof typeof lineTypes;
+
 // How a map is drawn.
 export type MapStyle = 'light' | 'dark' | 'satellite';
 
@@ -37,13 +56,14 @@ type Option = {
 };
 
 export const backgrounds = [
-  { id: 'orange', label: 'Cam', picture: null, text: palette.surface, lines: ['white', 'black'] },
   { id: 'map', label: 'Bản đồ', picture: 'light', text: palette.surface, lines: ['orange', 'black', 'red', 'green'] },
   { id: 'darkMap', label: 'Bản đồ tối', picture: 'dark', text: palette.surface, lines: ['brightOrange', 'white', 'yellow'] },
   { id: 'satellite', label: 'Vệ tinh', picture: 'satellite', text: palette.surface, lines: ['white', 'yellow', 'brightOrange'] },
   { id: 'photo', label: 'Ảnh của bạn', picture: 'photo', text: palette.surface, lines: ['white', 'yellow', 'brightOrange', 'orange', 'black'] },
   // Nobody knows what it will lie on, so the user picks one color for all of it.
   { id: 'sticker', label: 'Trong suốt', picture: null, text: null, lines: ['white', 'black', 'orange', 'yellow'] },
+  { id: 'blue', label: 'Xanh dương', picture: null, text: palette.surface, lines: ['white', 'yellow', 'brightOrange'] },
+  { id: 'orange', label: 'Cam', picture: null, text: palette.surface, lines: ['white', 'black'] },
   { id: 'sunset', label: 'Hoàng hôn', picture: null, text: palette.surface, lines: ['white', 'yellow'] },
   { id: 'night', label: 'Đêm', picture: null, text: palette.surface, lines: ['brightOrange', 'white', 'yellow'] },
   { id: 'river', label: 'Sông', picture: null, text: palette.surface, lines: ['yellow', 'white'] },
