@@ -14,11 +14,11 @@ import { historyStyles } from '@/styles/recording';
 import { screenStyles } from '@/styles/screens';
 import { palette, size } from '@/styles/tokens';
 
-import { activityTitle, formatDistance, formatDuration, formatWeekday, spokenDuration } from './format';
+import { activityTitle, formatDistance, formatDuration, formatWeekday, kindOf, spokenDuration } from './format';
 import { RouteShape } from './route-shape';
 import type { Recording } from './types';
 import { useActivities } from './use-activities';
-import { hasDistance, hasRoute, useTrack } from './use-track';
+import { averagePace, hasDistance, hasRoute, useTrack } from './use-track';
 import { useWeek } from './use-week';
 import { WeekCard } from './week-card';
 
@@ -79,7 +79,8 @@ function ActivityRow({ activity }: { activity: Recording }) {
   const { state } = useTrack(activity);
   const track = state.status === 'ready' && hasDistance(state.track) ? state.track : null;
   const distance = track && formatDistance(track.meters);
-  const title = `${activityTitle[activity.kind]} ${formatWeekday(activity.startedAt)}`;
+  const pace = track && averagePace(activity.recordedMs, track);
+  const title = `${activityTitle(pace)} ${formatWeekday(activity.startedAt)}`;
 
   return (
     <Pressable
@@ -92,7 +93,7 @@ function ActivityRow({ activity }: { activity: Recording }) {
           <RouteShape lines={track.lines} side={size.smallRoute} thickness={size.smallRouteLine} color={palette.accent} />
         ) : (
           <SymbolView
-            name={activity.kind === 'run'
+            name={kindOf(pace) === 'run'
               ? { ios: 'figure.run', android: 'directions_run', web: 'directions_run' }
               : { ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' }}
             tintColor={palette.secondary}

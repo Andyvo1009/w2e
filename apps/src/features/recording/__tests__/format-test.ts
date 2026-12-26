@@ -1,4 +1,4 @@
-import { formatDay, formatDistance, formatDuration, formatMinutes, formatPace, formatWeekday, nextKilometer, paceOf, spokenDuration } from '../format';
+import { activityTitle, formatDay, formatDistance, formatDuration, formatMinutes, formatPace, formatWeekday, nextKilometer, paceOf, spokenDuration } from '../format';
 
 test('gives the pace per kilometer', () => {
   expect(formatPace(paceOf(1_800_000, 5_000)!)).toBe('06:00 /km');
@@ -9,6 +9,12 @@ test('has no pace for a distance that is mostly GPS error', () => {
   expect(paceOf(60_000, 0)).toBeNull();
   expect(paceOf(60_000, 99)).toBeNull();
   expect(paceOf(60_000, 100)).toBe(600_000);
+});
+
+test('tells a walk from a run by the pace', () => {
+  expect(activityTitle(500_000)).toBe('Đi bộ'); // 2 m/s
+  expect(activityTitle(499_999)).toBe('Chạy bộ');
+  expect(activityTitle(null)).toBe('Buổi tập');
 });
 
 test('writes distances the Vietnamese way', () => {

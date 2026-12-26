@@ -105,8 +105,7 @@ type gpsResponse struct {
 
 // gpsLimits are the review limits, shown next to the evidence.
 type gpsLimits struct {
-	WalkSpeedMPS  float64 `json:"walk_speed_mps"`
-	RunSpeedMPS   float64 `json:"run_speed_mps"`
+	SpeedMPS      float64 `json:"speed_mps"`
 	RejectedShare float64 `json:"rejected_share"`
 	MetersPerStep float64 `json:"meters_per_step"`
 }
@@ -226,7 +225,7 @@ func (h *Handler) gpsEvidence(r *http.Request, userID string) (*gpsResponse, err
 		return nil, err
 	}
 	evidence := &gpsResponse{
-		Limits:         gpsLimits{recording.MaxWalkSpeed, recording.MaxRunSpeed, recording.MaxRejectedShare, recording.MaxMetersPerStep},
+		Limits:         gpsLimits{recording.MaxSpeed, recording.MaxRejectedShare, recording.MaxMetersPerStep},
 		Recordings:     make([]gpsRecording, len(summaries)),
 		MoreRecordings: next != nil,
 	}

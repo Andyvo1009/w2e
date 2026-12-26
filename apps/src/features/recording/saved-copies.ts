@@ -7,7 +7,6 @@ export function toRecording(copy: RecordingSummary | RecordingDetail): Recording
   const lines = 'route' in copy && copy.route ? copy.route.coordinates : [];
   return {
     id: copy.id,
-    kind: copy.kind,
     status: 'finished',
     interrupted: false,
     startedAt,

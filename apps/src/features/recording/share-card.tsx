@@ -94,7 +94,7 @@ function Texts({ activity, track, design, background, line, hasRoute }: TextsPro
   const averaged = averagePace(activity.recordedMs, track);
   const pace = averaged === null ? null : formatPace(averaged);
   const day = formatDay(activity.startedAt);
-  const title = activityTitle[activity.kind];
+  const title = activityTitle(averaged);
   const frame = [shareStyles.text, onMap && shareStyles.textOnMap];
   const panel = onMap && shareStyles.panel;
   const isSmall = design === 'strip' || design === 'framed' || design === 'corner' || design === 'minimal';
@@ -171,7 +171,7 @@ function Texts({ activity, track, design, background, line, hasRoute }: TextsPro
       <View style={panel}>
         {logo}
         {text(formatKilometers(track.meters), 'poster')}
-        {text(`ki lô mét ${activity.kind === 'walk' ? 'đi bộ' : 'chạy bộ'}`, 'section')}
+        {text(averaged === null ? 'ki lô mét' : `ki lô mét ${title.toLocaleLowerCase('vi-VN')}`, 'section')}
       </View>
       <View style={[shareStyles.stats, hasRoute && shareStyles.besideRoute, panel]}>
         {stat('Thời gian', time, 'section')}

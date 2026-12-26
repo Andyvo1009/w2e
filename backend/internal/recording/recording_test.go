@@ -51,7 +51,7 @@ func countPoints(t *testing.T, pool *pgxpool.Pool, recordingID string) (all, kep
 }
 
 func upload(points []Point, started time.Time) Upload {
-	return Upload{ID: uuid.New().String(), Kind: KindWalk, StartedAt: started, EndedAt: started.Add(time.Hour), Points: points}
+	return Upload{ID: uuid.New().String(), StartedAt: started, EndedAt: started.Add(time.Hour), Points: points}
 }
 
 // shift moves the test walk to start at started.
@@ -82,12 +82,13 @@ func TestSaveAndRead(t *testing.T) {
 	// 19 steps of 0.0001° latitude, about 11 m each.
 	assert.InDelta(t, 210, float64(saved.DistanceMeters), 2, "the jump should not count")
 	assert.Equal(t, QualityGood, saved.Quality)
+	assert.Equal(t, KindRun, saved.Kind, "11 m every 5 seconds")
 	assert.True(t, saved.RouteExpiresAt.Equal(walkUpload.EndedAt.Add(RouteRetention)))
 	all, kept := countPoints(t, pool, saved.ID)
 	assert.Equal(t, 20, all, "every point should be stored, including dropped ones")
 	assert.Equal(t, 19, kept)
 
-	again, err := service.Save(ctx, walker, Upload{ID: walkUpload.ID, Kind: KindRun, StartedAt: started, EndedAt: started.Add(time.Minute)})
+	again, err := service.Save(ctx, walker, Upload{ID: walkUpload.ID, StartedAt: started, EndedAt: started.Add(time.Minute)})
 	require.NoError(t, err)
 	assert.Equal(t, saved, again, "a retry should return the stored recording unchanged")
 	_, err = service.Save(ctx, other, walkUpload)

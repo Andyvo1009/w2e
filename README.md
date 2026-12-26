@@ -513,7 +513,7 @@ for review, never hold points on their own, and most users never record:
 
 | Rule | Broken when |
 | --- | --- |
-| `gps_speed` | A recording's average moving speed (distance over moving time) is over 3 m/s for a walk or 6 m/s for a run, judged after 60 seconds of moving, or it has at least 30 seconds of riding: stretches over 12 m/s, which its distance leaves out. |
+| `gps_speed` | A recording's average moving speed (distance over moving time) is over 6 m/s, judged after 60 seconds of moving, or it has at least 30 seconds of riding: stretches over 12 m/s, which its distance leaves out. |
 | `gps_errors` | Over 30% of a recording's points were dropped as GPS errors: inaccurate fixes and impossible jumps, not standing still. Judged from 20 points. |
 | `gps_distance` | A day's recorded distance is over 1.5 m per step of that day. Judged from 500 m, on days with steps, once the day is over and the phone has synced its steps since. |
 
@@ -1071,7 +1071,6 @@ stored recording unchanged. Uploads are limited to 10 a minute and get a minute 
 ```json
 {
   "id": "9b2f6c1e-2f43-4c55-8a39-7f1d8a0e6b11",
-  "kind": "walk",
   "started_at": "2026-12-24T00:00:00Z",
   "ended_at": "2026-12-24T00:42:10Z",
   "active_seconds": 2410,
@@ -1112,6 +1111,10 @@ Go tests compare the server with the app's results for the same tracks.
   0.5 m/s adds nothing, and a move counts from 3 m. Without a reliable speed, a move counts
   once it is at least 5 m and longer than the reported errors of both fixes added together.
 - `distance_meters` is rounded down to whole meters.
+- `kind` in a response is `run` when `distance_meters` over `active_seconds` is faster than 2 m/s
+  and the distance is at least 100 m, and `walk` otherwise. It is only a label, and the user does
+  not choose it. A `kind` that an older app sends is ignored. The app labels recordings by the same
+  rule, from the pace it shows. Recordings from before this keep the stored `kind` they were sent with.
 - A gap between kept points counts as a stop in `moving_seconds` when it is over 30 seconds
   and slower than 0.5 m/s.
 

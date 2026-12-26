@@ -7,7 +7,7 @@ import { syncRecordings, toUpload } from '../sync';
 
 const startedAt = Date.parse('2026-12-23T00:00:00Z');
 const recording = (id: string) => ({
-  id, kind: 'walk' as const, status: 'finished' as const, interrupted: false, startedAt, endedAt: startedAt + 600_000, recordedMs: 540_900, segmentStartedAt: null, upload: 'pending' as const,
+  id, status: 'finished' as const, interrupted: false, startedAt, endedAt: startedAt + 600_000, recordedMs: 540_900, segmentStartedAt: null, upload: 'pending' as const,
 });
 const agreed = { status: 'granted', policy_version: 1, updated_at: '2026-12-01T00:00:00Z' };
 const sync = () => syncRecordings('user-1', new AbortController().signal);

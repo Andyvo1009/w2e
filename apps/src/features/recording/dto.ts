@@ -1,5 +1,3 @@
-import type { RecordingKind } from './types';
-
 export type RecordingPoint = {
   recorded_at: string;
   latitude: number;
@@ -11,7 +9,6 @@ export type RecordingPoint = {
 
 export type RecordingUpload = {
   id: string;
-  kind: RecordingKind;
   started_at: string;
   ended_at: string;
   // Without pauses.
@@ -21,7 +18,6 @@ export type RecordingUpload = {
 
 export type RecordingSummary = {
   id: string;
-  kind: RecordingKind;
   started_at: string;
   active_seconds: number;
   distance_meters: number;

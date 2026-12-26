@@ -11,7 +11,7 @@ import { refreshLockScreen } from './lock-screen';
 import { notifyRecordingChanged, requestSync } from './recording-changes';
 import { recordingTask } from './recording-task';
 import * as store from './store.native';
-import type { Position, Recording, RecordingKind, StartResult } from './types';
+import type { Position, Recording, StartResult } from './types';
 
 const updateInterval = 1_000;
 // A little shorter than the interval, because updates do not arrive exactly on time.
@@ -83,7 +83,7 @@ async function savePoints(locations: Location.LocationObject[]) {
   notifyRecordingChanged();
 }
 
-function startLocation(kind: RecordingKind) {
+function startLocation() {
   return Location.startLocationUpdatesAsync(recordingTask, {
     accuracy: Location.Accuracy.Highest,
     timeInterval: updateInterval,
@@ -92,7 +92,7 @@ function startLocation(kind: RecordingKind) {
     pausesUpdatesAutomatically: false,
     showsBackgroundLocationIndicator: true,
     foregroundService: {
-      notificationTitle: activityStatus({ status: 'recording', kind }),
+      notificationTitle: activityStatus('recording'),
       notificationBody: 'Mở Dibo để tạm dừng hoặc kết thúc.',
       notificationColor: palette.accent,
     },
@@ -153,15 +153,15 @@ export {
   markUpload,
 } from './store.native';
 
-export async function startRecording(userID: string, kind: RecordingKind): Promise<StartResult> {
+export async function startRecording(userID: string): Promise<StartResult> {
   const access = await requestAccess();
   if (access !== 'started') return access;
   await inOrder(async () => {
     if (await store.findActive()) return;
     const id = randomUUID();
-    await store.insertRecording(id, userID, kind, Date.now());
+    await store.insertRecording(id, userID, Date.now());
     try {
-      await startLocation(kind);
+      await startLocation();
     } catch (error) {
       await store.removeRecording(id);
       throw error;
@@ -186,7 +186,7 @@ export async function resumeRecording(): Promise<StartResult> {
   await inOrder(async () => {
     const active = await store.findActive();
     if (active?.status !== 'paused') return;
-    await startLocation(active.kind);
+    await startLocation();
     try {
       await store.openSegment(active, Date.now());
     } catch (error) {

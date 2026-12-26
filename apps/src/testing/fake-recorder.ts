@@ -1,5 +1,5 @@
 import { notifyRecordingChanged } from '@/features/recording/recording-changes';
-import type { Position, Recording, RecordingKind, StartResult, TrackPoint } from '@/features/recording/types';
+import type { Position, Recording, StartResult, TrackPoint } from '@/features/recording/types';
 
 type Upload = Recording & { endedAt: number };
 
@@ -43,10 +43,10 @@ export const recorder = {
   findPendingDeletions: async () => [...phone.deletions],
   finishDeletion: async (id: string) => { phone.deletions = phone.deletions.filter((other) => other !== id); },
   claimUploadQuestion: async () => false,
-  startRecording: async (_userID: string, kind: RecordingKind) => {
+  startRecording: async () => {
     if (phone.access !== 'started') return phone.access;
     phone.active = {
-      id: 'recording-1', kind, status: 'recording', interrupted: false, startedAt: Date.now(), recordedMs: 0, segmentStartedAt: Date.now(), upload: 'kept',
+      id: 'recording-1', status: 'recording', interrupted: false, startedAt: Date.now(), recordedMs: 0, segmentStartedAt: Date.now(), upload: 'kept',
     };
     notifyRecordingChanged();
     return 'started' as const;

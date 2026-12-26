@@ -28,7 +28,7 @@ import { type Background, backgrounds, type Design, designs, type LineColor, lin
 import { areaBehind, dashLine, hiddenRadius, hideEnds } from './share-route';
 import { Swatches } from './swatches';
 import type { Recording } from './types';
-import { hasDistance, hasRoute, type Track, useTrack } from './use-track';
+import { averagePace, hasDistance, hasRoute, type Track, useTrack } from './use-track';
 
 const largestFixed = 1.6;
 
@@ -130,7 +130,7 @@ export function ShareDesigner({ activity, track }: { activity: Recording; track:
   });
 
   const description = [
-    `Ảnh sẽ chia sẻ: ${activityTitle[activity.kind]}`,
+    `Ảnh sẽ chia sẻ: ${activityTitle(averagePace(activity.recordedMs, track))}`,
     formatDay(activity.startedAt),
     formatDistance(track.meters),
     spokenDuration(activity.recordedMs),

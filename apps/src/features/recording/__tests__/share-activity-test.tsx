@@ -25,7 +25,7 @@ jest.mock('../map-picture', () => ({
 }));
 
 const activity: Recording = {
-  id: 'walk-1', kind: 'walk', status: 'finished', interrupted: false, startedAt: Date.parse('2026-12-23T00:00:00Z'), recordedMs: 1_000_000, segmentStartedAt: null, upload: 'kept',
+  id: 'walk-1', status: 'finished', interrupted: false, startedAt: Date.parse('2026-12-23T00:00:00Z'), recordedMs: 1_000_000, segmentStartedAt: null, upload: 'kept',
 };
 const Share = () => <ShareActivity userID="user-1" id="walk-1" />;
 const choice = (name: string) => screen.getByRole('radio', { name });

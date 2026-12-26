@@ -62,7 +62,7 @@ function Activity({ userID, activity }: { userID: string; activity: Recording })
 
   return (
     <>
-      <Heading title={activityTitle[activity.kind]} subtitle={formatStart(activity.startedAt)} />
+      <Heading title={activityTitle(pace)} subtitle={formatStart(activity.startedAt)} />
       {state.status === 'loading' && <Loading label="Đang tải buổi tập" />}
       {state.status === 'error' && <Failed onRetry={reload} />}
       {track && <Route track={track} saved={activity.saved} />}

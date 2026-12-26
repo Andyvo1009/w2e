@@ -73,13 +73,12 @@ async function sendDeletions(userID: string, signal: AbortSignal) {
 }
 
 export function toUpload(recording: Recording & { endedAt: number }, points: TrackPoint[]): RecordingUpload {
-  const { id, kind, startedAt, endedAt, recordedMs } = recording;
+  const { id, startedAt, endedAt, recordedMs } = recording;
   const usable = points.filter(({ accuracy }) => accuracy !== null && accuracy > 0 && accuracy <= worstAccuracy);
   // Recordings of several hours are thinned out evenly, which barely changes the distance.
   const step = Math.max(1, Math.ceil(usable.length / mostPoints));
   return {
     id,
-    kind,
     started_at: new Date(startedAt).toISOString(),
     ended_at: new Date(endedAt).toISOString(),
     active_seconds: Math.floor(Math.max(0, Math.min(recordedMs, endedAt - startedAt)) / 1000),

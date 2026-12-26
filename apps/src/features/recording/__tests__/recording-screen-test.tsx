@@ -9,7 +9,13 @@ import { ride, walk } from '@/testing/track';
 import { notifyRecordingChanged } from '../recording-changes';
 import { RecordingScreen } from '../recording-screen';
 
-jest.mock('../live-map', () => ({ LiveMap: () => null }));
+const mockMapOpened = jest.fn();
+jest.mock('../live-map', () => {
+  const { useEffect } = jest.requireActual<typeof import('react')>('react');
+  return { LiveMap: () => { useEffect(() => { mockMapOpened(); }, []); return null; } };
+});
+
+beforeEach(() => mockMapOpened.mockClear());
 
 const render = () => renderSignedIn(RecordingScreen, ['activities/[id]']);
 
@@ -19,11 +25,31 @@ async function startWalk() {
   return screen.findByRole('button', { name: 'Kết thúc' });
 }
 
-test('starts a run, and shows its time, distance and pace', async () => {
+test('shows the GPS signal and how points count before the start', async () => {
+  phone.position = { latitude: 10.7769, longitude: 106.7009, accuracy: 5, recordedAt: Date.now() };
   await render();
-  await fireEvent.press(await screen.findByText('Chạy bộ'));
-  await fireEvent.press(screen.getByText('Bắt đầu'));
-  expect(await screen.findByText('Đang ghi buổi chạy bộ')).toBeOnTheScreen();
+
+  expect(await screen.findByLabelText('GPS tốt')).toBeOnTheScreen();
+  expect(screen.getByText('Tính theo số bước')).toBeOnTheScreen();
+  expect(screen.getByText('Vị trí chỉ được lưu trong lúc ghi.')).toBeOnTheScreen();
+
+  await act(() => jest.advanceTimersByTimeAsync(20_000));
+  expect(screen.getByLabelText('Đang tìm GPS')).toBeOnTheScreen();
+});
+
+test('says that GPS is off until location is allowed', async () => {
+  await render();
+  expect(await screen.findByLabelText('GPS chưa bật')).toBeOnTheScreen();
+});
+
+test('keeps the same map when the recording starts', async () => {
+  await startWalk();
+  expect(mockMapOpened).toHaveBeenCalledTimes(1);
+});
+
+test('starts a recording, and shows its time, distance and pace', async () => {
+  await startWalk();
+  expect(await screen.findByText('Đang ghi buổi tập')).toBeOnTheScreen();
   expect(screen.getByText('0,00 km')).toBeOnTheScreen();
 
   // 300 meters in the 200 seconds since the start.
@@ -71,7 +97,7 @@ test('opens the settings when only they can give access', async () => {
 
 test('shows a paused recording that was interrupted', async () => {
   phone.active = {
-    id: 'recording-1', kind: 'walk', status: 'paused', interrupted: true, startedAt: Date.now() - 900_000, recordedMs: 312_000, segmentStartedAt: null, upload: 'kept',
+    id: 'recording-1', status: 'paused', interrupted: true, startedAt: Date.now() - 900_000, recordedMs: 312_000, segmentStartedAt: null, upload: 'kept',
   };
   await render();
 
