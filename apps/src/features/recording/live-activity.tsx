@@ -5,14 +5,13 @@ import { createLiveActivity, type LiveActivityEnvironment, type LiveActivityLayo
 import type { LockScreenContent } from './lock-screen-view';
 
 export type LiveActivityProps = Omit<LockScreenContent, 'recordingID' | 'weakAt'> & {
+  // For the Dynamic Island, which is always black.
   accent: string;
-  // For the Dynamic Island, which is always black, and a dark lock screen.
-  accentOnDark: string;
 };
 
 // Runs in the widget extension, not in the app: it can only use its arguments and Expo UI, so its
 // styles are here instead of in src/styles.
-function RecordingActivity(props: LiveActivityProps, { colorScheme, isStale }: LiveActivityEnvironment): LiveActivityLayout {
+function RecordingActivity(props: LiveActivityProps, { isStale }: LiveActivityEnvironment): LiveActivityLayout {
   'widget';
   const paused = props.state === 'paused';
   const weak = !paused && (props.state === 'weak' || isStale === true);
@@ -20,7 +19,8 @@ function RecordingActivity(props: LiveActivityProps, { colorScheme, isStale }: L
   const secondary = foregroundStyle({ type: 'hierarchical', style: 'secondary' });
   const value = [font({ textStyle: 'title2', weight: 'semibold' }), monospacedDigit(), lineLimit(1), minimumScaleFactor(0.6)];
 
-  const icon = (color: string) => (
+  // Without a color, the system picks one that fits a light or a dark lock screen.
+  const icon = (color?: string) => (
     <Image systemName={symbol} color={color} modifiers={[font({ textStyle: 'headline' })]} />
   );
   const title = <Text modifiers={[font({ textStyle: 'headline' }), lineLimit(1), minimumScaleFactor(0.7)]}>{props.title}</Text>;
@@ -47,7 +47,7 @@ function RecordingActivity(props: LiveActivityProps, { colorScheme, isStale }: L
     banner: (
       <VStack alignment="leading" spacing={12} modifiers={[padding({ all: 16 })]}>
         <HStack spacing={8}>
-          {icon(colorScheme === 'dark' ? props.accentOnDark : props.accent)}
+          {icon()}
           {title}
           <Spacer />
           {signal}
@@ -58,14 +58,14 @@ function RecordingActivity(props: LiveActivityProps, { colorScheme, isStale }: L
     // For Apple Watch and CarPlay.
     bannerSmall: (
       <HStack spacing={8} modifiers={[padding({ all: 8 })]}>
-        {icon(colorScheme === 'dark' ? props.accentOnDark : props.accent)}
+        {icon()}
         {column(weak ? props.weakSignal : props.distance, clock)}
       </HStack>
     ),
-    compactLeading: icon(props.accentOnDark),
+    compactLeading: icon(props.accent),
     compactTrailing: <Text modifiers={[font({ textStyle: 'subheadline', weight: 'semibold' }), monospacedDigit()]}>{props.distance}</Text>,
-    minimal: icon(props.accentOnDark),
-    expandedLeading: icon(props.accentOnDark),
+    minimal: icon(props.accent),
+    expandedLeading: icon(props.accent),
     expandedCenter: title,
     expandedTrailing: signal,
     expandedBottom: numbers,

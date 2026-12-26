@@ -40,8 +40,9 @@ export function RecordTab() {
         name={recording?.kind === 'run'
           ? { ios: 'figure.run', android: 'directions_run', web: 'directions_run' }
           : { ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' }}
-        tintColor={palette.surface}
+        tintColor={palette.ink}
         size={size.recordIcon}
+        weight="semibold"
       />
     </Pressable>
   );

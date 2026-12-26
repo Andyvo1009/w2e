@@ -50,7 +50,7 @@ function Success() {
   return (
     <View style={rewardStyles.success}>
       <View style={rewardStyles.successMark}>
-        <SymbolView name={{ ios: 'checkmark', android: 'check', web: 'check' }} size={size.icon} tintColor={palette.surface} weight="semibold" />
+        <SymbolView name={{ ios: 'checkmark', android: 'check', web: 'check' }} size={size.icon} tintColor={palette.ink} weight="semibold" />
       </View>
       <ThemedText accessibilityRole="header" type="title" style={textStyles.center}>Đổi quà thành công</ThemedText>
       <ThemedText style={[textStyles.center, textStyles.secondary]}>Voucher đã được lưu trong ví của bạn.</ThemedText>
