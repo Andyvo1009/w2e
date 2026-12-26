@@ -4,7 +4,7 @@ import { Link, useLocation, useSearchParams } from 'wouter';
 import { useHistoryState } from 'wouter/use-browser-location';
 
 import { ApiError, errorText } from '../../api/client';
-import { ErrorText, Field, Loaded, Notice, useTitle } from '../../components/ui';
+import { BackLink, ErrorText, Field, Loaded, Notice, useTitle } from '../../components/ui';
 import { formatCount } from '../../format';
 import { usePartners } from '../partners/api';
 import type { Partner } from '../partners/dto';
@@ -15,11 +15,7 @@ import { StatusLabel } from './campaign-status';
 import type { Campaign } from './dto';
 import { ImportForm } from './import-form';
 
-const backLink = (
-  <p>
-    <Link href="/campaigns">← Chiến dịch</Link>
-  </p>
-);
+const backLink = <BackLink href="/campaigns">Chiến dịch</BackLink>;
 
 export function NewCampaignPage() {
   useTitle('Chiến dịch mới');
@@ -30,7 +26,7 @@ export function NewCampaignPage() {
       <div className="heading">
         <h1>Chiến dịch mới</h1>
       </div>
-      <section>
+      <section className="form">
         <h2>Thông tin ưu đãi</h2>
         <Loaded query={partners}>
           {(list) =>
@@ -103,22 +99,26 @@ function SavedCampaign({ campaign }: { campaign: Campaign }) {
         <StatusLabel status={campaign.status} />
       </div>
       <Notice>{notice}</Notice>
-      <section>
-        <h2>Kho mã</h2>
-        <dl className="stock">
-          <div>
-            <dt>Còn lại</dt>
-            <dd>{formatCount(campaign.codes_left)}</dd>
-          </div>
-          <div>
-            <dt>Đã đổi</dt>
-            <dd>{formatCount(campaign.codes_assigned)}</dd>
-          </div>
-        </dl>
-        <ImportForm campaignID={campaign.id} />
-      </section>
-      <ActiveSection campaign={campaign} onNotice={setNotice} />
-      <EditSection campaign={campaign} />
+      <div className="split">
+        <div>
+          <section>
+            <h2>Kho mã</h2>
+            <dl className="stock">
+              <div>
+                <dt>Còn lại</dt>
+                <dd>{formatCount(campaign.codes_left)}</dd>
+              </div>
+              <div>
+                <dt>Đã đổi</dt>
+                <dd>{formatCount(campaign.codes_assigned)}</dd>
+              </div>
+            </dl>
+            <ImportForm campaignID={campaign.id} />
+          </section>
+          <ActiveSection campaign={campaign} onNotice={setNotice} />
+        </div>
+        <EditSection campaign={campaign} />
+      </div>
     </>
   );
 }

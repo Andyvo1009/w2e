@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link } from 'wouter';
 
-import { Loaded, Table, useTitle } from '../../components/ui';
+import { Avatar, BackLink, Loaded, Table, useTitle } from '../../components/ui';
 import { formatCount, formatSigned, formatTime } from '../../format';
 import { useUser } from './api';
 import type { Redemption, Transaction, User } from './dto';
@@ -22,10 +22,9 @@ function UserDetail({ user }: { user: User }) {
   }, []);
   return (
     <>
-      <p>
-        <Link href="/users">← Người dùng</Link>
-      </p>
+      <BackLink href="/users">Người dùng</BackLink>
       <div className="heading">
+        <Avatar name={user.full_name || user.email} />
         <h1>{user.email || 'Không có email'}</h1>
         {user.earning.suspended ? (
           <span className="status warning">Đang tạm dừng tích điểm</span>

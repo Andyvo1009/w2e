@@ -9,6 +9,7 @@ const recordingColumns = [
   { label: 'Di chuyển', number: true },
   { label: 'Tốc độ TB', number: true },
   { label: 'Điểm GPS lỗi', number: true },
+  { label: 'Đánh giá' },
 ];
 
 const dayColumns = [
@@ -16,6 +17,7 @@ const dayColumns = [
   { label: 'Quãng đường ghi', number: true },
   { label: 'Số bước', number: true },
   { label: 'Mét mỗi bước', number: true },
+  { label: 'Đánh giá' },
 ];
 
 /** What the GPS review measured on the user's own recordings, never where they went. */
@@ -39,13 +41,13 @@ export function GPSSection({ gps: { limits, recordings, more_recordings: more, d
                 <td>{recording.kind === 'run' ? 'Chạy bộ' : 'Đi bộ'}</td>
                 <td className="number">{formatCount(recording.distance_meters)} m</td>
                 <td className="number">{formatMinutes(recording.moving_seconds)}</td>
-                <td className="number">
-                  {recording.speed_mps === null ? '—' : formatSpeed(recording.speed_mps)}
-                  {recording.too_fast ? <Mark>Quá nhanh</Mark> : null}
-                </td>
-                <td className="number">
-                  {recording.rejected_share === null ? '—' : formatShare(recording.rejected_share)}
-                  {recording.too_many_errors ? <Mark>Nhiều lỗi</Mark> : null}
+                <td className="number">{recording.speed_mps === null ? '—' : formatSpeed(recording.speed_mps)}</td>
+                <td className="number">{recording.rejected_share === null ? '—' : formatShare(recording.rejected_share)}</td>
+                <td>
+                  <Verdict
+                    judged={recording.speed_mps !== null || recording.rejected_share !== null}
+                    problems={[recording.too_fast && 'Quá nhanh', recording.too_many_errors && 'Nhiều lỗi']}
+                  />
                 </td>
               </tr>
             ))}
@@ -58,9 +60,9 @@ export function GPSSection({ gps: { limits, recordings, more_recordings: more, d
                 <td>{formatDay(day.date)}</td>
                 <td className="number">{formatCount(day.distance_meters)} m</td>
                 <td className="number">{day.steps === null ? 'Chưa đồng bộ' : formatCount(day.steps)}</td>
-                <td className="number">
-                  {day.meters_per_step === null ? '—' : formatPerStep(day.meters_per_step)}
-                  {day.too_far ? <Mark>Vượt số bước</Mark> : null}
+                <td className="number">{day.meters_per_step === null ? '—' : formatPerStep(day.meters_per_step)}</td>
+                <td>
+                  <Verdict judged={day.meters_per_step !== null} problems={[day.too_far && 'Vượt số bước']} />
                 </td>
               </tr>
             ))}
@@ -74,9 +76,19 @@ export function GPSSection({ gps: { limits, recordings, more_recordings: more, d
   );
 }
 
-const Mark = ({ children }: { children: string }) => (
-  <>
-    {' '}
-    <span className="status warning">{children}</span>
-  </>
-);
+/** Which limits were broken. A short recording is not judged, so it is not called normal. */
+function Verdict({ judged, problems }: { judged: boolean; problems: (string | false)[] }) {
+  const broken = problems.filter((problem) => problem !== false);
+  if (broken.length > 0) {
+    return (
+      <span className="verdict">
+        {broken.map((problem) => (
+          <span key={problem} className="status flagged">
+            {problem}
+          </span>
+        ))}
+      </span>
+    );
+  }
+  return judged ? <span className="status live">Bình thường</span> : <span className="status">Chưa đủ dữ liệu</span>;
+}
