@@ -2,6 +2,7 @@ import type { FormEvent } from 'react';
 import { useSearchParams } from 'wouter';
 
 import { ApiError, errorText } from '../../api/client';
+import icon from '../../assets/dibo-icon.svg';
 import { ErrorText, Notice, useTitle } from '../../components/ui';
 import { leaveTo } from '../../navigation';
 import { useLogin, useLoginOptions } from './api';
@@ -34,6 +35,7 @@ export function LoginPage() {
 
   return (
     <main className="login">
+      <img src={icon} alt="" width="56" height="56" />
       <h1>Trang vận hành</h1>
       <p className="muted">Chỉ dành cho nhân viên vận hành Dibo.</p>
       <Notice>{login.isIdle ? notices[params.get('notice') ?? ''] : null}</Notice>
