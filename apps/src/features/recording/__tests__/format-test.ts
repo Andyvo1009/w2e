@@ -1,4 +1,4 @@
-import { formatDay, formatDistance, formatDuration, formatMinutes, formatPace, formatWeekday, paceOf, spokenDuration } from '../format';
+import { formatDay, formatDistance, formatDuration, formatMinutes, formatPace, formatWeekday, nextKilometer, paceOf, spokenDuration } from '../format';
 
 test('gives the pace per kilometer', () => {
   expect(formatPace(paceOf(1_800_000, 5_000)!)).toBe('06:00 /km');
@@ -14,6 +14,13 @@ test('has no pace for a distance that is mostly GPS error', () => {
 test('writes distances the Vietnamese way', () => {
   expect(formatDistance(0)).toBe('0,00 km');
   expect(formatDistance(1_234)).toBe('1,23 km');
+});
+
+test('tells how far it is to the next kilometer, as the written distance does', () => {
+  expect(nextKilometer(0)).toEqual({ label: '1 km', tenths: 0 });
+  expect(nextKilometer(1_820)).toEqual({ label: '2 km', tenths: 8 });
+  expect(nextKilometer(1_994)).toEqual({ label: '2 km', tenths: 9 });
+  expect(nextKilometer(1_996)).toEqual({ label: '3 km', tenths: 0 }); // written as 2,00 km
 });
 
 test('writes durations', () => {
