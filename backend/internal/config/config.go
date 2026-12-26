@@ -12,6 +12,8 @@ type SystemConfig struct {
 	DatabaseURL string
 	// SupportEmail is shown on the public privacy and terms pages; empty leaves it out.
 	SupportEmail string
+	// AdminWebDir holds the built operator dashboard.
+	AdminWebDir string
 }
 type AuthConfig struct {
 	GoogleClientID string
@@ -82,5 +84,10 @@ func LoadSystemConfig() (SystemConfig, error) {
 		}
 	}
 
-	return SystemConfig{Port: port, DatabaseURL: databaseURL, SupportEmail: supportEmail}, nil
+	adminWebDir := os.Getenv("ADMIN_WEB_DIR")
+	if adminWebDir == "" {
+		adminWebDir = "../admin-web/dist"
+	}
+
+	return SystemConfig{Port: port, DatabaseURL: databaseURL, SupportEmail: supportEmail, AdminWebDir: adminWebDir}, nil
 }

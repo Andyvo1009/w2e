@@ -42,8 +42,3 @@ yarn-error.*
 /apps/ios/
 /apps/android/
 /apps/modules/*/android/build/
-
-# built admin dashboard, embedded in the API; the folder must exist to compile
-!/backend/internal/admin/dist/
-/backend/internal/admin/dist/*
-!/backend/internal/admin/dist/.gitkeep

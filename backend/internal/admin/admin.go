@@ -57,18 +57,15 @@ type Handler struct {
 	app            fs.FS // the built React app, or no index.html when it was not built
 }
 
-// NewHandler offers Google sign-in only when googleClientID is set.
-func NewHandler(services Services, googleClientID string) (*Handler, error) {
-	app, err := builtApp()
-	if err != nil {
-		return nil, err
-	}
+// NewHandler serves the dashboard from app, the folder that admin-web builds. It offers
+// Google sign-in only when googleClientID is set.
+func NewHandler(services Services, googleClientID string, app fs.FS) *Handler {
 	return &Handler{
 		auth: services.Auth, vouchers: services.Vouchers, activity: services.Activity,
 		wallet: services.Wallet, earning: services.Earning, analytics: services.Analytics, recordings: services.Recordings,
 		challenges:     services.Challenges,
 		googleClientID: googleClientID, app: app,
-	}, nil
+	}
 }
 
 // RegisterAPI mounts the operator endpoints under /admin. Only sign-in works without
