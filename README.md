@@ -42,8 +42,8 @@ Before each release it runs [backend/migrate.sh](backend/migrate.sh), which appl
 migrations to the database in `DATABASE_URL`. If a migration fails, the release stops and the
 current version keeps running.
 
-Set the Railway service's root directory to `/backend` and its config file path to
-`/backend/railway.toml`. Without that path, Railway skips the migrations.
+Set the Railway service's root directory to `/`, because the image also needs `admin-web`, and its
+config file path to `/backend/railway.toml`. Without that path, Railway skips the migrations.
 
 The current version keeps serving while migrations run, so each migration must also work with
 the code that is already live. Keep the Flyway version in `backend/Dockerfile` and
@@ -340,21 +340,21 @@ method that the account has or adds later can use it. The command matches the ac
 
 Operators manage partners, campaigns, voucher codes and users at `/admin` on the API's
 address, for example `http://localhost:8080/admin`. The dashboard is a React app in
-`backend/admin-web` that the Go API serves, and it gets all its data from the
+`admin-web` that the Go API serves, and it gets all its data from the
 [admin endpoints](#admin-endpoints). A sign-in lasts 12 hours. Changing a password or
 revoking operator access ends it.
 
 ```sh
-make admin-web       # build the dashboard, then restart make backend to serve it
+make admin-web       # build the dashboard, which make backend then serves
 make admin-web-dev   # or, once installed, run it at http://localhost:5173/admin/ with live reload
 ```
 
-The build goes into `backend/internal/admin/dist`, which the API embeds when it is
-compiled. Git ignores it, so Go commands need neither Node.js nor a build; `/admin`
-then only says that the dashboard was not built. The Docker image builds it in a Node
-stage. The dev server passes API requests to `http://localhost:8080`; set `API_URL` to
+The build goes into `admin-web/dist`, which Git ignores. The API reads it from there when a
+page is opened, so a new build needs no restart. Set `ADMIN_WEB_DIR` to use another folder; the
+default is relative to `backend/`. Without a build, `/admin` only says that the dashboard was not
+built. The Docker image builds the dashboard in a Node stage and holds a copy. The dev server passes API requests to `http://localhost:8080`; set `API_URL` to
 use another address. Its checks are `npm run lint`, `npm run typecheck`, `npm test` and
-`npm run build` in `backend/admin-web`.
+`npm run build` in `admin-web`.
 
 Operators sign in with email and password. The Google button also appears when
 `GOOGLE_CLIENT_ID` is set. It works only after you add these to that OAuth web client

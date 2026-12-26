@@ -10,20 +10,20 @@ EXPO_RUN = cd apps && env $(APP_KEYS:%=-u %)
 .PHONY: help backend admin-web admin-web-dev mobile ios-dev android-dev ios-local android-local check-app-env check-local-backend infra infra-up infra-down migrate migrate-baseline grant-operator revoke-operator
 
 help:
-	@printf '%s\n' 'make backend           Run the Go backend' 'make admin-web         Build the operator dashboard into the backend' 'make admin-web-dev     Run the dashboard dev server against a local backend' 'make mobile            Run the Expo dev server' 'make ios-dev           Build and run the iOS app with the dev backend in apps/.env.local' 'make android-dev       Build and run the Android app with the dev backend in apps/.env.local' 'make ios-local         Build and run the iOS app with the backend on this computer' 'make android-local     Build and run the Android app with the backend on this computer' 'make infra-up          Start PostgreSQL and wait until it is ready' 'make infra-down        Stop PostgreSQL and keep its data' 'make migrate           Apply SQL migrations with Flyway' 'make migrate-baseline  Register a database migrated before Flyway' 'make grant-operator EMAIL=...   Give an account operator access' 'make revoke-operator EMAIL=...  Return an account to customer access'
+	@printf '%s\n' 'make backend           Run the Go backend' 'make admin-web         Build the operator dashboard into admin-web/dist' 'make admin-web-dev     Run the dashboard dev server against a local backend' 'make mobile            Run the Expo dev server' 'make ios-dev           Build and run the iOS app with the dev backend in apps/.env.local' 'make android-dev       Build and run the Android app with the dev backend in apps/.env.local' 'make ios-local         Build and run the iOS app with the backend on this computer' 'make android-local     Build and run the Android app with the backend on this computer' 'make infra-up          Start PostgreSQL and wait until it is ready' 'make infra-down        Stop PostgreSQL and keep its data' 'make migrate           Apply SQL migrations with Flyway' 'make migrate-baseline  Register a database migrated before Flyway' 'make grant-operator EMAIL=...   Give an account operator access' 'make revoke-operator EMAIL=...  Return an account to customer access'
 
 backend: export DATABASE_URL ?= postgres://postgres:postgres@127.0.0.1:$(POSTGRES_PORT)/walkearn?sslmode=disable
 backend: export PORT ?= $(BACKEND_PORT)
 backend:
 	cd backend && go run "$(BACKEND_PACKAGE)"
 
-# The backend embeds the dashboard when it is compiled, so start it again afterwards.
+# The backend serves admin-web/dist, also when it is already running.
 admin-web:
-	npm --prefix backend/admin-web ci
-	npm --prefix backend/admin-web run build
+	npm --prefix admin-web ci
+	npm --prefix admin-web run build
 
 admin-web-dev:
-	npm --prefix backend/admin-web run dev
+	npm --prefix admin-web run dev
 
 mobile:
 	npm --prefix apps start -- --port "$(EXPO_PORT)"

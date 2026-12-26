@@ -71,16 +71,14 @@ func newSite(t *testing.T) *site {
 	analyticsService, err := analytics.NewService(analytics.NewPostgresRepo(pool))
 	require.NoError(t, err)
 	s.recordings = recording.NewService(recording.NewPostgresRepo(pool), activityService)
-	handler, err := NewHandler(Services{
+	handler := NewHandler(Services{
 		Auth: auth, Vouchers: s.vouchers, Activity: activityService, Wallet: walletService, Earning: earningService, Challenges: challengeService,
 		Analytics: analyticsService, Recordings: s.recordings,
-	}, "client-id")
-	require.NoError(t, err)
-	handler.app = fstest.MapFS{
+	}, "client-id", fstest.MapFS{
 		"index.html":           {Data: []byte("<!doctype html><title>Dibo</title>")},
 		"assets/index-abc.js":  {Data: []byte("export {}")},
 		"assets/index-abc.css": {Data: []byte("main{}")},
-	}
+	})
 	s.handler = handler
 	router := chi.NewRouter()
 	router.Route("/api/v1", func(r chi.Router) {

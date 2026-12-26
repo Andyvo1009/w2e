@@ -37,8 +37,7 @@ func TestLinkingIsLimitedPerUser(t *testing.T) {
 	auth := authservice.New(authrepo.New(pool), secret, func(context.Context, string) (authservice.GoogleIdentity, error) {
 		return authservice.GoogleIdentity{}, authservice.ErrInvalidIdentity
 	})
-	adminHandler, err := admin.NewHandler(admin.Services{}, "")
-	require.NoError(t, err)
+	adminHandler := admin.NewHandler(admin.Services{}, "", nil)
 	legalHandler, err := legal.NewHandler("")
 	require.NoError(t, err)
 	// Only the auth routes are called.

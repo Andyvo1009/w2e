@@ -1,28 +1,12 @@
 package admin
 
 import (
-	"embed"
 	"errors"
-	"fmt"
 	"io/fs"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 )
-
-// backend/admin-web builds into dist. Git keeps only dist/.gitkeep, so the API also
-// builds without the dashboard.
-//
-//go:embed all:dist
-var distFiles embed.FS
-
-func builtApp() (fs.FS, error) {
-	app, err := fs.Sub(distFiles, "dist")
-	if err != nil {
-		return nil, fmt.Errorf("open the built admin app: %w", err)
-	}
-	return app, nil
-}
 
 const contentPolicy = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 
@@ -70,7 +54,7 @@ func (h *Handler) serveIndex(w http.ResponseWriter, r *http.Request) {
 	if errors.Is(err, fs.ErrNotExist) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.WriteHeader(http.StatusServiceUnavailable)
-		_, _ = w.Write([]byte("Trang vận hành chưa được dựng. Chạy \"make admin-web\" rồi khởi động lại API.\n"))
+		_, _ = w.Write([]byte("Trang vận hành chưa được dựng. Chạy \"make admin-web\" rồi tải lại trang.\n"))
 		return
 	}
 	if err != nil {

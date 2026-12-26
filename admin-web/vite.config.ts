@@ -9,9 +9,6 @@ export default defineConfig({
   base: '/admin/',
   plugins: [react()],
   build: {
-    // The Go API embeds this folder. public/.gitkeep keeps it in Git after a build.
-    outDir: '../internal/admin/dist',
-    emptyOutDir: true,
     // The content security policy allows no data: scripts or styles.
     assetsInlineLimit: 0,
   },

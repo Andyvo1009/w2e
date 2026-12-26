@@ -106,13 +106,10 @@ func run(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("set up analytics: %w", err)
 		}
-		adminHandler, err = admin.NewHandler(admin.Services{
+		adminHandler = admin.NewHandler(admin.Services{
 			Auth: auth, Vouchers: voucherService, Activity: activityService, Wallet: walletService, Earning: earningService, Challenges: challengeService,
 			Analytics: analyticsService, Recordings: recordingService,
-		}, authConfig.GoogleClientID)
-		if err != nil {
-			return fmt.Errorf("set up admin pages: %w", err)
-		}
+		}, authConfig.GoogleClientID, os.DirFS(cfg.AdminWebDir))
 	}
 
 	legalHandler, err := legal.NewHandler(cfg.SupportEmail)

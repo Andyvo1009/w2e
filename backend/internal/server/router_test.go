@@ -71,11 +71,10 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	voucherService := voucher.NewService(voucher.NewPostgresRepo(pool), walletService)
 	analyticsService, err := analytics.NewService(analytics.NewPostgresRepo(pool))
 	require.NoError(t, err)
-	adminHandler, err := admin.NewHandler(admin.Services{
+	adminHandler := admin.NewHandler(admin.Services{
 		Auth: authService, Vouchers: voucherService, Activity: activityService, Wallet: walletService, Earning: earningService, Challenges: challengeService,
 		Analytics: analyticsService,
-	}, "")
-	require.NoError(t, err)
+	}, "", nil)
 	legalHandler, err := legal.NewHandler("")
 	require.NoError(t, err)
 	router := NewRouter(legalHandler, authhandler.New(authService, false, nil, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService, earningService), voucher.NewHandler(voucherService), adminHandler, analyticsService, recording.NewHandler(recording.NewService(recording.NewPostgresRepo(pool), nil)), challenge.NewHandler(challengeService))
@@ -369,11 +368,10 @@ func TestAdminRoutesRequireOperator(t *testing.T) {
 	voucherService := voucher.NewService(voucher.NewPostgresRepo(pool), walletService)
 	analyticsService, err := analytics.NewService(analytics.NewPostgresRepo(pool))
 	require.NoError(t, err)
-	adminHandler, err := admin.NewHandler(admin.Services{
+	adminHandler := admin.NewHandler(admin.Services{
 		Auth: authService, Vouchers: voucherService, Activity: activityService, Wallet: walletService, Earning: earningService, Challenges: challengeService,
 		Analytics: analyticsService,
-	}, "")
-	require.NoError(t, err)
+	}, "", nil)
 	legalHandler, err := legal.NewHandler("")
 	require.NoError(t, err)
 	router := NewRouter(legalHandler, authhandler.New(authService, false, nil, nil), activity.NewHandler(activityService), wallet.NewHandler(walletService, earningService), voucher.NewHandler(voucherService), adminHandler, analyticsService, recording.NewHandler(recording.NewService(recording.NewPostgresRepo(pool), nil)), challenge.NewHandler(challengeService))
