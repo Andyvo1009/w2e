@@ -25,6 +25,8 @@ export const size = {
   icon: 22,
   smallIcon: 14,
   recordIcon: 28,
+  startButton: 96,
+  roundButton: 84,
   tabBar: 62,
   thumbnail: 56,
   contentWidth: 480,

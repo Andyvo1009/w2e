@@ -1,15 +1,18 @@
 import type { ReactNode } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
-import Animated, { Easing, FadeIn, FadeOut, LayoutAnimationConfig, LinearTransition, ReduceMotion } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, FadeOut, Keyframe, LayoutAnimationConfig, ReduceMotion } from 'react-native-reanimated';
 
 import { duration } from '@/styles/tokens';
 
 // Reanimated reads the setting only when the app starts, so callers check useReducedMotion instead.
-const fadeIn = FadeIn.duration(duration.fade).reduceMotion(ReduceMotion.Never);
-const fadeOut = FadeOut.duration(duration.fade).reduceMotion(ReduceMotion.Never);
+export const fadeIn = FadeIn.duration(duration.fade).reduceMotion(ReduceMotion.Never);
+export const fadeOut = FadeOut.duration(duration.fade).reduceMotion(ReduceMotion.Never);
 
-// Moves and resizes a view. Leave it out with reduced motion.
-export const glide = LinearTransition.duration(duration.move).easing(Easing.out(Easing.cubic)).reduceMotion(ReduceMotion.Never);
+// Opens the controls of a recording out of the start button. The style sets the origin. Use fadeIn with reduced motion.
+export const openUp = new Keyframe({
+  from: { opacity: 0, transform: [{ scale: 0.3 }] },
+  to: { opacity: 1, transform: [{ scale: 1 }], easing: Easing.out(Easing.cubic) },
+}).duration(duration.move).reduceMotion(ReduceMotion.Never);
 
 type CrossFadeProps = {
   id: string;

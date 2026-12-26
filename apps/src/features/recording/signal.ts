@@ -15,9 +15,3 @@ export function signalOf(last: Position | null, now: number): Signal {
 export const signalName: Record<Signal | 'off', string> = { off: 'GPS chưa bật', searching: 'Đang tìm GPS', weak: 'GPS yếu', good: 'GPS tốt' };
 
 export const tooFastText = 'Bạn đang di chuyển quá nhanh, quãng đường tạm không được tính.';
-
-export const signalText: Record<Signal, string> = {
-  searching: 'Đang tìm tín hiệu GPS.',
-  weak: 'Tín hiệu GPS yếu, quãng đường có thể thiếu.',
-  good: 'Tín hiệu GPS tốt.',
-};

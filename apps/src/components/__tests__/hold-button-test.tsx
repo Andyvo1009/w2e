@@ -18,6 +18,7 @@ beforeEach(() => {
 
 const show = (disabled = false) => render(
   <HoldButton
+    icon="stop.fill"
     label="Giữ để kết thúc"
     accessibilityLabel="Kết thúc"
     holdingLabel="Giữ tiếp…"
