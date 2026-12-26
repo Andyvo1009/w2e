@@ -3,7 +3,7 @@ import { Platform, View } from 'react-native';
 
 import { Button, TextAction } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
-import { LegalLinks } from '@/features/support/legal';
+import { LegalNote } from '@/features/support/legal';
 import { accountStyles } from '@/styles/account';
 import { textStyles } from '@/styles/components';
 import { screenStyles } from '@/styles/screens';
@@ -57,7 +57,7 @@ export function HealthConsentForm({ feed, onSaved, onClose, canPostpone = false 
       <DataUse kept title="Đọc số bước đi mỗi ngày" detail="Dùng để tính tiến độ mục tiêu và điểm thưởng." />
       <DataUse title="Không đọc nhịp tim hay giấc ngủ" detail="Ứng dụng không truy cập các dữ liệu này." />
       <DataUse title="Không ghi vào dữ liệu sức khỏe" detail="Ứng dụng chỉ đọc, không chỉnh sửa hồ sơ." />
-      <LegalLinks />
+      <LegalNote />
       {consent?.status === 'granted' && !sharing && (
         <ThemedText type="small">Nội dung đồng ý đã được cập nhật. Hãy đồng ý lại để tiếp tục đồng bộ số bước.</ThemedText>
       )}
