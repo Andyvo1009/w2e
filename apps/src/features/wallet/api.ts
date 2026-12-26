@@ -6,7 +6,7 @@ export function fetchBalance(signal?: AbortSignal) {
   return api.get<WalletBalance>('wallet', signal);
 }
 
-// The points on hold, or null when earning is not on hold.
+// The points on hold, or null when nothing is on hold.
 export function heldPoints({ earning_on_hold: onHold, held_points: points }: WalletBalance) {
   return onHold ? points : null;
 }

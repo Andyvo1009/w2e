@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 
-import { campaign, challenge, fakeAPI, open, walker } from './test-api';
+import { campaign, challenge, fakeAPI, hold, open, walker } from './test-api';
 
 const offline = () => Promise.reject(new TypeError('Failed to fetch'));
 const partners = { body: { partners: [{ id: 'p1', name: 'Quán Mẫu', campaigns: 2 }] } };
@@ -33,6 +33,7 @@ test.each([
   ['/admin/challenges', 'Thử thách'],
   ['/admin/challenges/new', 'Thử thách mới'],
   ['/admin/challenges/h1', 'Tuần đi bộ'],
+  ['/admin/holds', 'Duyệt điểm'],
   ['/admin/users?q=walker', 'Người dùng'],
   ['/admin/users/u1', 'walker@example.com'],
   ['/admin/analytics?from=2026-12-01&to=2026-12-24', 'Báo cáo thử nghiệm'],
@@ -45,6 +46,7 @@ test.each([
     'GET /partners': partners,
     'GET /challenges?page=1': { body: { challenges: [challenge], next_page: null } },
     'GET /challenges/h1': { body: challenge },
+    'GET /holds?status=open': { body: { holds: [hold], next_cursor: null } },
     'GET /users?q=walker': { body: { users: [walker], limit: 50 } },
     'GET /users/u1': { body: walker },
     'GET /analytics?from=2026-12-01&to=2026-12-24': { body: report },
@@ -283,7 +285,7 @@ test('suspending earning needs a note and adds to the trail', async () => {
 
   const change = { suspended: true, note: 'Tăng bước nhiều ngày', operator_id: 'op', created_at: '2026-12-24T01:00:00Z' };
   api.answers['POST /users/u1/earning'] = {};
-  api.answers['GET /users/u1'] = { body: { ...walker, earning: { suspended: true, held_points: 30, changes: [change] } } };
+  api.answers['GET /users/u1'] = { body: { ...walker, earning: { suspended: true, held_points: 30, under_review_points: 0, changes: [change] } } };
   await user.click(screen.getByRole('button', { name: 'Tạm dừng tích điểm' }));
   await screen.findByText('Đang tạm dừng tích điểm');
   expect(api.last('POST /users/u1/earning')).toEqual({ suspended: true, note: 'Tăng bước nhiều ngày' });
@@ -346,4 +348,72 @@ test('the report filters by sign-up date', async () => {
   await screen.findByText('Nhập ngày hợp lệ. Ngày kết thúc không được trước ngày bắt đầu.');
   expect(screen.queryByText('Chuyển đổi')).toBeNull();
   await waitFor(() => expect(api.count('GET /analytics?from=2026-12-02&to=2026-12-01')).toBe(1));
+});
+
+test('points on hold show their reasons and are decided once, with a note', async () => {
+  const api = fakeAPI({
+    'GET /holds?status=open': { body: { holds: [hold], next_cursor: '5' } },
+    'POST /holds/5/decision': { status: 400, body: { code: 'invalid_note' } },
+  });
+  const { user } = open('/admin/holds');
+  const row = (await screen.findByRole('link', { name: 'walker@example.com' })).closest('tr')!;
+  expect(within(row).getAllByRole('cell').slice(1, 5).map((cell) => cell.textContent)).toEqual([
+    '21/12/2026', '60.000', '100+200 thưởng thử thách', 'Số bước rất cao 60.000 bước',
+  ]);
+  expect(within(row).getByText('Tự động cộng lúc 28/12/2026 10:00')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Trang sau' }).getAttribute('href')).toBe('/admin/holds?status=open&cursor=5');
+
+  await user.selectOptions(screen.getByLabelText(/Quyết định cho walker@example.com, ngày 21\/12\/2026/), 'approved');
+  await user.type(screen.getByLabelText(/Lý do cho walker@example.com/), 'Đi bộ gây quỹ');
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  await user.click(screen.getByRole('button', { name: 'Lưu' }));
+  expect(api.count('POST /holds/5/decision')).toBe(0); // a decision is final, so it asks first
+  confirm.mockReturnValue(true);
+  await user.click(screen.getByRole('button', { name: 'Lưu' }));
+  await screen.findByText('Nhập lý do, tối đa 500 ký tự.');
+
+  api.answers['POST /holds/5/decision'] = {};
+  api.answers['GET /holds?status=open'] = { body: { holds: [], next_cursor: null } };
+  await user.click(screen.getByRole('button', { name: 'Lưu' }));
+  await screen.findByText('Đã lưu quyết định.');
+  expect(api.last('POST /holds/5/decision')).toEqual({ decision: 'approved', note: 'Đi bộ gây quỹ' });
+  await screen.findByText('Không có điểm nào chờ duyệt.');
+});
+
+test('a hold that someone else decided first is read again', async () => {
+  const api = fakeAPI({
+    'GET /holds?status=open': { body: { holds: [hold], next_cursor: null } },
+    'POST /holds/5/decision': { status: 409, body: { code: 'hold_decided' } },
+  });
+  const { user } = open('/admin/holds');
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  await user.selectOptions(await screen.findByLabelText(/Quyết định cho/), 'rejected');
+  await user.type(screen.getByLabelText(/Lý do cho/), 'Lắc điện thoại');
+  api.answers['GET /holds?status=open'] = { body: { holds: [], next_cursor: null } };
+  await user.click(screen.getByRole('button', { name: 'Lưu' }));
+  await screen.findByText(/đã được quyết định trước đó/);
+  await screen.findByText('Không có điểm nào chờ duyệt.');
+  expect(api.count('POST /holds/5/decision')).toBe(1);
+});
+
+test('decided holds say who decided, or that it was automatic', async () => {
+  const byOperator = { decision: 'rejected', operator_id: 'op', note: 'Lắc điện thoại', created_at: '2026-12-22T01:00:00Z' };
+  const automatic = { decision: 'approved', operator_id: null, note: '', created_at: '2026-12-28T03:30:00Z' };
+  fakeAPI({
+    'GET /holds?status=decided': {
+      body: { holds: [{ ...hold, decision: byOperator }, { ...hold, id: '4', decision: automatic }], next_cursor: null },
+    },
+  });
+  open('/admin/holds?status=decided');
+  await screen.findByText(/Không cộng điểm · 22\/12\/2026 08:00/);
+  expect(screen.getByText('Lắc điện thoại')).toBeTruthy();
+  expect(screen.getByText('Tự động sau 7 ngày')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Lưu' })).toBeNull();
+});
+
+test('a user page links to points that wait for review', async () => {
+  fakeAPI({ 'GET /users/u1': { body: { ...walker, earning: { ...walker.earning, under_review_points: 100 } } } });
+  open('/admin/users/u1');
+  await screen.findByText(/100 điểm/);
+  expect(screen.getAllByRole('link', { name: 'Duyệt điểm' }).length).toBe(2); // the menu and the fact
 });

@@ -10,6 +10,7 @@ const pages = [
   { path: '/partners', label: 'Đối tác' },
   { path: '/challenges', label: 'Thử thách' },
   { path: '/users', label: 'Người dùng' },
+  { path: '/holds', label: 'Duyệt điểm' },
   { path: '/analytics', label: 'Báo cáo' },
 ];
 

@@ -88,6 +88,23 @@ test('does not show points on hold as earned', async () => {
   expect(screen.queryByText('+80 điểm')).not.toBeOnTheScreen();
 });
 
+test('says that points are under review, without a reason', async () => {
+  answer({ 'GET wallet': { ...wallet, earning_on_hold: true, held_points: 80 } });
+  await render();
+
+  expect(await screen.findByText('80 điểm đang được xem xét')).toBeOnTheScreen();
+  expect(screen.queryByText(/không được cộng/)).not.toBeOnTheScreen();
+});
+
+test('says when reviewed points were not added', async () => {
+  answer({ 'GET wallet': { ...wallet, rejected_points: 1_070 } });
+  await render();
+
+  expect(await screen.findByText('1.070 điểm không được cộng')).toBeOnTheScreen();
+  expect(screen.getByText('+80 điểm')).toBeOnTheScreen();
+  expect(screen.queryByText(/đang được xem xét/)).not.toBeOnTheScreen();
+});
+
 test('loads older transactions, and can try again when that fails', async () => {
   const older = { ...award, id: 'award-0', amount: 45, day: '2026-12-21' };
   const pages = ({ query }: FakeRequest) => query.cursor ? { transactions: [older], next_cursor: null } : { transactions: [award], next_cursor: 'older' };

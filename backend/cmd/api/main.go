@@ -56,6 +56,7 @@ func run(ctx context.Context) error {
 
 	var authHandler *authhandler.Handler
 	var apple *authservice.AppleSignIn
+	var earningService *earning.Service
 	var activityHandler *activity.Handler
 	var walletHandler *wallet.Handler
 	var voucherHandler *voucher.Handler
@@ -91,7 +92,7 @@ func run(ctx context.Context) error {
 			return fmt.Errorf("set up challenges: %w", err)
 		}
 		challengeHandler = challenge.NewHandler(challengeService)
-		earningService := earning.NewService(earning.NewPostgresRepo(db), walletService, challengeService)
+		earningService = earning.NewService(earning.NewPostgresRepo(db), walletService, challengeService)
 		activityService, err := activity.NewService(activity.NewPostgresRepo(db), auth, earningService)
 		if err != nil {
 			return fmt.Errorf("set up activity: %w", err)
@@ -126,14 +127,17 @@ func run(ctx context.Context) error {
 		IdleTimeout:       60 * time.Second,
 	}
 
-	// Delete routes past their retention and review GPS signals every hour until run returns. The cancel
-	// runs before the wait, however run ends.
+	// Delete routes past their retention, review GPS signals and release overdue holds every hour until
+	// run returns. The cancel runs before the wait, however run ends.
 	var background sync.WaitGroup
 	defer background.Wait()
 	backgroundCtx, stopBackground := context.WithCancel(ctx)
 	defer stopBackground()
 	if recordingService != nil {
 		background.Go(func() { recordingService.MaintainEvery(backgroundCtx, time.Hour) })
+	}
+	if earningService != nil {
+		background.Go(func() { earningService.ReleaseEvery(backgroundCtx, time.Hour) })
 	}
 
 	if apple != nil {

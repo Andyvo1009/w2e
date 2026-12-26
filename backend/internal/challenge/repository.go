@@ -86,6 +86,9 @@ func (r *PostgresRepo) change(ctx context.Context, id string, edit func(*Challen
 	return err
 }
 
+// notRejected leaves out the steps s of days that an operator rejected.
+const notRejected = "NOT EXISTS (SELECT 1 FROM blocked_award_days b WHERE b.user_id = s.user_id AND b.day = s.day AND b.rejected)"
+
 // progress returns the challenge that covers today, else the next one, else the one that
 // finished last, or nil when there is none. Steps are added up each time, so a late or
 // corrected total needs no repair step.
@@ -95,10 +98,14 @@ func (r *PostgresRepo) progress(ctx context.Context, userID string, today time.T
 	err := r.db.QueryRow(ctx, `
 		SELECT c.id::text, c.title, c.first_day, c.last_day, c.target_steps, c.reward_points, c.active,
 			COALESCE((
-				SELECT SUM(steps) FROM accepted_daily_steps
-				WHERE user_id = $1 AND day BETWEEN c.first_day AND c.last_day
+				SELECT SUM(steps) FROM accepted_daily_steps s
+				WHERE user_id = $1 AND day BETWEEN c.first_day AND c.last_day AND `+notRejected+`
 			), 0),
-			EXISTS (SELECT 1 FROM challenge_rewards WHERE user_id = $1 AND challenge_id = c.id),
+			EXISTS (SELECT 1 FROM challenge_rewards WHERE user_id = $1 AND challenge_id = c.id)
+				AND NOT EXISTS (
+					SELECT 1 FROM uncredited_challenge_rewards
+					WHERE user_id = $1 AND challenge_id = c.id AND NOT payable AND NOT on_hold
+				),
 			EXISTS (SELECT 1 FROM points_ledger_entries WHERE user_id = $1 AND reason = 'challenge' AND reference = c.id::text)
 		FROM challenges c
 		WHERE c.active
@@ -119,39 +126,41 @@ func (r *PostgresRepo) progress(ctx context.Context, userID string, today time.T
 	return &p, nil
 }
 
-// rewardTx records the rewards that the user's steps now reach in the challenges that
-// cover one of the days, and returns the new ones. A concurrent sync that records the same
-// reward waits here and then returns nothing.
-func (r *PostgresRepo) rewardTx(ctx context.Context, tx pgx.Tx, userID string, days []time.Time) ([]Reward, error) {
-	return rewards(tx.Query(ctx, `
+// recordRewardsTx records the rewards that the user's steps now reach in the challenges
+// that cover one of the days. A reward already recorded stays as it is.
+func (r *PostgresRepo) recordRewardsTx(ctx context.Context, tx pgx.Tx, userID string, days []time.Time) error {
+	_, err := tx.Exec(ctx, `
 		INSERT INTO challenge_rewards (user_id, challenge_id, steps, points)
 		SELECT $1, c.id, walked.steps, c.reward_points
 		FROM challenges c
 		CROSS JOIN LATERAL (
-			SELECT SUM(steps) AS steps FROM accepted_daily_steps
-			WHERE user_id = $1 AND day BETWEEN c.first_day AND c.last_day
+			SELECT SUM(steps) AS steps FROM accepted_daily_steps s
+			WHERE user_id = $1 AND day BETWEEN c.first_day AND c.last_day AND `+notRejected+`
 		) walked
 		WHERE c.active AND c.reward_points IS NOT NULL AND walked.steps >= c.target_steps
 			AND EXISTS (SELECT 1 FROM unnest($2::date[]) AS d(day) WHERE d.day BETWEEN c.first_day AND c.last_day)
 		ORDER BY c.id
 		ON CONFLICT (user_id, challenge_id) DO NOTHING
-		RETURNING challenge_id::text, points
-	`, userID, days))
+	`, userID, days)
+	return err
 }
 
-func (r *PostgresRepo) rewardsTx(ctx context.Context, tx pgx.Tx, userID string) ([]Reward, error) {
-	return rewards(tx.Query(ctx, "SELECT challenge_id::text, points FROM challenge_rewards WHERE user_id = $1 ORDER BY challenge_id", userID))
-}
-
-func rewards(rows pgx.Rows, err error) ([]Reward, error) {
+func (r *PostgresRepo) payableRewardsTx(ctx context.Context, tx pgx.Tx, userID string) ([]Reward, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT challenge_id::text, points FROM uncredited_challenge_rewards WHERE user_id = $1 AND payable ORDER BY challenge_id
+	`, userID)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[Reward])
 }
 
-func (r *PostgresRepo) rewarded(ctx context.Context, userID string) (int64, error) {
-	var points int64
-	err := r.db.QueryRow(ctx, "SELECT COALESCE(SUM(points), 0) FROM challenge_rewards WHERE user_id = $1", userID).Scan(&points)
+func (r *PostgresRepo) uncredited(ctx context.Context, userID string, rejectedSince time.Time) (Uncredited, error) {
+	var points Uncredited
+	err := r.db.QueryRow(ctx, `
+		SELECT COALESCE(SUM(points) FILTER (WHERE payable), 0), COALESCE(SUM(points) FILTER (WHERE on_hold), 0),
+			COALESCE(SUM(points) FILTER (WHERE NOT payable AND NOT on_hold AND rejected_at > $2), 0)
+		FROM uncredited_challenge_rewards WHERE user_id = $1
+	`, userID, rejectedSince).Scan(&points.Payable, &points.OnHold, &points.Rejected)
 	return points, err
 }

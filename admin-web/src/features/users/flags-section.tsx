@@ -2,19 +2,10 @@ import { useState, type FormEvent } from 'react';
 
 import { ApiError, errorText } from '../../api/client';
 import { ErrorText, Notice, Table } from '../../components/ui';
-import { formatCount, formatDay, formatPerStep, formatShare, formatSpeed, formatTime } from '../../format';
+import { formatCount, formatDay, formatTime } from '../../format';
 import { useReviewFlag } from './api';
 import type { Decision, Flag } from './dto';
-
-const rules: Record<string, string> = {
-  impossible_volume: 'Số bước không thể đạt',
-  high_volume: 'Số bước rất cao',
-  high_rate: 'Tăng bước quá nhanh',
-  step_jump: 'Số bước tăng đột ngột',
-  gps_speed: 'GPS: nhanh hơn đi bộ, chạy bộ',
-  gps_errors: 'GPS: nhiều điểm lỗi',
-  gps_distance: 'GPS: quãng đường vượt số bước',
-};
+import { measured, ruleName } from './flag-rules';
 
 const decisions: Record<Decision, string> = { cleared: 'Hợp lệ', confirmed: 'Gian lận' };
 
@@ -38,7 +29,7 @@ export function FlagsSection({ userID, flags }: { userID: string; flags: Flag[] 
             {flags.map((flag) => (
               <tr key={flag.id}>
                 <td>{formatDay(flag.date)}</td>
-                <td>{rules[flag.rule] ?? flag.rule}</td>
+                <td>{ruleName(flag.rule)}</td>
                 <td className="number">{formatCount(flag.steps)}</td>
                 <td>
                   {measured(flag)}
@@ -50,7 +41,7 @@ export function FlagsSection({ userID, flags }: { userID: string; flags: Flag[] 
               </tr>
             ))}
           </Table>
-          <p className="muted">Kết luận chỉ để ghi nhận, không tự thay đổi điểm. Hãy tạm dừng tích điểm nếu cần.</p>
+          <p className="muted">Kết luận ở đây không cộng hay trừ điểm. Cờ hợp lệ không còn làm điểm bị giữ sau này. Điểm đang chờ duyệt được quyết định ở trang Duyệt điểm.</p>
         </>
       ) : (
         <p>Không có cờ nào.</p>
@@ -84,7 +75,7 @@ function ReviewForm({ userID, flag, onNotice }: ReviewFormProps) {
       },
     );
   };
-  const about = `cho ngày ${formatDay(flag.date)}, ${rules[flag.rule] ?? flag.rule}`;
+  const about = `cho ngày ${formatDay(flag.date)}, ${ruleName(flag.rule)}`;
   return (
     <>
       {review ? (
@@ -111,18 +102,3 @@ function ReviewForm({ userID, flag, onNotice }: ReviewFormProps) {
 
 const reviewError = (error: unknown) =>
   error instanceof ApiError && error.code === 'invalid_review' ? 'Chọn kết luận. Ghi chú tối đa 500 ký tự.' : errorText(error);
-
-/** What a GPS rule measured, or nothing for a step rule. */
-function measured(flag: Flag): string {
-  if (flag.measured === undefined) return '';
-  switch (flag.rule) {
-    case 'gps_speed':
-      return formatSpeed(flag.measured);
-    case 'gps_errors':
-      return `${formatShare(flag.measured)} điểm lỗi`;
-    case 'gps_distance':
-      return formatPerStep(flag.measured);
-    default:
-      return '';
-  }
-}

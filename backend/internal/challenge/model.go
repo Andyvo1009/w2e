@@ -108,8 +108,8 @@ type Listed struct {
 type Progress struct {
 	Listed
 	Steps int64
-	// Reached stays true for a user who got the reward, also when a later correction
-	// lowers their steps.
+	// Reached stays true for a user who reached the target, also when a later correction
+	// lowers their steps. Steps of a rejected day do not count.
 	Reached bool
 	// Credited means the reward is in the wallet. It can be on hold instead.
 	Credited bool
@@ -119,4 +119,11 @@ type Progress struct {
 type Reward struct {
 	ChallengeID string
 	Points      int32
+}
+
+// Uncredited are the points of rewards that are not in the wallet.
+type Uncredited struct {
+	Payable  int64 // due, so only a suspended account has any
+	OnHold   int64 // depend on a day that is on hold
+	Rejected int64 // depended on a day that was recently rejected
 }

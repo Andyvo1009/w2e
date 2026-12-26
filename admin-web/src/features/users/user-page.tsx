@@ -36,7 +36,16 @@ function UserDetail({ user }: { user: User }) {
       <dl className="stock">
         <Fact label="Tên">{user.full_name || '—'}</Fact>
         <Fact label="Số dư">{formatCount(user.balance)} điểm</Fact>
-        <Fact label="Điểm đang giữ">{formatCount(user.earning.held_points)} điểm</Fact>
+        <Fact label="Điểm giữ do tạm dừng">{formatCount(user.earning.held_points)} điểm</Fact>
+        <Fact label="Điểm chờ duyệt">
+          {formatCount(user.earning.under_review_points)} điểm
+          {user.earning.under_review_points > 0 ? (
+            <>
+              {' '}
+              <Link href="/holds">Duyệt điểm</Link>
+            </>
+          ) : null}
+        </Fact>
         <Fact label="Cờ chưa xem xét">{formatCount(user.flags.filter((flag) => !flag.review).length)}</Fact>
         <Fact label="Ngày tham gia">{formatTime(user.created_at)}</Fact>
       </dl>

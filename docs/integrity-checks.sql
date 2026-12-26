@@ -34,16 +34,18 @@ SELECT 'redeemed code still counted as stock', COUNT(*)
 FROM voucher_redemptions r JOIN voucher_codes c ON c.id = r.code_id
 WHERE c.assigned_at IS NULL
 UNION ALL
--- A suspended user's points are held, so they are left out.
+-- A suspended user's points are held, so they are left out, and so are days on hold or rejected.
 SELECT 'daily award not fully credited', COUNT(*)
 FROM daily_point_awards a
 WHERE NOT EXISTS (SELECT 1 FROM earning_status s WHERE s.user_id = a.user_id AND s.suspended)
+  AND NOT EXISTS (SELECT 1 FROM blocked_award_days b WHERE b.user_id = a.user_id AND b.day = a.day)
   AND a.points > (
     SELECT COALESCE(SUM(amount), 0) FROM points_ledger_entries l
     WHERE l.user_id = a.user_id AND l.reason = 'daily_award' AND l.reference = a.day::text
 )
 UNION ALL
--- A suspended user's reward can be on hold, so theirs may have no credit yet.
+-- A reward can wait for a suspended account or a day on hold, or depend on a rejected day,
+-- so it may have no credit yet.
 SELECT 'challenge reward without exactly one matching credit', COUNT(*)
 FROM challenge_rewards r
 CROSS JOIN LATERAL (
@@ -52,7 +54,13 @@ CROSS JOIN LATERAL (
     WHERE l.user_id = r.user_id AND l.reason = 'challenge' AND l.reference = r.challenge_id::text
 ) ledger
 WHERE (ledger.credits <> 1 OR ledger.matching <> 1)
-  AND NOT (ledger.credits = 0 AND EXISTS (SELECT 1 FROM earning_status s WHERE s.user_id = r.user_id AND s.suspended))
+  AND NOT (ledger.credits = 0 AND (
+    EXISTS (SELECT 1 FROM earning_status s WHERE s.user_id = r.user_id AND s.suspended)
+    OR EXISTS (
+        SELECT 1 FROM uncredited_challenge_rewards u
+        WHERE u.user_id = r.user_id AND u.challenge_id = r.challenge_id AND NOT u.payable
+    )
+  ))
 UNION ALL
 SELECT 'challenge credit without a reward', COUNT(*)
 FROM points_ledger_entries l

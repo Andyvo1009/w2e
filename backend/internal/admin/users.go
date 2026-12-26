@@ -60,9 +60,12 @@ func (h *Handler) users(w http.ResponseWriter, r *http.Request) {
 }
 
 type earningResponse struct {
-	Suspended  bool            `json:"suspended"`
-	HeldPoints int64           `json:"held_points"`
-	Changes    []earningChange `json:"changes"`
+	Suspended bool `json:"suspended"`
+	// HeldPoints are what restoring a suspended account credits.
+	HeldPoints int64 `json:"held_points"`
+	// UnderReviewPoints wait for a decision on their day, suspended or not.
+	UnderReviewPoints int64           `json:"under_review_points"`
+	Changes           []earningChange `json:"changes"`
 }
 
 type earningChange struct {
@@ -171,7 +174,7 @@ func (h *Handler) readUser(r *http.Request, id string) (*userResponse, error) {
 	if err != nil {
 		return nil, err
 	}
-	response.Earning = earningResponse{status.Suspended, status.Held, make([]earningChange, len(status.Changes))}
+	response.Earning = earningResponse{status.Suspended, status.Held, status.UnderReview, make([]earningChange, len(status.Changes))}
 	for i, c := range status.Changes {
 		response.Earning.Changes[i] = earningChange{c.Suspended, c.Note, c.OperatorID, c.CreatedAt.UTC()}
 	}

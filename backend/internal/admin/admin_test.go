@@ -181,6 +181,7 @@ func TestEndpointsNeedAnOperator(t *testing.T) {
 		{"GET", "/campaigns"}, {"POST", "/campaigns"}, {"GET", "/campaigns/" + id}, {"PUT", "/campaigns/" + id},
 		{"PUT", "/campaigns/" + id + "/active"}, {"POST", "/campaigns/" + id + "/codes"},
 		{"GET", "/challenges"}, {"POST", "/challenges"}, {"GET", "/challenges/" + id}, {"PUT", "/challenges/" + id}, {"PUT", "/challenges/" + id + "/active"},
+		{"GET", "/holds"}, {"POST", "/holds/1/decision"},
 		{"GET", "/users"}, {"GET", "/users/" + id}, {"POST", "/users/" + id + "/earning"}, {"POST", "/users/" + id + "/step-flags/1/reviews"},
 		{"GET", "/analytics"}, {"GET", "/step-flags"}, {"POST", "/step-flags/1/reviews"},
 	}
@@ -250,6 +251,7 @@ func TestCrossSiteRequestsAreRefused(t *testing.T) {
 		{"POST", "/login"}, {"POST", "/logout"}, {"POST", "/partners"}, {"PUT", "/partners/" + id},
 		{"POST", "/campaigns"}, {"PUT", "/campaigns/" + id}, {"PUT", "/campaigns/" + id + "/active"}, {"POST", "/campaigns/" + id + "/codes"},
 		{"POST", "/users/" + id + "/earning"}, {"POST", "/users/" + id + "/step-flags/1/reviews"}, {"POST", "/step-flags/1/reviews"},
+		{"POST", "/holds/1/decision"},
 	} {
 		for name, header := range map[string][2]string{
 			"another site":      {"Sec-Fetch-Site", "cross-site"},
@@ -276,7 +278,7 @@ func TestApp(t *testing.T) {
 	s := newSite(t)
 	for _, path := range []string{
 		"/admin", "/admin/", "/admin/campaigns", "/admin/campaigns?page=2", "/admin/campaigns/new", "/admin/campaigns/" + s.subject,
-		"/admin/partners", "/admin/users?q=a", "/admin/users/" + s.subject, "/admin/analytics", "/admin/login",
+		"/admin/partners", "/admin/holds", "/admin/users?q=a", "/admin/users/" + s.subject, "/admin/analytics", "/admin/login",
 	} {
 		res := s.send(httptest.NewRequest(http.MethodGet, path, nil), http.StatusOK)
 		assert.Contains(t, res.Body.String(), "<!doctype html>")

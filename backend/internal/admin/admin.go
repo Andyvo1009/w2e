@@ -106,6 +106,8 @@ func (h *Handler) RegisterAPI(r chi.Router, auth *authhandler.Handler, shared fu
 			r.Get("/challenges/{id}", h.challenge)
 			r.Put("/challenges/{id}", h.updateChallenge)
 			r.Put("/challenges/{id}/active", h.setChallengeActive)
+			r.Get("/holds", h.holds)
+			r.Post("/holds/{id}/decision", h.decideHold)
 			r.Get("/users", h.users)
 			r.Get("/users/{id}", h.user)
 			r.Post("/users/{id}/earning", h.setEarning)

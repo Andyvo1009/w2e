@@ -47,7 +47,13 @@ func (r *PostgresRepo) report(ctx context.Context, cohort Cohort, today time.Tim
 			FROM cohort c
 			CROSS JOIN LATERAL (
 				SELECT COUNT(*) AS days, COALESCE(SUM(eligible_steps), 0) AS steps, COALESCE(SUM(points), 0)
-					+ (SELECT COALESCE(SUM(points), 0) FROM challenge_rewards WHERE user_id = c.id) AS points
+					+ (SELECT COALESCE(SUM(points), 0) FROM challenge_rewards WHERE user_id = c.id)
+					-- Points that a review rejected were never earned.
+					- (SELECT COALESCE(SUM(u.points), 0) FROM uncredited_daily_awards u
+						JOIN blocked_award_days b ON b.user_id = u.user_id AND b.day = u.day AND b.rejected
+						WHERE u.user_id = c.id)
+					- (SELECT COALESCE(SUM(points), 0) FROM uncredited_challenge_rewards
+						WHERE user_id = c.id AND NOT payable AND NOT on_hold) AS points
 				FROM daily_point_awards WHERE user_id = c.id
 			) awards
 			CROSS JOIN LATERAL (

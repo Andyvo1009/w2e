@@ -12,7 +12,7 @@ import { screenStyles } from '@/styles/screens';
 import { palette } from '@/styles/tokens';
 import { walletStyles } from '@/styles/wallet';
 
-import { HoldNotice } from './hold-notice';
+import { HoldNotice, RejectedNotice } from './hold-notice';
 import { TransactionRow } from './transaction-row';
 import { useWallet, type Wallet, type WalletFeed } from './use-wallet';
 
@@ -65,6 +65,7 @@ function Header({ feed: { state, refreshing, refresh } }: { feed: WalletFeed }) 
       )}
       {state.status === 'ready' && <Balance wallet={state.wallet} />}
       {state.status === 'ready' && state.wallet.held !== null && <HoldNotice held={state.wallet.held} />}
+      {state.status === 'ready' && state.wallet.rejected > 0 && <RejectedNotice points={state.wallet.rejected} />}
       {state.status === 'ready' && state.stale && (
         <Message
           alert

@@ -57,6 +57,7 @@ export function errorText(error: unknown): string {
     case 'challenge_not_found':
     case 'user_not_found':
     case 'flag_not_found':
+    case 'hold_not_found':
       return 'Mục này không còn nữa. Hãy tải lại trang.';
     default:
       return 'Có lỗi xảy ra. Hãy thử lại.';
