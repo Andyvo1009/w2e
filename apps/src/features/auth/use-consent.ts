@@ -1,5 +1,5 @@
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useIsFocused } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { ApiError } from '@/api/client';
@@ -24,40 +24,43 @@ type Choice = {
 // A choice about the user's data. Loads on focus and when the app returns to the foreground
 // or reconnects.
 export function useConsent(choice: Choice) {
+  const focused = useIsFocused();
   const [consent, setConsent] = useState<Consent | null>(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const read = useRef<AbortController | null>(null);
   const writing = useRef(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(() => {
     if (writing.current) return;
     read.current?.abort();
     const controller = new AbortController();
     read.current = controller;
-    setError('');
-    try {
-      const current = await choice.fetch(controller.signal);
-      if (!controller.signal.aborted) setConsent(current);
-    } catch (err) {
+    choice.fetch(controller.signal).then((current) => {
+      if (controller.signal.aborted) return;
+      setConsent(current);
+      setError('');
+    }, (err: unknown) => {
       if (controller.signal.aborted) return;
       setConsent(null);
       setError(isUnauthorized(err) ? sessionError : choice.loadError);
-    }
+    });
   }, [choice]);
 
-  useFocusEffect(useCallback(() => {
-    void load();
+  // Not useFocusEffect: the router does not report focus for the first screen after a sign-in.
+  useEffect(() => {
+    if (!focused) return;
+    load();
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void load();
+      if (state === 'active') load();
     });
-    const unsubscribe = onReconnected(() => { void load(); });
+    const unsubscribe = onReconnected(load);
     return () => {
       read.current?.abort();
       subscription.remove();
       unsubscribe();
     };
-  }, [load]));
+  }, [focused, load]);
 
   // Returns whether the choice was saved.
   async function save(granted: boolean) {
@@ -80,5 +83,10 @@ export function useConsent(choice: Choice) {
     }
   }
 
-  return { consent, error, saving, reload: () => { void load(); }, save };
+  function reload() {
+    setError('');
+    load();
+  }
+
+  return { consent, error, saving, reload, save };
 }
