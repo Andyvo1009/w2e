@@ -26,6 +26,35 @@ Tests run with Jest, `jest-expo` and React Native Testing Library, on fake data 
 
 Keep generated `expo-env.d.ts` and `.expo/` files out of Git.
 
+### Build the app with the dev or local backend
+
+Run these from the repository root. Each builds the app, installs it, and starts Expo.
+
+| Command | Backend |
+| --- | --- |
+| `make ios-dev`, `make android-dev` | Dev: the deployed backend set as `EXPO_PUBLIC_API_URL` in `apps/.env.local` |
+| `make ios-local`, `make android-local` | Local: the Go API on this computer |
+
+For the local backend, start it first in its own terminal:
+
+```sh
+make infra-up && make migrate
+JWT_SECRET=$(openssl rand -hex 32) GOOGLE_CLIENT_ID=<web client ID from apps/.env.local> make backend
+```
+
+- If port 8080 is taken, add `BACKEND_PORT=8090` to both `make backend` and the build command.
+- For a physical phone, add `ARGS=--device`. With the local backend, also add `API_HOST=<this computer's LAN address>`.
+- Stop any running Expo server before switching backends. The build commands refuse to start while its port is in use.
+- `make mobile` restarts Expo without a build and uses the dev backend.
+
+### Build with the keys in `.env.local`
+
+Every local app build must use the keys in `apps/.env.local`: `IOS_BUNDLE_IDENTIFIER`, `ANDROID_PACKAGE`, `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, and `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`. The build commands above stop if one is missing and ignore values set in the shell.
+
+- Do not substitute placeholder keys, hardcode them in `app.json` or `app.config.js`, print them, or commit the file.
+- Git worktrees do not include the file. Link it from the main checkout: `ln -s <main-checkout>/apps/.env.local apps/.env.local`.
+- After changing a native key (any of the four except the web client ID), run `npx expo prebuild --clean` before building. Expo reuses existing `ios/` and `android/` folders with their old keys.
+
 ## Navigation & Routing
 
 - Use **Expo Router** for navigation. Put screen routes and `_layout.tsx` files in `apps/src/app/`. Put components, hooks, and business logic elsewhere under `apps/src/`.

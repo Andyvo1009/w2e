@@ -17,7 +17,7 @@ Run these commands from the repository root. Start the mobile app and backend in
 
 The default local database URL is `postgres://postgres:postgres@127.0.0.1:5432/walkearn?sslmode=disable`. Export `DATABASE_URL` to use another database or `PORT` to change the API port. The health endpoint is [localhost:8080/health](http://localhost:8080/health). Use `make infra-down` to stop PostgreSQL and keep its data.
 
-See the [mobile app README](apps/README.md) for platform and development instructions.
+See the [mobile app guide](apps/AGENTS.md) for platform and development instructions.
 
 ### Database migrations
 
