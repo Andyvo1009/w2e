@@ -89,7 +89,7 @@ export const progressStyles = StyleSheet.create({
   track: { height: spacing.sm, borderRadius: radius.round, backgroundColor: palette.track, overflow: 'hidden' },
   trackOnPhoto: { backgroundColor: palette.photoTrack },
   fill: { height: '100%', borderRadius: radius.round, backgroundColor: palette.accent },
-  fillOnPhoto: { backgroundColor: palette.onPhoto },
+  fillOnPhoto: { backgroundColor: palette.reached },
 });
 
 // Rows grouped on one white card.
@@ -173,6 +173,6 @@ export const tabStyles = StyleSheet.create({
   },
   tabs: { flex: 1, maxWidth: 360, height: size.tabBar, flexDirection: 'row', padding: spacing.xs, borderRadius: radius.round },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: radius.round },
-  selected: { backgroundColor: palette.canvas },
-  record: { width: size.tabBar, height: size.tabBar, backgroundColor: palette.accent },
+  selected: { backgroundColor: palette.tint },
+  record: { width: size.tabBar, height: size.tabBar, backgroundColor: palette.reached },
 });

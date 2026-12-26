@@ -17,7 +17,7 @@ let startedFor: string | null = null;
 export async function showOnLockScreen({ recordingID, weakAt, ...content }: LockScreenContent) {
   const activity = await load();
   if (!activity) return;
-  const props = { ...content, accent: palette.accent, accentOnDark: palette.onPhoto };
+  const props = { ...content, accent: palette.reached };
   // The system marks the activity as stale at this time, even when the app gets no more updates.
   const staleDate = weakAt === null ? undefined : new Date(weakAt);
   const [current, ...extra] = activity.getInstances();
