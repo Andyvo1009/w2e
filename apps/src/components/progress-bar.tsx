@@ -5,9 +5,9 @@ import { progressStyles } from '@/styles/components';
 
 import { useFill } from './use-fill';
 
-type Props = { label: string; value: number; total: number; onPhoto?: boolean };
+type Props = { label: string; value: number; total: number };
 
-export function ProgressBar({ label, value, total, onPhoto = false }: Props) {
+export function ProgressBar({ label, value, total }: Props) {
   const percent = Math.min(100, Math.floor((value / total) * 100));
   const fill = useFill(percent);
   const width = useAnimatedStyle(() => ({ width: `${fill.get()}%` }));
@@ -18,8 +18,8 @@ export function ProgressBar({ label, value, total, onPhoto = false }: Props) {
       accessibilityRole="progressbar"
       accessibilityLabel={label}
       accessibilityValue={{ min: 0, max: 100, now: percent }}
-      style={[progressStyles.track, onPhoto && progressStyles.trackOnPhoto]}>
-      <Animated.View style={[progressStyles.fill, onPhoto && progressStyles.fillOnPhoto, width]} />
+      style={progressStyles.track}>
+      <Animated.View style={[progressStyles.fill, width]} />
     </View>
   );
 }

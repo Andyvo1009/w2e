@@ -1,11 +1,28 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, renderHook, screen } from '@testing-library/react-native';
 
 import TodayScreen from '@/app/(signed-in)/index';
 import { reopenApp } from '@/testing/app-state';
+import { notifyStepSharingStopped } from '@/features/auth/step-sharing-changes';
 import { answer, failure, type FakeRequest, offline, requestsTo, silent } from '@/testing/fake-api';
+import { storage } from '@/testing/fake-storage';
 import { renderSignedIn } from '@/testing/screen';
 
 import type { StepSyncRequest } from '../dto';
+import { readToday, saveToday } from '../today-store';
+import { useForgetToday } from '../use-forget-today';
+
+jest.mock('expo-sqlite/kv-store', () => {
+  const { keyValueStore, storage: values } = jest.requireActual('@/testing/fake-storage');
+  return {
+    __esModule: true,
+    default: {
+      ...keyValueStore,
+      getItemSync: (key: string) => values.get(key) ?? null,
+      setItemSync: (key: string, value: string) => { values.set(key, value); },
+      removeItemSync: (key: string) => { values.delete(key); },
+    },
+  };
+});
 
 // Stands in for Apple Health. Steps per day in Vietnam, and the part that was typed in by hand.
 const mockHealth = { available: true, asked: true, steps: {} as Record<string, number>, manual: {} as Record<string, number> };
@@ -123,4 +140,83 @@ test('shows the steps when only the wallet fails', async () => {
 
   expect(await screen.findByText('6.000')).toBeOnTheScreen();
   expect(screen.queryByText('điểm trong ví')).not.toBeOnTheScreen();
+});
+
+test('shows how much of the way to the goal is done', async () => {
+  await render();
+  await screen.findByText('6.000');
+
+  expect(screen.getByLabelText('Tiến độ mục tiêu hôm nay')).toHaveAccessibilityValue({ min: 0, max: 100, now: 75 });
+  expect(screen.getByText('Mỗi dấu giày là 400 bước')).toBeOnTheScreen();
+});
+
+test('shows the steps while the wallet still loads', async () => {
+  answer({ 'GET wallet': silent });
+  await render();
+
+  expect(await screen.findByText('6.000')).toBeOnTheScreen();
+  expect(screen.getByText('điểm trong ví')).toBeOnTheScreen();
+  // They could be on hold, which only the wallet says.
+  expect(screen.queryByText('50')).not.toBeOnTheScreen();
+  expect(readToday('user-1')).toBeNull();
+});
+
+describe('the last result of today', () => {
+  const activity = { steps: 4_200, syncedAt: new Date('2026-12-23T02:00:00Z'), source: 'Apple Health', pointsEarned: 42, balance: 1_442, held: null };
+
+  test('is shown until the sync brings a new one', async () => {
+    saveToday('user-1', activity);
+    answer({ 'GET me/health-consent': silent });
+    await render();
+
+    expect(await screen.findByText('4.200')).toBeOnTheScreen();
+    expect(screen.getByText('1.442')).toBeOnTheScreen();
+    expect(screen.getByText('Đồng bộ lúc 09:00 từ Apple Health')).toBeOnTheScreen();
+  });
+
+  test('is replaced and saved by the sync', async () => {
+    saveToday('user-1', activity);
+    await render();
+
+    expect(await screen.findByText('1.500')).toBeOnTheScreen();
+    expect(screen.getByText('6.000')).toBeOnTheScreen();
+    expect(readToday('user-1')).toMatchObject({ steps: 6_000, balance: 1_500 });
+  });
+
+  test('stays when the first sync fails', async () => {
+    saveToday('user-1', activity);
+    answer({ 'GET me/health-consent': offline });
+    await render();
+
+    expect(await screen.findByText(/^Chưa thể cập nhật\. Đang hiển thị dữ liệu lúc 09:00/)).toBeOnTheScreen();
+    expect(screen.getByText('4.200')).toBeOnTheScreen();
+  });
+
+  test('is not shown on another day or to another user', () => {
+    saveToday('user-1', { ...activity, syncedAt: new Date('2026-12-22T16:59:00Z') });
+    expect(readToday('user-1')).toBeNull();
+    saveToday('user-2', activity);
+    expect(readToday('user-1')).toBeNull();
+    storage.set('today', '{');
+    expect(readToday('user-1')).toBeNull();
+  });
+
+  test('is deleted once nobody is signed in', async () => {
+    saveToday('user-1', activity);
+    const { rerender } = await renderHook(({ signedOut }: { signedOut: boolean }) => useForgetToday(signedOut), { initialProps: { signedOut: false } });
+    expect(readToday('user-1')).not.toBeNull();
+
+    await rerender({ signedOut: true });
+    expect(readToday('user-1')).toBeNull();
+  });
+
+  test('is deleted when the user stops sharing steps', async () => {
+    await render();
+    await screen.findByText('1.500');
+    expect(readToday('user-1')).not.toBeNull();
+
+    await act(async () => notifyStepSharingStopped());
+    expect(screen.getByText('Bạn chưa cho phép chia sẻ số bước')).toBeOnTheScreen();
+    expect(readToday('user-1')).toBeNull();
+  });
 });

@@ -18,7 +18,9 @@ export function usePhotoStatusBar(photoHeight: number) {
   };
 }
 
-export function PhotoStatusBar({ overPhoto }: { overPhoto: boolean }) {
+// `cover` is the color of a plain top instead of a photo. It hides the light haze that iOS draws
+// behind the clock.
+export function PhotoStatusBar({ overPhoto, cover }: { overPhoto: boolean; cover?: string }) {
   const { top } = useSafeAreaInsets();
   const navigation = useNavigation();
 
@@ -37,7 +39,9 @@ export function PhotoStatusBar({ overPhoto }: { overPhoto: boolean }) {
   return (
     <>
       <StatusBar style={statusBarStyle} />
-      {!overPhoto && <View pointerEvents="none" style={[screenStyles.statusBar, { height: top }]} />}
+      {(!overPhoto || cover !== undefined) && (
+        <View pointerEvents="none" style={[screenStyles.statusBar, { height: top }, overPhoto && { backgroundColor: cover }]} />
+      )}
     </>
   );
 }

@@ -11,6 +11,7 @@ import { AuthProvider, useAuth } from '@/features/auth/session-context';
 // Defines the location task, which must exist as soon as the app loads.
 import '@/features/recording/recorder';
 import { CrashBoundary } from '@/features/crash-reports/crash-boundary';
+import { useForgetToday } from '@/features/activity/use-forget-today';
 import { useRecordingSync } from '@/features/recording/use-recording-sync';
 
 SplashScreen.preventAutoHideAsync();
@@ -35,6 +36,7 @@ function Routes() {
   const onboarding = session?.user.onboarded_at === null;
   const reducedMotion = useReducedMotion();
   useRecordingSync(session?.user.id ?? null);
+  useForgetToday(!signedIn && !loading);
   // The splash covers the app until the saved session is checked, so sign-in never flashes before Home.
   if (Platform.OS !== 'web' && loading) return null;
 

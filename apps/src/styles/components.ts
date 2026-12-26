@@ -89,9 +89,13 @@ export const segmentStyles = StyleSheet.create({
 
 export const progressStyles = StyleSheet.create({
   track: { height: spacing.sm, borderRadius: radius.round, backgroundColor: palette.track, overflow: 'hidden' },
-  trackOnPhoto: { backgroundColor: palette.photoTrack },
   fill: { height: '100%', borderRadius: radius.round, backgroundColor: palette.accent },
-  fillOnPhoto: { backgroundColor: palette.reached },
+});
+
+// Blocks in place of what is loading.
+export const skeletonStyles = StyleSheet.create({
+  block: { borderRadius: radius.round, backgroundColor: palette.fill },
+  onInk: { backgroundColor: palette.inkTrack },
 });
 
 // Rows grouped on one white card.

@@ -5,6 +5,8 @@ import { AppState } from 'react-native';
 import { ApiError, hasAPI } from '@/api/client';
 import { allowsStepSharing, fetchHealthConsent } from '@/features/auth/api';
 import { onReconnected } from '@/features/auth/session-changes';
+import { useAuth } from '@/features/auth/session-context';
+import { onStepSharingStopped } from '@/features/auth/step-sharing-changes';
 import { reportError } from '@/features/crash-reports/reporter';
 import { fetchBalance, heldPoints } from '@/features/wallet/api';
 import { notifyWalletChanged } from '@/features/wallet/wallet-changes';
@@ -13,6 +15,7 @@ import { fetchDashboard, syncSteps } from './api';
 import { getDeviceID } from './device-id';
 import type { DayTotal } from './dto';
 import { connectStepSource, readDailySteps } from './step-source';
+import { forgetToday, readToday, saveToday } from './today-store';
 import { recentVietnamDays } from './vietnam-days';
 
 export type DailyActivity = {
@@ -39,8 +42,9 @@ export type DailyActivityState =
   | { status: 'empty' }
   // Another account already synced today's steps from this device.
   | { status: 'other-account' }
-  // `stale` means the last sync failed and `activity` holds the previous result.
-  | { status: 'ready'; activity: DailyActivity; stale: boolean };
+  // `stale` means the last sync failed and `activity` holds the previous result. `walletLoading`
+  // means the steps are new and the wallet follows.
+  | { status: 'ready'; activity: DailyActivity; stale: boolean; walletLoading?: boolean };
 
 export type DailyActivityFeed = {
   state: DailyActivityState;
@@ -54,13 +58,25 @@ const syncDays = 8;
 
 // Syncs on open, when the app returns to the foreground or reconnects, and on refresh.
 export function useDailyActivity(): DailyActivityFeed {
-  const [state, setState] = useState<DailyActivityState>(() => hasAPI ? { status: 'loading' } : { status: 'unavailable' });
+  const { session } = useAuth();
+  const userID = session?.user.id;
+  // Starts with today's last result, so there is something to see during the first sync.
+  const [saved] = useState(() => hasAPI && userID !== undefined ? readToday(userID) : null);
+  const [state, setState] = useState<DailyActivityState>(() => (
+    !hasAPI ? { status: 'unavailable' } : saved ? { status: 'ready', activity: saved, stale: false } : { status: 'loading' }
+  ));
   const [refreshing, setRefreshing] = useState(false);
   const running = useRef<Promise<void> | null>(null);
   const controller = useRef<AbortController | null>(null);
-  const lastActivity = useRef<DailyActivity | null>(null);
+  const lastActivity = useRef<DailyActivity | null>(saved);
   const status = useRef(state.status);
   useEffect(() => { status.current = state.status; }, [state.status]);
+
+  useEffect(() => {
+    if (userID === undefined || state.status === 'loading' || state.status === 'error') return;
+    if (state.status !== 'ready') forgetToday();
+    else if (!state.walletLoading) saveToday(userID, state.activity);
+  }, [state, userID]);
 
   // Returns false when a sync is already running.
   const sync = useCallback(() => {
@@ -99,22 +115,24 @@ export function useDailyActivity(): DailyActivityFeed {
           setState({ status: countedElsewhere ? 'other-account' : 'empty' });
           return;
         }
+        const steps = {
+          steps: today.steps,
+          syncedAt: new Date(today.synced_at),
+          source: result.label,
+          pointsEarned: today.points,
+        };
+        const known = { balance: lastActivity.current?.balance ?? null, held: lastActivity.current?.held ?? null };
+        setState({ status: 'ready', activity: { ...steps, ...known }, stale: false, walletLoading: true });
         // Read the wallet after the sync, which can credit points for any synced day.
         // If only this request fails, keep the new steps and the last known wallet.
         const wallet = await fetchBalance(abort.signal).then(
           (latest) => ({ balance: latest.balance, held: heldPoints(latest) }),
           (error: unknown) => {
             if (abort.signal.aborted) throw error;
-            return { balance: lastActivity.current?.balance ?? null, held: lastActivity.current?.held ?? null };
+            return known;
           },
         );
-        const activity: DailyActivity = {
-          steps: today.steps,
-          syncedAt: new Date(today.synced_at),
-          source: result.label,
-          pointsEarned: today.points,
-          ...wallet,
-        };
+        const activity: DailyActivity = { ...steps, ...wallet };
         lastActivity.current = activity;
         setState({ status: 'ready', activity, stale: false });
       } catch (error) {
@@ -142,9 +160,16 @@ export function useDailyActivity(): DailyActivityFeed {
       if (next === 'active') sync();
     });
     const unsubscribe = onReconnected(() => { sync(); });
+    const stopWatching = onStepSharingStopped(() => {
+      controller.current?.abort();
+      lastActivity.current = null;
+      setState({ status: 'consent' });
+      setRefreshing(false);
+    });
     return () => {
       subscription.remove();
       unsubscribe();
+      stopWatching();
       controller.current?.abort();
     };
   }, [sync]);
