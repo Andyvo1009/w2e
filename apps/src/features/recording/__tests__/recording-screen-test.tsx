@@ -9,7 +9,13 @@ import { ride, walk } from '@/testing/track';
 import { notifyRecordingChanged } from '../recording-changes';
 import { RecordingScreen } from '../recording-screen';
 
-jest.mock('../live-map', () => ({ LiveMap: () => null }));
+const mockMapOpened = jest.fn();
+jest.mock('../live-map', () => {
+  const { useEffect } = jest.requireActual<typeof import('react')>('react');
+  return { LiveMap: () => { useEffect(() => { mockMapOpened(); }, []); return null; } };
+});
+
+beforeEach(() => mockMapOpened.mockClear());
 
 const render = () => renderSignedIn(RecordingScreen, ['activities/[id]']);
 
@@ -18,6 +24,28 @@ async function startWalk() {
   await fireEvent.press(await screen.findByText('Bắt đầu'));
   return screen.findByRole('button', { name: 'Kết thúc' });
 }
+
+test('shows the GPS signal and how points count before the start', async () => {
+  phone.position = { latitude: 10.7769, longitude: 106.7009, accuracy: 5, recordedAt: Date.now() };
+  await render();
+
+  expect(await screen.findByLabelText('GPS tốt')).toBeOnTheScreen();
+  expect(screen.getByText('Tính theo số bước')).toBeOnTheScreen();
+  expect(screen.getByText('Vị trí chỉ được lưu trong lúc ghi.')).toBeOnTheScreen();
+
+  await act(() => jest.advanceTimersByTimeAsync(20_000));
+  expect(screen.getByLabelText('Đang tìm GPS')).toBeOnTheScreen();
+});
+
+test('says that GPS is off until location is allowed', async () => {
+  await render();
+  expect(await screen.findByLabelText('GPS chưa bật')).toBeOnTheScreen();
+});
+
+test('keeps the same map when the recording starts', async () => {
+  await startWalk();
+  expect(mockMapOpened).toHaveBeenCalledTimes(1);
+});
 
 test('starts a recording, and shows its time, distance and pace', async () => {
   await startWalk();

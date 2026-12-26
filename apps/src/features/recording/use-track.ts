@@ -38,13 +38,15 @@ function trackOf(points: TrackPoint[], recordedMs: number): Track {
   return { ...traceRoute(points), last: points.at(-1) ?? null, withoutSignalMs: timeWithoutSignal(points, recordedMs) };
 }
 
-// Follows new points until the recording is finished.
-export function useTrack({ id, status, recordedMs, saved }: Recording) {
+// Follows new points until the recording is finished. Waits while there is no recording yet.
+export function useTrack(recording: Recording | null) {
+  const { id, status, recordedMs = 0, saved } = recording ?? {};
   const [state, setState] = useState<TrackState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const finished = status === 'finished';
 
   useEffect(() => {
+    if (id === undefined) return;
     let current = true;
     let points: TrackPoint[] = [];
     let loading = Promise.resolve();
