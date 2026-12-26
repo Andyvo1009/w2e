@@ -10,7 +10,7 @@ import { Message } from '@/components/message';
 import { Segmented } from '@/components/segmented';
 import { ThemedText } from '@/components/themed-text';
 import { textStyles } from '@/styles/components';
-import { shareCard, shareFills, shareRoutes, shareStyles } from '@/styles/recording';
+import { framedPicture, shareCard, shareFills, shareRoutes, shareStyles } from '@/styles/recording';
 import { screenStyles } from '@/styles/screens';
 import { palette, size } from '@/styles/tokens';
 
@@ -20,11 +20,12 @@ import { hasMap } from './has-map';
 import { MapPicture } from './map-picture';
 import { pickPhoto } from './pick-photo';
 import { Failed, SavedActivity } from './saved-activity';
+import { Strokes } from './route-shape';
 import { ShareCard } from './share-card';
 import { ShareDesigns } from './share-designs';
 import { copyImage, shareImage } from './share-image';
-import { type Background, backgrounds, type Design, designs, type LineColor, lineColorOn, lineColors, mapStyleOf } from './share-options';
-import { areaBehind, hiddenRadius, hideEnds } from './share-route';
+import { type Background, backgrounds, type Design, designs, type LineColor, lineColorOn, lineColors, type LineType, lineTypes, mapStyleOf } from './share-options';
+import { areaBehind, dashLine, hiddenRadius, hideEnds } from './share-route';
 import { Swatches } from './swatches';
 import type { Recording } from './types';
 import { hasDistance, hasRoute, type Track, useTrack } from './use-track';
@@ -46,9 +47,10 @@ function LoadedActivity({ activity }: { activity: Recording }) {
 
 export function ShareDesigner({ activity, track }: { activity: Recording; track: Track }) {
   const card = useRef<HostInstance>(null);
-  const [chosenDesign, setDesign] = useState<Design>('route');
-  const [chosenBackground, setBackground] = useState<Background['id']>('orange');
+  const [chosenDesign, setDesign] = useState<Design>(designs[0].value);
+  const [chosenBackground, setBackground] = useState<Background['id'] | null>(null);
   const [chosenLine, setLine] = useState<LineColor | null>(null);
+  const [lineType, setLineType] = useState<LineType>('solid');
   // Not remembered, so showing the ends is a new choice each time.
   const [endsHidden, setEndsHidden] = useState(true);
   const [photo, setPhoto] = useState<string | null>(null);
@@ -64,20 +66,28 @@ export function ShareDesigner({ activity, track }: { activity: Recording; track:
   const drawn = lines.length > 0;
   // Without a visible route, a map would only show the neighborhood that the user chose to hide.
   const usable = backgrounds.filter((option) => mapStyleOf(option) === null || (hasMap && drawn));
-  const background = usable.find(({ id }) => id === chosenBackground) ?? usable[0];
-  const shapes = designs.filter(({ value }) => value !== 'route' || drawn);
+  const find = (name: Background['id'] | null) => usable.find(({ id }) => id === name);
+  const background = find(chosenBackground) ?? find('map') ?? find('blue') ?? usable[0];
+  const shapes = designs.filter(({ needsRoute }) => drawn || !needsRoute);
   const design = shapes.find(({ value }) => value === chosenDesign)?.value ?? shapes[0].value;
+  // Each map takes much memory, so only the chosen design and the ones beside it have their picture.
+  const near = (chosen: Design) => {
+    const index = shapes.findIndex(({ value }) => value === chosen);
+    return shapes.slice(Math.max(0, index - 1), index + 2).map(({ value }) => value);
+  };
   const line = lineColorOn(background, chosenLine);
   const mapStyle = mapStyleOf(background);
   const isSticker = background.id === 'sticker';
 
-  const pictureID = (value: Design) => `${value}-${endsHidden}-${round}`;
+  const pictureID = (value: Design) => `${value}-${round}`;
   const picture = background.picture === null || pictures[pictureID(design)];
   const loadPictures = () => setRound((count) => count + 1);
   const pictureBehind = (value: Design) => {
+    if (!near(design).includes(value)) return null;
     const onDone = (shown: boolean) => setPictures((all) => ({ ...all, [pictureID(value)]: shown }));
     if (mapStyle !== null) {
-      return <MapPicture key={pictureID(value)} area={areaBehind(lines, shareRoutes[value], shareCard)} look={mapStyle} onDone={onDone} />;
+      const filled = value === 'framed' ? framedPicture : shareCard;
+      return <MapPicture key={pictureID(value)} area={areaBehind(lines, shareRoutes[value], filled)} size={filled} look={mapStyle} onDone={onDone} />;
     }
     return background.picture === 'photo' && (
       <Image key={pictureID(value)} source={{ uri: photo ?? undefined }} contentFit="cover" onDisplay={() => onDone(true)} onError={() => onDone(false)} style={shareStyles.cover} />
@@ -88,6 +98,16 @@ export function ShareDesigner({ activity, track }: { activity: Recording; track:
   const choose = <T,>(set: (value: T) => void) => (value: T) => {
     set(value);
     setCopied(false);
+  };
+  const chooseDesign = (value: Design) => {
+    // A picture that was away has to load again.
+    const kept = near(design).filter((other) => near(value).includes(other)).map(pictureID);
+    setPictures((all) => Object.fromEntries(Object.entries(all).filter(([id]) => kept.includes(id))));
+    choose(setDesign)(value);
+  };
+  const chooseEnds = (hidden: boolean) => {
+    choose(setEndsHidden)(hidden);
+    loadPictures();
   };
   const chooseBackground = (id: Background['id']) => {
     choose(setBackground)(id);
@@ -122,6 +142,17 @@ export function ShareDesigner({ activity, track }: { activity: Recording; track:
     <>
       {problem && <ProblemMessage problem={problem} />}
       <View style={screenStyles.row}>
+        {background.id === 'photo' && (
+          <View style={screenStyles.flex}>
+            <Button
+              variant="secondary"
+              disabled={busy}
+              label="Đổi ảnh"
+              icon={<SymbolView name={{ ios: 'photo.on.rectangle.angled', android: 'photo_library', web: 'photo_library' }} tintColor={palette.ink} size={size.icon} />}
+              onPress={() => void choosePhoto()}
+            />
+          </View>
+        )}
         {isSticker && (
           <View style={screenStyles.flex}>
             <Button
@@ -144,7 +175,7 @@ export function ShareDesigner({ activity, track }: { activity: Recording; track:
   return (
     <View style={shareStyles.designer}>
       <ScrollView contentContainerStyle={screenStyles.content}>
-        <ShareDesigns options={shapes} selected={design} onSelect={choose(setDesign)} label={description} transparent={isSticker}>
+        <ShareDesigns options={shapes} selected={design} onSelect={chooseDesign} label={description} transparent={isSticker}>
           {(value) => (
             <>
               <ShareCard
@@ -154,16 +185,17 @@ export function ShareDesigner({ activity, track }: { activity: Recording; track:
                 lines={lines}
                 design={value}
                 background={background}
-                line={line}>
+                line={line}
+                lineType={lineType}>
                 {pictureBehind(value)}
               </ShareCard>
-              {background.picture !== null && pictures[pictureID(value)] === undefined && (
+              {background.picture !== null && near(design).includes(value) && pictures[pictureID(value)] === undefined && (
                 <View style={shareStyles.coverCenter}><ActivityIndicator color={palette.surface} size="large" /></View>
               )}
             </>
           )}
         </ShareDesigns>
-        <Segmented options={shapes} selected={design} onSelect={choose(setDesign)} />
+        <Segmented scrolls options={shapes} selected={design} onSelect={chooseDesign} />
         {picture === false && (
           <View>
             <ThemedText accessibilityRole="alert" type="small" style={textStyles.error}>
@@ -181,7 +213,15 @@ export function ShareDesigner({ activity, track }: { activity: Recording; track:
           disabled={busy}
           onSelect={(id) => id === 'photo' && photo === null ? void choosePhoto() : chooseBackground(id)}
         />
-        {background.id === 'photo' && <TextAction label="Chọn ảnh khác" disabled={busy} onPress={() => void choosePhoto()} />}
+        {drawn && (
+          <Swatches
+            title="Kiểu đường đi"
+            options={(Object.keys(lineTypes) as LineType[]).map((value) => ({ value, label: lineTypes[value].label, style: shareStyles.lineSample, icon: <LineSample type={value} /> }))}
+            selected={lineType}
+            disabled={busy}
+            onSelect={choose(setLineType)}
+          />
+        )}
         {(drawn || isSticker) && (
           <Swatches
             title={isSticker ? 'Màu chữ và đường đi' : 'Màu đường đi'}
@@ -191,7 +231,7 @@ export function ShareDesigner({ activity, track }: { activity: Recording; track:
             onSelect={choose(setLine)}
           />
         )}
-        {hasRoute(track) && <EndsSwitch hidden={endsHidden} drawn={drawn} disabled={busy} onChange={choose(setEndsHidden)} />}
+        {hasRoute(track) && <EndsSwitch hidden={endsHidden} drawn={drawn} disabled={busy} onChange={chooseEnds} />}
         {mapStyle !== null && <ThemedText type="small" style={textStyles.secondary}>Bản đồ cho người xem biết khu vực bạn đã đi qua.</ThemedText>}
         {largeText && actions}
       </ScrollView>
@@ -209,6 +249,22 @@ function BackgroundIcon({ id, photo }: { id: Background['id']; photo: string | n
       : <Image source={{ uri: photo }} contentFit="cover" style={shareStyles.cover} />;
   }
   return id === 'sticker' && <View style={shareStyles.checkers} />;
+}
+
+const sample = { width: 44, line: 3 };
+
+function LineSample({ type }: { type: LineType }) {
+  const { width, dashes, core } = lineTypes[type];
+  const strokes = dashLine([{ x: 0, y: 0 }, { x: sample.width, y: 0 }], dashes?.map((part) => part * sample.line) ?? [Infinity]);
+  // The pattern can end before the sample does.
+  const last = strokes[strokes.length - 1];
+
+  return (
+    <View style={{ width: last.x + last.length / 2 }}>
+      <Strokes strokes={strokes} thickness={sample.line * width} color={palette.ink} />
+      {core && <Strokes strokes={strokes} thickness={(sample.line * width) / 3} color={palette.surface} />}
+    </View>
+  );
 }
 
 type EndsSwitchProps = { hidden: boolean; drawn: boolean; disabled: boolean; onChange: (hidden: boolean) => void };

@@ -790,7 +790,8 @@ while a recording continues in the background. Both also show the recording on t
   one shows its route on a map with distance, time and average pace. The pace leaves out the
   parts without a GPS signal, and a recording with no route still shows its time.
 - **Chia sẻ buổi tập** previews an image with the route's shape, distance, time and pace, then
-  opens the system share sheet. The user picks one of three designs, a background and a line color.
+  opens the system share sheet. The user picks a design, a background, a line type such as dashed or dotted, and a line color.
+  Most designs keep the numbers small, so the picture leads. It opens on the light map, or on blue without one.
   The background is a color, a light, dark or satellite map, one of the user's photos, or transparent for
   use as a sticker. The phone's own photo picker opens, so the app asks for no access to the photos.
   The image never shows the time of day. It leaves out the route within 200 m of the start and finish unless the user turns

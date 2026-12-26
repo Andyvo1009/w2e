@@ -3,6 +3,7 @@ import type { Area } from './share-route';
 
 export type MapPictureProps = {
   area: Area;
+  size: { width: number; height: number };
   look: MapStyle;
   // Whether the map can be shared. It cannot when it did not load.
   onDone: (shown: boolean) => void;

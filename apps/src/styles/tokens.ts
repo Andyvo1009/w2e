@@ -32,17 +32,16 @@ export const size = {
   logoRatio: 473 / 240,
   splashLogo: 96,
   shareLogo: 36,
+  smallShareLogo: 24,
   welcomeHero: 280,
   homeHero: 320,
   voucherHero: 290,
   map: 270,
   routeLine: 5,
-  shareLine: 5,
-  // The edge that keeps the route apart from a map or a photo.
-  shareLineEdge: 3,
   // The strip at the bottom of a map with the name of its provider, which has to stay visible.
   mapCredit: 30,
   swatch: 48,
+  lineSample: 68,
   smallRoute: 36,
   smallRouteLine: 3,
   // Distance between two marks of the step goal ruler.

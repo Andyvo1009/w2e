@@ -71,7 +71,9 @@ export const holdStyles = StyleSheet.create({
 });
 
 export const segmentStyles = StyleSheet.create({
-  track: { flexDirection: 'row', padding: spacing.xs, borderRadius: radius.pill, backgroundColor: palette.fill },
+  track: { flexDirection: 'row', flexGrow: 1, padding: spacing.xs, borderRadius: radius.pill, backgroundColor: palette.fill },
+  scroll: { flexGrow: 0, borderRadius: radius.pill },
+  scrollContent: { flexGrow: 1 },
   option: {
     flexGrow: 1,
     minHeight: size.minTouch,
