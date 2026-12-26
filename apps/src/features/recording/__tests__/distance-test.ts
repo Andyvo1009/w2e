@@ -1,4 +1,4 @@
-import { fix, walk } from '@/testing/track';
+import { fix, ride, walk } from '@/testing/track';
 
 import { linesToLatest, timeWithoutSignal, traceRoute } from '../distance';
 import { averagePace } from '../use-track';
@@ -13,7 +13,7 @@ test('measures a straight walk', () => {
 });
 
 test('has no distance or line without points', () => {
-  expect(traceRoute([])).toEqual({ meters: 0, gapMeters: 0, lines: [], latest: null });
+  expect(traceRoute([])).toEqual({ meters: 0, gapMeters: 0, lines: [], latest: null, tooFast: false });
 });
 
 test('does not count GPS drift while standing still', () => {
@@ -63,9 +63,51 @@ test('keeps distance across a lost signal apart, and leaves it out of the pace',
   expect(pace! / 1000).toBeLessThan(680);
 });
 
+test('leaves out a ride, and does not join the places before and after it', () => {
+  // Half a kilometer walked, 900 meters ridden at 15 meters a second, and half a kilometer walked.
+  const before = walk({ meters: 510 });
+  const riding = ride({ from: 510, meters: 900, since: 340 });
+  const after = walk({ from: 1_413, meters: 510, since: 402 });
+
+  expect(traceRoute([...before, ...riding])).toMatchObject({ tooFast: true });
+  // The first place after the ride has no line yet, so none is drawn to it.
+  const slowed = traceRoute([...before, ...riding, ...after.slice(0, 1)]);
+  expect(slowed.tooFast).toBe(false);
+  expect(linesToLatest(slowed)).toEqual(slowed.lines);
+
+  const route = traceRoute([...before, ...riding, ...after]);
+  expect(route.meters).toBeGreaterThan(1_000);
+  expect(route.meters).toBeLessThan(1_030);
+  expect(route).toMatchObject({ gapMeters: 0, tooFast: false });
+  expect(route.lines).toHaveLength(2);
+});
+
+test('does not take GPS jumps for a ride', () => {
+  const points = walk({ meters: 300 });
+  points.push(fix({ seconds: 202, east: 303, north: 900 }));
+
+  expect(traceRoute(points).tooFast).toBe(false);
+  points.push(fix({ seconds: 204, east: 306 }), fix({ seconds: 206, east: 309, north: -900 }));
+  expect(traceRoute(points).tooFast).toBe(false);
+});
+
+test('leaves out a gap in the signal that was crossed by riding', () => {
+  // 90 seconds without a signal: 13 meters a second, 8 meters a second, and 5, which can be a run.
+  const across = (meters: number) => traceRoute([...walk({ meters: 300 }), ...walk({ from: 300 + meters, meters: 300, since: 290 })]);
+
+  for (const meters of [1_170, 720]) {
+    expect(across(meters)).toMatchObject({ gapMeters: 0, tooFast: false });
+    expect(across(meters).lines).toHaveLength(2);
+    expect(across(meters).meters).toBeGreaterThan(540);
+    expect(across(meters).meters).toBeLessThan(610);
+  }
+  expect(across(450).lines).toHaveLength(1);
+  expect(across(450).meters).toBeGreaterThan(1_030);
+});
+
 test('draws the last line up to the newest place, but not across a pause', () => {
   const [a, b, latest] = walk({ meters: 6 });
-  const route = { meters: 3, gapMeters: 0, lines: [[a, b]], latest };
+  const route = { meters: 3, gapMeters: 0, lines: [[a, b]], latest, tooFast: false };
 
   expect(linesToLatest(route)).toEqual([[a, b, latest]]);
   expect(linesToLatest({ ...route, latest: { ...latest, segment: 2 } })).toEqual([[a, b]]);

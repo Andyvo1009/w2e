@@ -13,10 +13,15 @@ const stillSpeed = 0.5;
 const smallestMove = 3;
 // Without a speed, a move has to be larger than this and than the errors of both fixes.
 const smallestUnsureMove = 5;
-// Faster than any runner, so a move this fast is a GPS jump.
+// Faster than any runner, so a move this fast is a GPS jump, or a ride when it goes on.
 const maxMetersPerSecond = 12;
+// A ride is this fast for at least this long and this many moves in a row, which no GPS jump is.
+const shortestRide = 10_000;
+const fewestRideMoves = 3;
 // Fixes arrive every few seconds, so a longer gap means the GPS signal was lost.
 const longestGap = 30_000;
+// Crossing a gap faster than this on average was no run, but a ride, as through a tunnel.
+const maxGapMetersPerSecond = 6;
 
 function metersBetween(a: TrackPoint, b: TrackPoint) {
   const radians = Math.PI / 180;
@@ -37,20 +42,58 @@ function follows(previous: Fix, point: Fix) {
   return metersBetween(previous, point) <= (maxMetersPerSecond * (point.recordedAt - previous.recordedAt)) / 1000;
 }
 
-// Leaves out weak fixes and jumps, and returns the others per segment. After a jump it follows both
-// places until one has more fixes, because the earlier fixes can be the wrong ones, as when the
-// first is far off.
-function plausibleFixes(points: TrackPoint[]) {
+// Says for each fix of a segment whether it was reached by riding. In every stretch just long enough
+// to judge, most moves and the way from its first to its last fix have to be too fast. The moves also
+// have to lead somewhere, because GPS jumps go back and forth.
+function findRides(fixes: Fix[]) {
+  const fast = fixes.map((fix, index) => index > 0 && !follows(fixes[index - 1], fix));
+  const ridden = fixes.map(() => false);
+  let from = 0;
+  for (let to = fewestRideMoves; to < fixes.length; to++) {
+    while (from + 1 <= to - fewestRideMoves && fixes[to].recordedAt - fixes[from + 1].recordedAt >= shortestRide) from++;
+    if (fixes[to].recordedAt - fixes[from].recordedAt < shortestRide || follows(fixes[from], fixes[to])) continue;
+    const moves = fast.slice(from + 1, to + 1);
+    if (moves.filter(Boolean).length * 2 <= moves.length) continue;
+    let covered = 0;
+    for (let i = from + 1; i <= to; i++) covered += metersBetween(fixes[i - 1], fixes[i]);
+    if (metersBetween(fixes[from], fixes[to]) * 2 <= covered) continue;
+    ridden.fill(true, from + 1 + moves.indexOf(true), from + 1 + moves.lastIndexOf(true) + 1);
+  }
+  return ridden;
+}
+
+// Splits the usable fixes at every new segment and every ride, whose fixes are left out. The parts are
+// never joined. TooFast says whether the newest fix is part of a ride.
+function partsOf(points: TrackPoint[]) {
   const segments: Fix[][] = [];
-  let other: Fix[] = [];
   for (const point of points) {
     if (!isUsable(point)) continue;
     const fixes = segments.at(-1);
-    const latest = fixes?.at(-1);
-    if (!fixes || latest?.segment !== point.segment) {
-      segments.push([point]);
-      other = [];
-    } else if (follows(latest, point)) {
+    if (fixes?.[0].segment === point.segment) fixes.push(point);
+    else segments.push([point]);
+  }
+  const parts: Fix[][] = [];
+  let tooFast = false;
+  for (const fixes of segments) {
+    const ridden = findRides(fixes);
+    fixes.forEach((fix, index) => {
+      if (ridden[index]) return;
+      if (index === 0 || ridden[index - 1]) parts.push([]);
+      parts[parts.length - 1].push(fix);
+    });
+    tooFast = ridden[ridden.length - 1];
+  }
+  return { parts, tooFast };
+}
+
+// Leaves out the jumps in a part. After a jump it follows both places until one has more fixes,
+// because the earlier fixes can be the wrong ones, as when the first is far off.
+function plausibleFixes(part: Fix[]) {
+  let fixes: Fix[] = [];
+  let other: Fix[] = [];
+  for (const point of part) {
+    const latest = fixes.at(-1);
+    if (!latest || follows(latest, point)) {
       fixes.push(point);
       other = [];
     } else {
@@ -58,12 +101,24 @@ function plausibleFixes(points: TrackPoint[]) {
       if (latestOther && follows(latestOther, point)) other.push(point);
       else other = [point];
       if (other.length > fixes.length) {
-        segments[segments.length - 1] = other;
+        fixes = other;
         other = [];
       }
     }
   }
-  return segments;
+  return fixes;
+}
+
+// Splits a part where the signal was lost and the user came out of the gap too far away for a run.
+function splitAtRiddenGaps(fixes: Fix[]) {
+  const parts: Fix[][] = [];
+  fixes.forEach((fix, index) => {
+    const previous = fixes[index - 1];
+    const gap = previous ? fix.recordedAt - previous.recordedAt : 0;
+    if (!previous || (gap > longestGap && metersBetween(previous, fix) > (maxGapMetersPerSecond * gap) / 1000)) parts.push([]);
+    parts[parts.length - 1].push(fix);
+  });
+  return parts;
 }
 
 type Motion = 'moving' | 'still' | 'unknown';
@@ -106,17 +161,19 @@ function smooth(fixes: Fix[], motions: Motion[]): Fix[] {
   return line;
 }
 
-// The distance, and one line per segment for the map. Segments without a move have no line.
-// GapMeters is the part of the distance that crosses a gap in the signal. Latest is the newest good
-// place, which can be a little past the end of the last line.
-export type Route = { meters: number; gapMeters: number; lines: TrackPoint[][]; latest: TrackPoint | null };
+// The distance, and one line for the map per part: a segment, or a stretch of one before or after a
+// ride or a gap crossed by riding. In the route, segment is the number of the part. Parts without a move have no line. GapMeters
+// is the part of the distance that crosses a gap in the signal. Latest is the newest good place, which
+// can be a little past the end of the last line. TooFast says that the user is riding now.
+export type Route = { meters: number; gapMeters: number; lines: TrackPoint[][]; latest: TrackPoint | null; tooFast: boolean };
 
 // Works out the route from the saved points.
 export function traceRoute(points: TrackPoint[]): Route {
-  const route: Route = { meters: 0, gapMeters: 0, lines: [], latest: null };
-  for (const fixes of plausibleFixes(points)) {
+  const { parts, tooFast } = partsOf(points);
+  const route: Route = { meters: 0, gapMeters: 0, lines: [], latest: null, tooFast };
+  parts.flatMap((part) => splitAtRiddenGaps(plausibleFixes(part))).forEach((fixes, number) => {
     const motions = fixes.map((_, index) => motionAt(fixes, index));
-    const smoothed = smooth(fixes, motions);
+    const smoothed = smooth(fixes, motions).map((fix) => ({ ...fix, segment: number + 1 }));
     let last = smoothed[0];
     const line = [last];
     for (let i = 1; i < smoothed.length; i++) {
@@ -132,7 +189,7 @@ export function traceRoute(points: TrackPoint[]): Route {
     }
     if (line.length > 1) route.lines.push(line);
     route.latest = smoothed[smoothed.length - 1];
-  }
+  });
   return route;
 }
 
