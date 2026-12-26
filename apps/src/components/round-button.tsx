@@ -11,13 +11,11 @@ type Props = {
   icon: SymbolViewProps['name'];
   label: string;
   onPress: () => void;
-  // The yellow of the button that records.
-  records?: boolean;
   disabled?: boolean;
 };
 
 // A round button on top of a map, with its name below it.
-export function RoundButton({ icon, label, onPress, records = false, disabled = false }: Props) {
+export function RoundButton({ icon, label, onPress, disabled = false }: Props) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -26,7 +24,7 @@ export function RoundButton({ icon, label, onPress, records = false, disabled = 
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [roundStyles.button, pressed && controlStyles.pressed]}>
-      <View style={[controlStyles.floating, roundStyles.circle, records && roundStyles.records]}>
+      <View style={[controlStyles.floating, roundStyles.circle]}>
         <SymbolView name={icon} tintColor={palette.ink} size={size.recordIcon} />
       </View>
       <RoundLabel label={label} />

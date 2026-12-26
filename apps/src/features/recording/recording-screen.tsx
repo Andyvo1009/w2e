@@ -165,7 +165,6 @@ function Controls({ recording, elapsed, meters, tooFast }: { recording: Recordin
       </View>
       <View style={recordingStyles.actions}>
         <RoundButton
-          records={paused}
           disabled={busy}
           icon={paused
             ? { ios: 'play.fill', android: 'play_arrow', web: 'play_arrow' }

@@ -66,7 +66,6 @@ export const controlStyles = StyleSheet.create({
 export const roundStyles = StyleSheet.create({
   button: { flex: 1, alignItems: 'center', gap: spacing.sm },
   circle: { width: size.roundButton, height: size.roundButton, borderRadius: radius.round, alignItems: 'center', justifyContent: 'center' },
-  records: { backgroundColor: palette.reached },
   label: { paddingVertical: spacing.xs, paddingHorizontal: spacing.md, borderRadius: radius.pill },
 });
 
