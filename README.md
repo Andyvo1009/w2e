@@ -42,8 +42,9 @@ Before each release it runs [backend/migrate.sh](backend/migrate.sh), which appl
 migrations to the database in `DATABASE_URL`. If a migration fails, the release stops and the
 current version keeps running.
 
-Set the Railway service's root directory to `/`, because the image also needs `admin-web`, and its
-config file path to `/backend/railway.toml`. Without that path, Railway skips the migrations.
+Set the Railway service's root directory to `/backend` and its config file path to
+`/backend/railway.toml`. Without that path, Railway skips the migrations. The image holds only the
+backend, so `/admin` on the live API does not show the dashboard; its endpoints still work.
 
 The current version keeps serving while migrations run, so each migration must also work with
 the code that is already live. Keep the Flyway version in `backend/Dockerfile` and
@@ -352,9 +353,9 @@ make admin-web-dev   # or, once installed, run it at http://localhost:5173/admin
 The build goes into `admin-web/dist`, which Git ignores. The API reads it from there when a
 page is opened, so a new build needs no restart. Set `ADMIN_WEB_DIR` to use another folder; the
 default is relative to `backend/`. Without a build, `/admin` only says that the dashboard was not
-built. The Docker image builds the dashboard in a Node stage and holds a copy. The dev server passes API requests to `http://localhost:8080`; set `API_URL` to
-use another address. Its checks are `npm run lint`, `npm run typecheck`, `npm test` and
-`npm run build` in `admin-web`.
+built. The Docker image does not include the dashboard. The dev server passes API requests to
+`http://localhost:8080`; set `API_URL` to use another address. Its checks are `npm run lint`,
+`npm run typecheck`, `npm test` and `npm run build` in `admin-web`.
 
 Operators sign in with email and password. The Google button also appears when
 `GOOGLE_CLIENT_ID` is set. It works only after you add these to that OAuth web client
