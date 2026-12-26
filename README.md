@@ -276,6 +276,10 @@ set, declined, withdrawn, or granted for an older version. Withdrawing consent
 stops new syncs but keeps stored daily totals, and `GET /api/v1/dashboard`
 still returns them. Account deletion removes them.
 
+The app saves today's last steps and points on the phone, so **Hôm nay** shows them while it
+syncs. They are not shown on another day or to another account, and are deleted on sign-out,
+account deletion and when the user stops sharing steps.
+
 All endpoints below require a bearer access token and operate on its account.
 
 | Endpoint | Request body | Result |

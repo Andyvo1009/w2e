@@ -4,6 +4,7 @@ import { Platform, View } from 'react-native';
 import { TextAction } from '@/components/button';
 import { Group, Row } from '@/components/group';
 import { Message } from '@/components/message';
+import { Skeleton } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { ChallengeRow } from '@/features/challenge/challenge-row';
 import { useChallenge } from '@/features/challenge/use-challenge';
@@ -41,7 +42,7 @@ export function DailyDashboard({ feed, goal }: Props) {
   const challengeRow = (challenge.status === 'error' || (challenge.status === 'ready' && challenge.data.challenge !== null))
     && <ChallengeRow state={challenge} />;
 
-  if (state.status !== 'ready') {
+  if (state.status !== 'ready' && state.status !== 'loading') {
     return (
       <>
         <Problem feed={feed} />
@@ -55,27 +56,32 @@ export function DailyDashboard({ feed, goal }: Props) {
       </>
     );
   }
-  const { activity, stale } = state;
+  // While loading, the screen has its final layout with blocks in place of the numbers.
+  const activity = state.status === 'ready' ? state.activity : null;
+  const balance = activity?.balance ?? null;
+  const walletLoading = activity === null || (balance === null && state.status === 'ready' && state.walletLoading === true);
   // Today's points can be among those on hold, so they are not shown as earned.
-  const pointsToday = activity.held ? null : activity.pointsEarned;
+  const pointsToday = activity?.held ? null : activity?.pointsEarned ?? null;
   return (
     <>
       <View style={screenStyles.spaced}>
         <RecordButton />
-        <SyncStatus activity={activity} stale={stale} refreshing={refreshing} onRefresh={refresh} />
+        {state.status === 'ready'
+          ? <SyncStatus activity={state.activity} stale={state.stale} refreshing={refreshing} onRefresh={refresh} />
+          : <Skeleton style={dashboardStyles.syncBlock} />}
       </View>
+      <RewardGoalCard balance={balance} loading={walletLoading} />
+      {activity !== null && activity.held !== null && <HoldNotice held={activity.held} />}
+      {(walletLoading || pointsToday !== null || balance !== null) && (
+        <View style={[screenStyles.card, dashboardStyles.points]}>
+          {(walletLoading || pointsToday !== null) && <Points label="điểm hôm nay" points={walletLoading ? null : pointsToday} />}
+          {(walletLoading || balance !== null) && <Points label="điểm trong ví" points={balance} />}
+        </View>
+      )}
       <Group>
         <StreakRow state={streak} />
         {challengeRow}
       </Group>
-      <RewardGoalCard balance={activity.balance} />
-      {activity.held !== null && <HoldNotice held={activity.held} />}
-      {(pointsToday !== null || activity.balance !== null) && (
-        <View style={[screenStyles.card, dashboardStyles.points]}>
-          {pointsToday !== null && <Points label="điểm hôm nay" points={pointsToday} />}
-          {activity.balance !== null && <Points label="điểm trong ví" points={activity.balance} />}
-        </View>
-      )}
     </>
   );
 }
@@ -175,10 +181,13 @@ function StreakRow({ state }: { state: StreakState }) {
   );
 }
 
-function Points({ label, points }: { label: string; points: number }) {
+// Without a number, a block holds its place.
+function Points({ label, points }: { label: string; points: number | null }) {
   return (
     <View accessible style={screenStyles.flex}>
-      <ThemedText type="value" numberOfLines={1} adjustsFontSizeToFit>{numberFormat.format(points)}</ThemedText>
+      {points === null
+        ? <View style={dashboardStyles.pointsLoading}><Skeleton style={dashboardStyles.pointsBlock} /></View>
+        : <ThemedText type="value" numberOfLines={1} adjustsFontSizeToFit>{numberFormat.format(points)}</ThemedText>}
       <ThemedText type="small" style={textStyles.secondary}>{label}</ThemedText>
     </View>
   );

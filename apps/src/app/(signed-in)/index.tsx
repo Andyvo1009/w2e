@@ -42,12 +42,12 @@ export default function HomeScreen() {
         refreshControl={canRefresh
           ? <RefreshControl refreshing={feed.refreshing} onRefresh={feed.refresh} progressViewOffset={top} tintColor={palette.accent} colors={[palette.accent]} />
           : undefined}>
-        <TodayHero state={feed.state} goal={goal} fullName={session?.user.full_name ?? ''} height={heroHeight} />
+        <TodayHero state={feed.state} goal={goal} fullName={session?.user.full_name ?? ''} top={top} height={heroHeight} />
         <View style={screenStyles.content}>
           <DailyDashboard feed={feed} goal={goal} />
         </View>
       </ScrollView>
-      <PhotoStatusBar overPhoto={overPhoto} />
+      <PhotoStatusBar overPhoto={overPhoto} cover={palette.ink} />
     </View>
   );
 }

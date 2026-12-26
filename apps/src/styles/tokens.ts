@@ -46,10 +46,13 @@ export const size = {
   smallRouteLine: 3,
   // Distance between two marks of the step goal ruler.
   rulerStep: 14,
+  // One shoe print of the trail on Hôm nay, and the space for the whole trail.
+  shoePrint: 32,
+  trail: 100,
 } as const;
 
 // Milliseconds. A press longer than `press` becomes a hold, which acts after another `hold`.
-export const duration = { fade: 150, press: 200, move: 250, sheet: 260, fill: 600, hold: 800 } as const;
+export const duration = { fade: 150, press: 200, move: 250, sheet: 260, wait: 300, fill: 600, breathe: 800, hold: 800 } as const;
 
 const weight = { regular: '400', bold: '700' } as const;
 
