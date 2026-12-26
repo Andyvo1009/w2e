@@ -3,6 +3,7 @@ import { useEffect, type ReactNode } from 'react';
 import { Link } from 'wouter';
 
 import { ApiError, errorText } from '../api/client';
+import { Icon, type IconName } from './icon';
 
 export function useTitle(title: string) {
   useEffect(() => {
@@ -21,6 +22,37 @@ export function ErrorText({ id, children }: { id?: string; children?: ReactNode 
       {children}
     </p>
   ) : null;
+}
+
+/** Leads back to the list that a page belongs to. */
+export function BackLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link className="back" href={href}>
+      <Icon name="back" />
+      {children}
+    </Link>
+  );
+}
+
+/** Takes the place of a list that has nothing to show. */
+export function Empty({ icon, children }: { icon: IconName; children: ReactNode }) {
+  return (
+    <div className="empty">
+      <span className="badge">
+        <Icon name={icon} />
+      </span>
+      <p>{children}</p>
+    </div>
+  );
+}
+
+/** The first letter of a name, as on the app's profile screen. */
+export function Avatar({ name }: { name: string }) {
+  return (
+    <span className="avatar" aria-hidden="true">
+      {[...name.trim()][0] ?? '?'}
+    </span>
+  );
 }
 
 /** What an input needs to be tied to its label, hint and error. */

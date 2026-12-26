@@ -1,6 +1,6 @@
 import { Link, useSearchParams } from 'wouter';
 
-import { Loaded, Pages, readPage, Table, useTitle } from '../../components/ui';
+import { Empty, Loaded, Pages, readPage, Table, useTitle } from '../../components/ui';
 import { formatCount, formatDay } from '../../format';
 import { useChallenges } from './api';
 import { ChallengeStatusLabel } from './challenge-status';
@@ -50,7 +50,7 @@ export function ChallengesPage() {
                 ))}
               </Table>
             ) : (
-              <p>{page > 1 ? 'Trang này không có thử thách nào.' : 'Chưa có thử thách nào.'}</p>
+              <Empty icon="trophy">{page > 1 ? 'Trang này không có thử thách nào.' : 'Chưa có thử thách nào.'}</Empty>
             )}
             <Pages path="/challenges" page={page} next={next} />
           </>

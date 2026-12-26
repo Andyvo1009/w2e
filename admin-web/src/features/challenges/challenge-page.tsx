@@ -1,20 +1,17 @@
 import type { UseMutationResult } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useLocation } from 'wouter';
+import { useLocation } from 'wouter';
 import { useHistoryState } from 'wouter/use-browser-location';
 
 import { ApiError, errorText } from '../../api/client';
-import { ErrorText, Field, Loaded, Notice, useTitle } from '../../components/ui';
+import { Icon } from '../../components/icon';
+import { BackLink, ErrorText, Field, Loaded, Notice, useTitle } from '../../components/ui';
 import { formatCount } from '../../format';
 import { useChallenge, useCreateChallenge, useSetChallengeActive, useUpdateChallenge } from './api';
 import { ChallengeStatusLabel } from './challenge-status';
 import type { Challenge, ChallengeDetails } from './dto';
 
-const backLink = (
-  <p>
-    <Link href="/challenges">← Thử thách</Link>
-  </p>
-);
+const backLink = <BackLink href="/challenges">Thử thách</BackLink>;
 
 export function NewChallengePage() {
   useTitle('Thử thách mới');
@@ -28,7 +25,7 @@ export function NewChallengePage() {
       <div className="heading">
         <h1>Thử thách mới</h1>
       </div>
-      <section>
+      <section className="form">
         <h2>Thông tin thử thách</h2>
         <DetailsForm
           change={create}
@@ -61,13 +58,18 @@ function SavedChallenge({ challenge }: { challenge: Challenge }) {
       </div>
       <Notice>{notice}</Notice>
       {challenge.reward_points !== null ? (
-        <section>
+        <section className="form">
           <h2>Phần thưởng</h2>
-          <p>{formatCount(challenge.rewarded_users)} người dùng đã đạt mục tiêu và được thưởng.</p>
+          <div className="reward">
+            <span className="badge reached">
+              <Icon name="trophy" />
+            </span>
+            <p>{formatCount(challenge.rewarded_users)} người dùng đã đạt mục tiêu và được thưởng.</p>
+          </div>
         </section>
       ) : null}
       {challenge.status !== 'stopped' ? <ActiveSection challenge={challenge} onNotice={setNotice} /> : null}
-      <section>
+      <section className="form">
         <h2>Thông tin thử thách</h2>
         {challenge.started ? (
           <p className="muted">Thử thách đã bắt đầu, nên chỉ sửa được tên.</p>
@@ -94,7 +96,7 @@ function ActiveSection({ challenge, onNotice }: { challenge: Challenge; onNotice
     setActive.mutate(!active, { onSuccess: () => onNotice(active ? 'Đã tắt thử thách.' : 'Đã bật thử thách.') });
   };
   return (
-    <section>
+    <section className="form">
       <h2>{label}</h2>
       <p>{explanation}</p>
       <ErrorText>{setActive.isError ? challengeError(setActive.error) : null}</ErrorText>

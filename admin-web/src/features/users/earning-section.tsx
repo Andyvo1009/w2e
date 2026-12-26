@@ -60,7 +60,9 @@ export function EarningSection({ userID, earning }: { userID: string; earning: U
             {earning.changes.map((change) => (
               <tr key={change.created_at}>
                 <td>{formatTime(change.created_at)}</td>
-                <td>{change.suspended ? 'Tạm dừng' : 'Khôi phục'}</td>
+                <td>
+                  <span className={`status ${change.suspended ? 'warning' : 'live'}`}>{change.suspended ? 'Tạm dừng' : 'Khôi phục'}</span>
+                </td>
                 <td>{change.note}</td>
                 <td className="muted">{change.operator_id}</td>
               </tr>

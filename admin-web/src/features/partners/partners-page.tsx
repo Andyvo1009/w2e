@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'wouter';
 
 import { ApiError, errorText } from '../../api/client';
-import { ErrorText, Loaded, Notice, useTitle } from '../../components/ui';
+import { Avatar, Empty, ErrorText, Loaded, Notice, useTitle } from '../../components/ui';
 import { useCreatePartner, usePartners, useRenamePartner } from './api';
 import type { Partner } from './dto';
 
@@ -32,7 +32,9 @@ export function PartnersPage() {
               </ul>
             </section>
           ) : (
-            <p>Chưa có đối tác nào.</p>
+            <section>
+              <Empty icon="store">Chưa có đối tác nào.</Empty>
+            </section>
           )
         }
       </Loaded>
@@ -86,6 +88,7 @@ function RenameForm({ partner, onNotice }: { partner: Partner; onNotice: (text: 
   };
   return (
     <form className="inline" onSubmit={submit}>
+      <Avatar name={partner.name} />
       <input
         name="name"
         aria-label={`Tên của ${partner.name}`}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'wouter';
 
-import { Loaded, Table, useTitle } from '../../components/ui';
+import { Empty, Loaded, Table, useTitle } from '../../components/ui';
 import { formatTime } from '../../format';
 import { useUsers } from './api';
 
@@ -27,7 +27,7 @@ export function UsersPage() {
   return (
     <>
       <h1>Người dùng</h1>
-      <form className="inline" role="search" onSubmit={submit}>
+      <form className="inline panel" role="search" onSubmit={submit}>
         <label htmlFor="q">Tìm theo email, tên hoặc mã người dùng</label>
         <input
           ref={input}
@@ -63,7 +63,7 @@ export function UsersPage() {
               </Table>
             </>
           ) : (
-            <p>{query ? `Không tìm thấy người dùng nào khớp “${query}”.` : 'Chưa có người dùng nào.'}</p>
+            <Empty icon="person">{query ? `Không tìm thấy người dùng nào khớp “${query}”.` : 'Chưa có người dùng nào.'}</Empty>
           )
         }
       </Loaded>

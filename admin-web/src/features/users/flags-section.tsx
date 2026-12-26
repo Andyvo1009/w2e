@@ -9,6 +9,8 @@ import { measured, ruleName } from './flag-rules';
 
 const decisions: Record<Decision, string> = { cleared: 'Hợp lệ', confirmed: 'Gian lận' };
 
+const decisionStyles: Record<Decision, string> = { cleared: 'live', confirmed: 'warning' };
+
 const columns = [
   { label: 'Ngày' },
   { label: 'Quy tắc' },
@@ -33,6 +35,7 @@ export function FlagsSection({ userID, flags }: { userID: string; flags: Flag[] 
                 <td className="number">{formatCount(flag.steps)}</td>
                 <td>
                   {measured(flag)}
+                  {flag.rule === 'impossible_volume' ? <span className="status warning">Số bước bị từ chối</span> : null}
                   {flag.recording_id ? <p className="muted">Buổi ghi {flag.recording_id}</p> : null}
                 </td>
                 <td>
@@ -80,10 +83,16 @@ function ReviewForm({ userID, flag, onNotice }: ReviewFormProps) {
     <>
       {review ? (
         <div className="review">
-          {decisions[review.decision]} · {formatTime(review.created_at)}
+          <span className={`status ${decisionStyles[review.decision]}`}>
+            {decisions[review.decision]} · {formatTime(review.created_at)}
+          </span>
           {review.note ? <p className="muted">{review.note}</p> : null}
         </div>
-      ) : null}
+      ) : (
+        <div className="review">
+          <span className="status flagged">Chờ xem xét</span>
+        </div>
+      )}
       <form className="inline" onSubmit={submit}>
         <select name="decision" aria-label={`Kết luận ${about}`} required defaultValue="">
           <option value="">Chọn kết luận</option>

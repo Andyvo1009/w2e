@@ -1,6 +1,6 @@
 import { Link, useSearchParams } from 'wouter';
 
-import { Loaded, Pages, readPage, Table, useTitle } from '../../components/ui';
+import { Empty, Loaded, Pages, readPage, Table, useTitle } from '../../components/ui';
 import { formatCount } from '../../format';
 import { useCampaigns } from './api';
 import { StatusLabel } from './campaign-status';
@@ -48,11 +48,11 @@ export function CampaignsPage() {
                 ))}
               </Table>
             ) : page > 1 ? (
-              <p>Trang này không có chiến dịch nào.</p>
+              <Empty icon="gift">Trang này không có chiến dịch nào.</Empty>
             ) : (
-              <p>
+              <Empty icon="gift">
                 Chưa có chiến dịch nào. Hãy <Link href="/partners">thêm đối tác</Link> trước, rồi tạo chiến dịch.
-              </p>
+              </Empty>
             )}
             <Pages path="/campaigns" page={page} next={next} />
           </>

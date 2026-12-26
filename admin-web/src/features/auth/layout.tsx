@@ -2,7 +2,8 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 
 import icon from '../../assets/dibo-icon.svg';
-import { ErrorText, Loaded } from '../../components/ui';
+import { Icon, type IconName } from '../../components/icon';
+import { Avatar, ErrorText, Loaded } from '../../components/ui';
 import { useLogout, useOperator } from './api';
 
 const pages = [
@@ -13,6 +14,14 @@ const pages = [
   { path: '/holds', label: 'Duyệt điểm' },
   { path: '/analytics', label: 'Báo cáo' },
 ];
+
+const icons: Record<string, IconName> = {
+  '/campaigns': 'gift',
+  '/partners': 'store',
+  '/challenges': 'trophy',
+  '/users': 'person',
+  '/analytics': 'chart',
+};
 
 /** The frame around every page, shown once the API confirms the session. */
 export function Layout({ onSignedOut, children }: { onSignedOut: () => void; children: ReactNode }) {
@@ -31,25 +40,27 @@ export function Layout({ onSignedOut, children }: { onSignedOut: () => void; chi
   }, [path]);
 
   return (
-    <>
+    <div className="shell">
       {operator.data ? (
         <header className="bar">
           <strong className="brand">
-            <img src={icon} alt="" width="28" height="28" />
+            <img src={icon} alt="" width="36" height="36" />
             Dibo
           </strong>
           <nav aria-label="Trang quản trị">
             {pages.map((page) => (
               <Link key={page.path} href={page.path} aria-current={isWithin(path, page.path) ? 'page' : undefined}>
+                <Icon name={icons[page.path] ?? 'flag'} />
                 {page.label}
               </Link>
             ))}
           </nav>
           <div className="account">
+            <Avatar name={operator.data.email} />
             <span className="who">{operator.data.email || 'Nhân viên vận hành'}</span>
             <button
               type="button"
-              className="link"
+              className="secondary"
               disabled={logout.isPending}
               onClick={() => logout.mutate(undefined, { onSuccess: onSignedOut })}
             >
@@ -62,7 +73,7 @@ export function Layout({ onSignedOut, children }: { onSignedOut: () => void; chi
         <ErrorText>{logout.isError ? 'Chưa đăng xuất được. Hãy thử lại.' : null}</ErrorText>
         <Loaded query={operator}>{() => children}</Loaded>
       </main>
-    </>
+    </div>
   );
 }
 

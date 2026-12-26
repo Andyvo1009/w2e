@@ -5,7 +5,11 @@ export interface Metric {
   label: string;
   value: string;
   detail?: string;
+  /** The part of a whole that the value is, from 0 to 1, when a bar can show it. */
+  share?: number;
 }
+
+const shareOf = (part: number, total: number) => (total === 0 ? 0 : part / total);
 
 /** The report's sections, ready to show. */
 export function metricsOf(report: Report): Record<'funnel' | 'retention' | 'activity' | 'cost', Metric[]> {
@@ -13,11 +17,13 @@ export function metricsOf(report: Report): Record<'funnel' | 'retention' | 'acti
     label,
     value: formatCount(count),
     detail: formatPart(count, report.signups),
+    share: shareOf(count, report.signups),
   });
   const retention = (label: string, { retained, eligible }: Report['d1']) => ({
     label,
     value: `${formatCount(retained)} / ${formatCount(eligible)}`,
     detail: formatPart(retained, eligible),
+    share: shareOf(retained, eligible),
   });
   const costPer = (label: string, count: number) => ({
     label,

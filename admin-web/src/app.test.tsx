@@ -304,7 +304,7 @@ test('a flag can be reviewed, and reviewed again', async () => {
   await user.click(screen.getByRole('button', { name: 'Lưu' }));
   await screen.findByText('Đã lưu kết luận.');
   expect(api.last('POST /users/u1/step-flags/7/reviews')).toEqual({ decision: 'cleared', note: 'Đi bộ gây quỹ' });
-  expect(screen.getByText(/Hợp lệ · 24\/12\/2026 08:00/)).toBeTruthy();
+  expect(screen.getByText(/Hợp lệ · 24\/12\/2026 08:00/).className).toBe('status live');
   expect(screen.getByRole('button', { name: 'Đổi kết luận' })).toBeTruthy();
   expect(Element.prototype.scrollIntoView).toHaveBeenCalledOnce();
 });
@@ -320,7 +320,9 @@ test('GPS evidence shows its limits and what broke them', async () => {
   const flag = { id: '8', date: '2026-12-20', rule: 'gps_speed', steps: 0, review: null, measured: 9.9, recording_id: 'g1' };
   fakeAPI({ 'GET /users/u1': { body: { ...walker, gps, flags: [flag] } } });
   open('/admin/users/u1');
-  await screen.findByText('Quá nhanh');
+  expect((await screen.findByText('Quá nhanh')).className).toBe('status flagged');
+  expect(screen.getByText('Chờ xem xét').className).toBe('status flagged');
+  expect(screen.getByText('Chưa đủ dữ liệu')).toBeTruthy(); // a day without steps is not judged
   expect(screen.getByText(/đi bộ nhanh hơn 10,8 km\/h, chạy nhanh hơn 21,6 km\/h, hơn 30%/)).toBeTruthy();
   expect(screen.getAllByText(/35,6 km\/h/)).toHaveLength(2);
   expect(screen.getByText('Chưa đồng bộ')).toBeTruthy();
