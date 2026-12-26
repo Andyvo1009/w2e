@@ -14,11 +14,10 @@ const mapEnd = {
 export const recordingStyles = StyleSheet.create({
   map: { height: size.map, borderRadius: radius.card, overflow: 'hidden', backgroundColor: palette.fill },
   mapFill: { flex: 1 },
-  mapEmpty: { alignItems: 'center', justifyContent: 'center', padding: spacing.lg, gap: spacing.sm },
   start: { ...mapEnd, backgroundColor: palette.secondary },
   finish: { ...mapEnd, backgroundColor: palette.accent },
   recenter: { position: 'absolute', right: spacing.lg },
-  // The map behind the controls during a recording.
+  // The map behind the controls before and during a recording.
   liveScreen: { flex: 1, backgroundColor: palette.fill },
   top: { position: 'absolute', left: spacing.lg, right: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   status: {
@@ -30,6 +29,7 @@ export const recordingStyles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     borderRadius: radius.pill,
   },
+  signal: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   dot: { width: 10, height: 10, borderRadius: radius.round, backgroundColor: palette.accent },
   dotPaused: { backgroundColor: palette.secondary },
   panel: {
