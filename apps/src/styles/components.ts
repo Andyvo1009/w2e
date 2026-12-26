@@ -62,12 +62,31 @@ export const controlStyles = StyleSheet.create({
   },
 });
 
-// The part of a held button that is already filled.
+// A round button on top of a map, with its name below it.
+export const roundStyles = StyleSheet.create({
+  button: { flex: 1, alignItems: 'center', gap: spacing.sm },
+  circle: { width: size.roundButton, height: size.roundButton, borderRadius: radius.round, alignItems: 'center', justifyContent: 'center' },
+  label: { paddingVertical: spacing.xs, paddingHorizontal: spacing.md, borderRadius: radius.pill },
+});
+
+const holdRing = 6;
+
+// The ring that closes around a held button.
 export const holdStyles = StyleSheet.create({
-  button: { overflow: 'hidden' },
-  // Reaches the edges of the button, because a percentage width leaves out its padding.
-  fillArea: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
-  fill: { height: '100%', backgroundColor: palette.scrim },
+  center: {
+    width: size.roundButton - 2 * holdRing,
+    height: size.roundButton - 2 * holdRing,
+    borderRadius: radius.round,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: palette.accent,
+  },
+  whole: { position: 'absolute', top: 0, left: 0, width: size.roundButton, height: size.roundButton },
+  half: { position: 'absolute', top: 0, left: 0, width: size.roundButton / 2, height: size.roundButton, overflow: 'hidden' },
+  right: { left: size.roundButton / 2 },
+  // Puts a whole ring back in place inside the right half.
+  fromRight: { left: -size.roundButton / 2 },
+  ring: { borderRadius: radius.round, borderWidth: holdRing, borderColor: palette.ink },
 });
 
 export const segmentStyles = StyleSheet.create({

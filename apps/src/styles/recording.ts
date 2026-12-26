@@ -29,21 +29,36 @@ export const recordingStyles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     borderRadius: radius.pill,
   },
-  signal: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  dot: { width: 10, height: 10, borderRadius: radius.round, backgroundColor: palette.accent },
-  dotPaused: { backgroundColor: palette.secondary },
-  panel: {
-    position: 'absolute',
-    left: spacing.md,
-    right: spacing.md,
+  title: { flex: 1, height: size.minTouch },
+  signal: { width: 'auto', flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg },
+  // The controls open upwards out of the start button.
+  controls: { position: 'absolute', left: spacing.md, right: spacing.md, alignItems: 'center', gap: spacing.md, transformOrigin: 'bottom' },
+  // The numbers of a running recording, side by side.
+  strip: { alignSelf: 'stretch', flexDirection: 'row', gap: spacing.sm, paddingVertical: spacing.md, paddingHorizontal: spacing.lg, borderRadius: radius.card },
+  short: { alignItems: 'center' },
+  // Scrolls when large text does not fit above the button.
+  note: { flexShrink: 1, borderRadius: radius.card },
+  noteContent: { paddingVertical: spacing.md, paddingHorizontal: spacing.lg },
+  points: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.lg,
     borderRadius: radius.pill,
   },
-  panelContent: { padding: spacing.lg, gap: spacing.md },
+  // Round, and wider only when large text needs it.
+  startButton: {
+    minWidth: size.startButton,
+    minHeight: size.startButton,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.round,
+    backgroundColor: palette.reached,
+  },
   stats: { flexDirection: 'row', gap: spacing.lg },
-  // Side by side, or stacked when large text does not fit.
-  actions: { flexDirection: 'row', gap: spacing.md },
-  // Equal widths, so a button keeps its size when its label changes. Large text wraps inside it.
-  action: { flex: 1 },
+  actions: { alignSelf: 'stretch', flexDirection: 'row', gap: spacing.md },
 });
 
 // The shared image has one size on every phone. The preview only scales it down.

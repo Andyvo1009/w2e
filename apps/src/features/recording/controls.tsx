@@ -47,6 +47,13 @@ export function useAction() {
   return { busy, problem, run };
 }
 
+// Lets the user feel that it worked without looking at the screen.
+export async function withTap(action: () => Promise<StartResult | void>) {
+  const result = await action();
+  if (!result || result === 'started') haptics.tap();
+  return result;
+}
+
 export function ProblemMessage({ problem }: { problem: Problem }) {
   const { text, settings } = problems[problem];
   return (

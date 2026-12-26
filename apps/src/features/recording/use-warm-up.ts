@@ -5,9 +5,10 @@ import { watchPosition } from './recorder';
 import type { Position } from './types';
 
 // Follows the phone's position while the user is about to start, and stops when the app is left.
+// `searching` is null until the phone says whether location is allowed.
 // Keeps the last position, so the map has a place to show until the recording has its first point.
 export function useWarmUp(enabled: boolean) {
-  const [searching, setSearching] = useState(false);
+  const [searching, setSearching] = useState<boolean | null>(null);
   const [position, setPosition] = useState<Position | null>(null);
 
   useEffect(() => {

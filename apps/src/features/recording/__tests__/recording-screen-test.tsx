@@ -30,16 +30,19 @@ test('shows the GPS signal and how points count before the start', async () => {
   await render();
 
   expect(await screen.findByLabelText('GPS tốt')).toBeOnTheScreen();
-  expect(screen.getByText('Tính theo số bước')).toBeOnTheScreen();
-  expect(screen.getByText('Vị trí chỉ được lưu trong lúc ghi.')).toBeOnTheScreen();
+  expect(screen.queryByText('GPS tốt')).not.toBeOnTheScreen();
+  expect(screen.getByText('Điểm tính theo số bước')).toBeOnTheScreen();
+  expect(screen.queryByText('Vị trí chỉ được lưu trong lúc ghi.')).not.toBeOnTheScreen();
 
   await act(() => jest.advanceTimersByTimeAsync(20_000));
-  expect(screen.getByLabelText('Đang tìm GPS')).toBeOnTheScreen();
+  expect(screen.getByText('Đang tìm GPS')).toBeOnTheScreen();
 });
 
-test('says that GPS is off until location is allowed', async () => {
+test('says that GPS is off and when location is saved until location is allowed', async () => {
   await render();
-  expect(await screen.findByLabelText('GPS chưa bật')).toBeOnTheScreen();
+  expect(await screen.findByText('GPS chưa bật')).toBeOnTheScreen();
+  expect(screen.getByText('Vị trí chỉ được lưu trong lúc ghi.')).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Sẵn sàng ghi buổi tập' })).toBeOnTheScreen();
 });
 
 test('keeps the same map when the recording starts', async () => {
@@ -49,17 +52,17 @@ test('keeps the same map when the recording starts', async () => {
 
 test('starts a recording, and shows its time, distance and pace', async () => {
   await startWalk();
-  expect(await screen.findByText('Đang ghi buổi tập')).toBeOnTheScreen();
-  expect(screen.getByText('0,00 km')).toBeOnTheScreen();
+  expect(await screen.findByRole('header', { name: 'Đang ghi buổi tập' })).toBeOnTheScreen();
+  expect(screen.getByLabelText('Quãng đường: 0,00 km')).toBeOnTheScreen();
 
   // 300 meters in the 200 seconds since the start.
   const startedAt = phone.active!.startedAt;
   phone.tracks = { 'recording-1': walk({ meters: 300 }).map((point, index) => ({ ...point, recordedAt: startedAt + index * 2_000 })) };
   await act(() => jest.advanceTimersByTimeAsync(200_000));
   await act(async () => notifyRecordingChanged());
-  expect(await screen.findByText('0,30 km')).toBeOnTheScreen();
+  expect(await screen.findByLabelText('Quãng đường: 0,30 km')).toBeOnTheScreen();
   expect(screen.getByText('03:20')).toBeOnTheScreen();
-  expect(screen.getByText(/^11:\d\d \/km$/)).toBeOnTheScreen();
+  expect(screen.getByText(/^11:\d\d$/)).toBeOnTheScreen();
 });
 
 test('says that distance is not counted while moving too fast', async () => {
@@ -71,8 +74,7 @@ test('says that distance is not counted while moving too fast', async () => {
   await act(async () => notifyRecordingChanged());
 
   expect(await screen.findByText('Bạn đang di chuyển quá nhanh, quãng đường tạm không được tính.')).toBeOnTheScreen();
-  expect(screen.queryByText('Tín hiệu GPS tốt.')).not.toBeOnTheScreen();
-  expect(screen.getByText('0,03 km')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Quãng đường: 0,03 km')).toBeOnTheScreen();
 });
 
 test('explains a denied permission and does not record', async () => {
@@ -95,6 +97,12 @@ test('opens the settings when only they can give access', async () => {
   expect(openSettings).toHaveBeenCalledTimes(1);
 });
 
+test('names the GPS signal when it is lost while recording', async () => {
+  await startWalk();
+  await act(() => jest.advanceTimersByTimeAsync(20_000));
+  expect(screen.getByText('Đang tìm GPS')).toBeOnTheScreen();
+});
+
 test('shows a paused recording that was interrupted', async () => {
   phone.active = {
     id: 'recording-1', status: 'paused', interrupted: true, startedAt: Date.now() - 900_000, recordedMs: 312_000, segmentStartedAt: null, upload: 'kept',
@@ -102,6 +110,7 @@ test('shows a paused recording that was interrupted', async () => {
   await render();
 
   expect(await screen.findByText('Bản ghi đã bị gián đoạn')).toBeOnTheScreen();
+  expect(screen.getByText('Đang tạm dừng buổi tập')).toBeOnTheScreen();
   expect(screen.getByText('05:12')).toBeOnTheScreen();
   expect(screen.getByText('Ghi tiếp')).toBeOnTheScreen();
 });
