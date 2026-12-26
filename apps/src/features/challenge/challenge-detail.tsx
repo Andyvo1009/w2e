@@ -98,7 +98,7 @@ function Summary({ challenge }: { challenge: Challenge }) {
       {status !== 'upcoming' && (
         <>
           <View accessible>
-            <ThemedText type="display" numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>{numberFormat.format(steps)}</ThemedText>
+            <ThemedText type="amount" numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>{numberFormat.format(steps)}</ThemedText>
             <ThemedText type="small" style={textStyles.secondary}>{`trên ${numberFormat.format(target)} bước`}</ThemedText>
           </View>
           <ProgressBar label="Tiến độ thử thách" value={steps} total={target} />

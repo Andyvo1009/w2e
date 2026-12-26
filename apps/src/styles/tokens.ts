@@ -2,7 +2,7 @@ import palette from './palette.json';
 
 export { palette };
 
-// Canva: Walk & Earn Vietnam — Mobile UI, page 25.
+// Canva: Dibo — Mobile UI, page 29. `reached` marks what is done and the button that records.
 export const spacing = {
   xs: 4,
   sm: 8,
@@ -31,14 +31,18 @@ export const size = {
   // Width divided by height of the Dibo logo.
   logoRatio: 473 / 240,
   splashLogo: 96,
-  shareLogo: 44,
+  shareLogo: 36,
   welcomeHero: 280,
   homeHero: 320,
   voucherHero: 290,
   map: 270,
   routeLine: 5,
-  shareRoute: 250,
   shareLine: 5,
+  // The edge that keeps the route apart from a map or a photo.
+  shareLineEdge: 3,
+  // The strip at the bottom of a map with the name of its provider, which has to stay visible.
+  mapCredit: 30,
+  swatch: 48,
   smallRoute: 36,
   smallRouteLine: 3,
   // Distance between two marks of the step goal ruler.
@@ -48,10 +52,12 @@ export const size = {
 // Milliseconds. A press longer than `press` becomes a hold, which acts after another `hold`.
 export const duration = { fade: 150, press: 200, move: 250, sheet: 260, fill: 600, hold: 800 } as const;
 
-const weight = { regular: '400', semibold: '600', bold: '700' } as const;
+const weight = { regular: '400', bold: '700' } as const;
 
 // No font family, so iOS uses SF Pro and Android uses Roboto.
 export const typography = {
+  // Only on the shared image.
+  poster: { fontWeight: weight.bold, fontSize: 104, lineHeight: 112, letterSpacing: -3 },
   hero: { fontWeight: weight.bold, fontSize: 72, lineHeight: 80, letterSpacing: -1.5 },
   display: { fontWeight: weight.bold, fontSize: 60, lineHeight: 70, letterSpacing: -1 },
   amount: { fontWeight: weight.bold, fontSize: 40, lineHeight: 48 },
@@ -59,10 +65,10 @@ export const typography = {
   title: { fontWeight: weight.bold, fontSize: 32, lineHeight: 38 },
   value: { fontWeight: weight.bold, fontSize: 26, lineHeight: 32 },
   section: { fontWeight: weight.bold, fontSize: 20, lineHeight: 26 },
-  headline: { fontWeight: weight.semibold, fontSize: 17, lineHeight: 22 },
+  headline: { fontWeight: weight.bold, fontSize: 17, lineHeight: 22 },
   default: { fontWeight: weight.regular, fontSize: 17, lineHeight: 22 },
   small: { fontWeight: weight.regular, fontSize: 15, lineHeight: 20 },
-  smallBold: { fontWeight: weight.semibold, fontSize: 15, lineHeight: 20 },
+  smallBold: { fontWeight: weight.bold, fontSize: 15, lineHeight: 20 },
   caption: { fontWeight: weight.regular, fontSize: 13, lineHeight: 18 },
-  tab: { fontWeight: weight.semibold, fontSize: 11, lineHeight: 14 },
+  tab: { fontWeight: weight.bold, fontSize: 11, lineHeight: 14 },
 } as const;

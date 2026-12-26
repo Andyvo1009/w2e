@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native';
 
 import { palette, radius, size, spacing, typography } from './tokens';
 
-// Canva: Walk & Earn Vietnam — Mobile UI, pages 3, 5 and 21 to 23.
+// Canva: Dibo — Mobile UI, pages 3, 5 and 25 to 27.
 export const accountStyles = StyleSheet.create({
   profile: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   avatar: { width: size.thumbnail, height: size.thumbnail, borderRadius: radius.round, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.ink },

@@ -80,7 +80,7 @@ function Activity({ userID, activity }: { userID: string; activity: Recording })
       </ThemedText>
       {problem && <ProblemMessage problem={problem} />}
       <View style={screenStyles.tight}>
-        {track && hasRoute(track) && (
+        {measured && (
           <Button
             label="Chia sẻ buổi tập"
             onPress={() => router.push({ pathname: '/activities/[id]/share', params: { id: activity.id } })}

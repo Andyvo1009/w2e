@@ -58,22 +58,28 @@ export type Stroke = { x: number; y: number; length: number; radians: number };
 // Shorter pieces cannot be seen, and leaving them out keeps the drawing light.
 const shortestStroke = 2;
 
-// Scales the lines to fit a square, with north at the top.
-export function drawLines(lines: TrackPoint[][], side: number): Stroke[] {
-  if (lines.length === 0) return [];
-  const place = placeFrom(lines[0][0]);
-  const places = lines.map((line) => line.map(place));
+// Below this many meters a map would be zoomed in to a few houses.
+export const smallestMap = 300;
+
+// Where the middle of the lines is, in meters from their first point, and how many meters their longer side has.
+function extentOf(places: Place[][]) {
   const all = places.flat();
   const range = (values: number[]) => values.reduce(([low, high], value) => [Math.min(low, value), Math.max(high, value)], [Infinity, -Infinity]);
   const [west, east] = range(all.map(({ x }) => x));
   const [south, north] = range(all.map(({ y }) => y));
-  const scale = side / Math.max(east - west, north - south, 1);
+  return { x: (west + east) / 2, y: (south + north) / 2, meters: Math.max(east - west, north - south) };
+}
+
+// Scales the lines to fit a square, with north at the top. A short route stays smaller than the
+// square when it would show fewer meters than `smallest`.
+export function drawLines(lines: TrackPoint[][], side: number, smallest = 1): Stroke[] {
+  if (lines.length === 0) return [];
+  const places = lines.map((line) => line.map(placeFrom(lines[0][0])));
+  const middle = extentOf(places);
+  const scale = side / Math.max(middle.meters, smallest);
   const strokes: Stroke[] = [];
   for (const line of places) {
-    const points = line.map(({ x, y }) => ({
-      x: side / 2 + (x - (west + east) / 2) * scale,
-      y: side / 2 - (y - (south + north) / 2) * scale,
-    }));
+    const points = line.map(({ x, y }) => ({ x: side / 2 + (x - middle.x) * scale, y: side / 2 - (y - middle.y) * scale }));
     let from = points[0];
     points.slice(1).forEach((to, index) => {
       const length = Math.hypot(to.x - from.x, to.y - from.y);
@@ -83,4 +89,23 @@ export function drawLines(lines: TrackPoint[][], side: number): Stroke[] {
     });
   }
   return strokes;
+}
+
+export type Area = { latitude: number; longitude: number; latitudeDelta: number; longitudeDelta: number };
+
+// The part of the world behind a card, so that its streets match the lines that drawLines puts in
+// the square. It depends only on the lines it gets, so hidden ends do not move it.
+export function areaBehind(lines: TrackPoint[][], square: { left: number; top: number; side: number }, card: { width: number; height: number }): Area {
+  const origin = lines[0][0];
+  const middle = extentOf(lines.map((line) => line.map(placeFrom(origin))));
+  const metersPerPoint = Math.max(middle.meters, smallestMap) / square.side;
+  const east = metersPerDegree * Math.cos((origin.latitude * Math.PI) / 180);
+  const x = middle.x + (card.width / 2 - square.left - square.side / 2) * metersPerPoint;
+  const y = middle.y - (card.height / 2 - square.top - square.side / 2) * metersPerPoint;
+  return {
+    latitude: origin.latitude + y / metersPerDegree,
+    longitude: origin.longitude + x / east,
+    latitudeDelta: (card.height * metersPerPoint) / metersPerDegree,
+    longitudeDelta: (card.width * metersPerPoint) / east,
+  };
 }

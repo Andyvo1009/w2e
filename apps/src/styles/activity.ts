@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native';
 
 import { palette, radius, size, spacing } from './tokens';
 
-// Canva: Walk & Earn Vietnam — Mobile UI, page 7.
+// Canva: Dibo — Mobile UI, page 7.
 export const dashboardStyles = StyleSheet.create({
   hero: { justifyContent: 'flex-end', backgroundColor: palette.ink },
   heroImage: { ...StyleSheet.absoluteFill },
@@ -23,6 +23,7 @@ export const dashboardStyles = StyleSheet.create({
   rewardHeader: { flexDirection: 'row', gap: spacing.md },
 });
 
+// Pages 17 and 18.
 export const streakStyles = StyleSheet.create({
   week: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
   day: { flex: 1, maxWidth: 40, alignItems: 'center', gap: spacing.sm },
@@ -37,10 +38,10 @@ export const streakStyles = StyleSheet.create({
     backgroundColor: palette.fill,
   },
   today: { borderColor: palette.accent, backgroundColor: palette.surface },
-  reached: { borderColor: palette.accent, backgroundColor: palette.accent },
+  reached: { borderColor: palette.reached, backgroundColor: palette.reached },
 });
 
-// The step goal picker on pages 4 and 22.
+// The step goal picker on pages 4 and 26.
 export const goalStyles = StyleSheet.create({
   picker: { gap: spacing.lg },
   amount: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
