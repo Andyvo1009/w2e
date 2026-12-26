@@ -81,12 +81,16 @@ type Summary struct {
 	PointsReceived int32
 	PointsKept     int32
 	PointsRejected int32 // dropped as GPS errors; for review, never sent to the app
+	// The stretches faster than anyone can run, which the distance leaves out; for
+	// review, never sent to the app.
+	RideMeters     int32
+	RideSeconds    int32
 	RouteExpiresAt time.Time
 	RouteDeleted   bool // the retention period passed and the route and points are gone
 }
 
 // Recording is a summary with its route as a GeoJSON MultiLineString, one line
-// per segment, which is nil when there is no route.
+// per part, which is nil when there is no route.
 type Recording struct {
 	Summary
 	Route json.RawMessage

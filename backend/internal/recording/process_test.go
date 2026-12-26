@@ -209,6 +209,41 @@ func TestProcess(t *testing.T) {
 		assert.True(t, p.kept[29])
 	})
 
+	t.Run("a ride is left out and splits the line", func(t *testing.T) {
+		// 10 fixes walked, 12 ridden at 15 m/s, and 10 walked, 3 seconds apart.
+		meters := slices.Concat(steps(10, 0, 4.2), steps(12, 82.8, 45), steps(10, 582, 4.2))
+		p := process(fixes(0, 5, meters...))
+		assert.InDelta(t, 75, p.meters, 8)
+		assert.Len(t, p.route, 2)
+		assert.Equal(t, 1, p.route[0][0].Segment)
+		assert.Equal(t, 2, p.route[1][0].Segment)
+		assert.InDelta(t, 540, p.ridden.meters, 1)
+		assert.Equal(t, 36*time.Second, p.ridden.duration)
+		assert.Zero(t, p.rejected, "a ride is no GPS error")
+		assert.Less(t, p.movingSeconds, 60)
+	})
+
+	t.Run("a gap crossed by riding is left out", func(t *testing.T) {
+		for _, c := range []struct {
+			speed float64 // meters a second across 90 seconds without a signal
+			lines int
+			want  float64
+		}{{13, 2, 160}, {8, 2, 160}, {5, 1, 610}} {
+			points := slices.Concat(fixes(0, 5, steps(20, 0, 4.2)...), fixes(147, 5, steps(20, 79.8+90*c.speed, 4.2)...))
+			p := process(points)
+			assert.Len(t, p.route, c.lines, "%v m/s", c.speed)
+			assert.InDelta(t, c.want, p.meters, 35, "%v m/s", c.speed)
+			assert.Zero(t, p.ridden, "a lost signal is no evidence")
+		}
+	})
+
+	t.Run("jumps are no ride", func(t *testing.T) {
+		points := walk(30)
+		points[10].Longitude += 0.01
+		points[12].Longitude -= 0.01
+		assert.Zero(t, process(points).ridden)
+	})
+
 	t.Run("quality", func(t *testing.T) {
 		assert.Equal(t, QualityNone, process(nil).quality)
 		assert.Equal(t, QualityNone, process(walk(1)).quality)

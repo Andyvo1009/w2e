@@ -31,7 +31,7 @@ export async function loadTrack({ id, recordedMs, saved }: Recording): Promise<T
 
 // The server does not say where the signal was lost.
 function trackOfCopy({ meters, lines }: SavedCopy): Track {
-  return { meters, gapMeters: 0, lines, latest: null, last: null, withoutSignalMs: 0 };
+  return { meters, gapMeters: 0, lines, latest: null, tooFast: false, last: null, withoutSignalMs: 0 };
 }
 
 function trackOf(points: TrackPoint[], recordedMs: number): Track {

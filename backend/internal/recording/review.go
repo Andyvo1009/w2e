@@ -27,6 +27,7 @@ const (
 // noise alone.
 const (
 	minSpeedMoving = 60 * time.Second // moving time before speed is judged
+	minRideSeconds = 30               // seconds of riding before it is judged
 	minErrorPoints = 20               // points before the share of errors is judged
 	minDayDistance = 500              // meters recorded on a day before it is judged
 	// reviewWindow is how far back the hourly review looks, by upload time for a
@@ -53,7 +54,9 @@ func dayEnd(day time.Time) time.Time {
 // Signals are what the GPS review measures on one recording. A nil value was not
 // judged because the recording is too short.
 type Signals struct {
-	Speed         *float64 // average moving speed, meters a second
+	// Speed is the average moving speed in meters a second, or the average speed of the
+	// stretches ridden faster than anyone can run when there are any.
+	Speed         *float64
 	TooFast       bool
 	RejectedShare *float64 // share of points dropped as GPS errors
 	TooManyErrors bool
@@ -69,6 +72,11 @@ func RecordingSignals(s Summary) Signals {
 			limit = MaxRunSpeed
 		}
 		signals.Speed, signals.TooFast = &speed, speed > limit
+	}
+	// The distance leaves out rides, so the average moving speed does not show them.
+	if s.RideSeconds >= minRideSeconds {
+		speed := float64(s.RideMeters) / float64(s.RideSeconds)
+		signals.Speed, signals.TooFast = &speed, true
 	}
 	if s.PointsReceived >= minErrorPoints {
 		share := float64(s.PointsRejected) / float64(s.PointsReceived)

@@ -28,7 +28,7 @@ import { activityName, activityStatus, activityTitle, formatDistance, formatDura
 import { hasMap } from './has-map';
 import { LiveMap } from './live-map';
 import { finishRecording, pauseRecording, resumeRecording, startRecording } from './recorder';
-import { signalName, signalOf, signalText } from './signal';
+import { signalName, signalOf, signalText, tooFastText } from './signal';
 import { Stat } from './stat';
 import { elapsedMs, type Position, type Recording, type RecordingKind, type StartResult } from './types';
 import { useActiveRecording } from './use-active-recording';
@@ -117,6 +117,7 @@ function Active({ recording, startedNear }: { recording: Recording; startedNear:
   const paused = recording.status === 'paused';
   const now = useNow(!paused);
   const status = activityStatus(recording);
+  const signal = signalOf(track?.last ?? startedNear, now);
   const panelBottom = Math.max(bottom, spacing.md);
   const barTop = top + spacing.sm;
   const layout = useReducedMotion() ? undefined : glide;
@@ -125,7 +126,7 @@ function Active({ recording, startedNear }: { recording: Recording; startedNear:
     <View style={recordingStyles.liveScreen}>
       <LiveMap
         lines={track ? linesToLatest(track) : []}
-        place={track?.latest ?? track?.last ?? startedNear}
+        place={(track?.tooFast ? null : track?.latest) ?? track?.last ?? startedNear}
         live={!paused}
         covered={{ top: barTop + size.minTouch, bottom: panelHeight + panelBottom }}
       />
@@ -147,7 +148,7 @@ function Active({ recording, startedNear }: { recording: Recording; startedNear:
             recording={recording}
             elapsed={elapsedMs(recording, now)}
             meters={track?.meters ?? 0}
-            signal={signalText[signalOf(track?.last ?? startedNear, now)]}
+            signal={signal === 'good' && track?.tooFast ? tooFastText : signalText[signal]}
           />
         </ScrollView>
       </Animated.View>

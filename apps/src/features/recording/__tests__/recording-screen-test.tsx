@@ -4,7 +4,7 @@ import { Alert, Linking } from 'react-native';
 import { duration } from '@/styles/tokens';
 import { phone } from '@/testing/fake-recorder';
 import { renderSignedIn } from '@/testing/screen';
-import { walk } from '@/testing/track';
+import { ride, walk } from '@/testing/track';
 
 import { notifyRecordingChanged } from '../recording-changes';
 import { RecordingScreen } from '../recording-screen';
@@ -34,6 +34,19 @@ test('starts a run, and shows its time, distance and pace', async () => {
   expect(await screen.findByText('0,30 km')).toBeOnTheScreen();
   expect(screen.getByText('03:20')).toBeOnTheScreen();
   expect(screen.getByText(/^11:\d\d \/km$/)).toBeOnTheScreen();
+});
+
+test('says that distance is not counted while moving too fast', async () => {
+  await startWalk();
+  const startedAt = phone.active!.startedAt;
+  const points = [...walk({ meters: 30 }), ...ride({ from: 30, meters: 300, since: 20 })];
+  phone.tracks = { 'recording-1': points.map((point) => ({ ...point, recordedAt: point.recordedAt - points[0].recordedAt + startedAt })) };
+  await act(() => jest.advanceTimersByTimeAsync(40_000));
+  await act(async () => notifyRecordingChanged());
+
+  expect(await screen.findByText('Bạn đang di chuyển quá nhanh, quãng đường tạm không được tính.')).toBeOnTheScreen();
+  expect(screen.queryByText('Tín hiệu GPS tốt.')).not.toBeOnTheScreen();
+  expect(screen.getByText('0,03 km')).toBeOnTheScreen();
 });
 
 test('explains a denied permission and does not record', async () => {

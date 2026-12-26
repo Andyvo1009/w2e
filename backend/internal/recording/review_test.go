@@ -1,6 +1,8 @@
 package recording
 
 import (
+	"encoding/json"
+	"slices"
 	"testing"
 	"time"
 
@@ -32,6 +34,14 @@ func TestRecordingSignals(t *testing.T) {
 		"a run at motorbike speed": {
 			summary: Summary{Kind: KindRun, DistanceMeters: 3660, MovingSeconds: 600},
 			speed:   ptr(6.1), tooFast: true,
+		},
+		"a slow walk with a ride": {
+			summary: Summary{Kind: KindWalk, DistanceMeters: 700, MovingSeconds: 500, RideMeters: 450, RideSeconds: 30},
+			speed:   ptr(15), tooFast: true,
+		},
+		"a ride too short to judge": {
+			summary: Summary{Kind: KindWalk, DistanceMeters: 700, MovingSeconds: 500, RideMeters: 435, RideSeconds: 29},
+			speed:   ptr(1.4),
 		},
 		"too short to judge": {
 			summary: Summary{Kind: KindWalk, DistanceMeters: 500, MovingSeconds: 59, PointsReceived: 19, PointsRejected: 19},
@@ -164,6 +174,24 @@ func TestReviewRaisesGPSFlags(t *testing.T) {
 	otherFlags, err := activityService.UserFlags(ctx, other, 10)
 	require.NoError(t, err)
 	assert.Empty(t, otherFlags, "a day is judged only once its steps are final")
+
+	// A ride between two walks is left out of the distance, but still raises a flag.
+	rider := createUser(t, pool)
+	mixed := shift(fixes(0, 5, slices.Concat(steps(30, 0, 4.2), steps(20, 166.8, 45), steps(30, 1026, 4.2))...), recent)
+	mixedSummary, err := service.Save(ctx, rider, upload(mixed, recent))
+	require.NoError(t, err)
+	assert.InDelta(t, 244, mixedSummary.DistanceMeters, 30, "without the 855 m ridden")
+	saved, err := service.Recording(ctx, rider, mixedSummary.ID)
+	require.NoError(t, err)
+	var route struct{ Coordinates [][][]float64 }
+	require.NoError(t, json.Unmarshal(saved.Route, &route))
+	assert.Len(t, route.Coordinates, 2, "the walks are not joined")
+	require.NoError(t, service.Review(ctx))
+	flags, err = activityService.UserFlags(ctx, rider, 10)
+	require.NoError(t, err)
+	require.Len(t, flags, 1)
+	assert.Equal(t, activity.RuleGPSSpeed, flags[0].Rule)
+	assert.InDelta(t, 15, *flags[0].Measured, 0.1)
 
 	// The flag stays when the user deletes the recording.
 	require.NoError(t, service.Delete(ctx, walker, rideSummary.ID))

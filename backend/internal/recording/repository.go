@@ -20,17 +20,17 @@ func NewPostgresRepo(db *pgxpool.Pool) *PostgresRepo {
 
 const summaryColumns = `
 	r.id::text, r.kind, r.started_at, r.ended_at, r.active_seconds, r.moving_seconds, r.distance_meters, r.quality,
-	r.points_received, r.points_kept, r.points_rejected, r.route_expires_at, r.route_deleted_at IS NOT NULL
+	r.points_received, r.points_kept, r.points_rejected, r.ride_meters, r.ride_seconds, r.route_expires_at, r.route_deleted_at IS NOT NULL
 `
 
 func scanSummary(row pgx.CollectableRow) (Summary, error) {
 	var s Summary
 	err := row.Scan(&s.ID, &s.Kind, &s.StartedAt, &s.EndedAt, &s.ActiveSeconds, &s.MovingSeconds, &s.DistanceMeters, &s.Quality,
-		&s.PointsReceived, &s.PointsKept, &s.PointsRejected, &s.RouteExpiresAt, &s.RouteDeleted)
+		&s.PointsReceived, &s.PointsKept, &s.PointsRejected, &s.RideMeters, &s.RideSeconds, &s.RouteExpiresAt, &s.RouteDeleted)
 	return s, err
 }
 
-// save stores the recording, its route of one line per segment and every point, in
+// save stores the recording, its route of one line per part and every point, in
 // one transaction. If the ID is already stored for the user it changes nothing and
 // returns the stored summary; for another user it returns ErrIDConflict. Without the
 // user's consent it returns ErrConsentRequired.
@@ -71,7 +71,7 @@ func (r *PostgresRepo) save(ctx context.Context, userID string, upload Upload, p
 		if err != nil {
 			return err
 		}
-		// One line per segment with a move, never joined across a pause. The distance
+		// One line per part with a move, never joined across a pause or a ride. The distance
 		// is in whole meters, rounded down, so kilometers with two decimals round the
 		// same as in the app, which has the exact distance.
 		rows, err := tx.Query(ctx, `
@@ -85,14 +85,15 @@ func (r *PostgresRepo) save(ctx context.Context, userID string, upload Upload, p
 				SELECT ST_SetSRID(ST_Multi(ST_Collect(line ORDER BY segment)), 4326)::geography AS route FROM lines
 			)
 			INSERT INTO recordings AS r (id, user_id, kind, started_at, ended_at, active_seconds, moving_seconds,
-				distance_meters, quality, points_received, points_kept, points_rejected, route, route_expires_at)
+				distance_meters, quality, points_received, points_kept, points_rejected, ride_meters, ride_seconds, route, route_expires_at)
 			SELECT $1, $2, $3, $4, $5, $14, $6, $16::integer,
-				$7, $8, $11, $15, route.route, $12
+				$7, $8, $11, $15, $17, $18, route.route, $12
 			FROM route
 			ON CONFLICT (id) DO NOTHING
 			RETURNING `+summaryColumns,
 			upload.ID, userID, string(upload.Kind), upload.StartedAt, upload.EndedAt, p.movingSeconds,
-			string(p.quality), n, routeLngs, routeLats, p.keptCount, expiresAt, routeSegments, activeSeconds, p.rejected, int32(p.meters))
+			string(p.quality), n, routeLngs, routeLats, p.keptCount, expiresAt, routeSegments, activeSeconds, p.rejected, int32(p.meters),
+			int32(p.ridden.meters), int32(p.ridden.duration/time.Second))
 		if err != nil {
 			return err
 		}
@@ -186,7 +187,7 @@ func (r *PostgresRepo) recording(ctx context.Context, userID, id string) (Record
 		var rec Recording
 		var route *string
 		err := row.Scan(&rec.ID, &rec.Kind, &rec.StartedAt, &rec.EndedAt, &rec.ActiveSeconds, &rec.MovingSeconds, &rec.DistanceMeters, &rec.Quality,
-			&rec.PointsReceived, &rec.PointsKept, &rec.PointsRejected, &rec.RouteExpiresAt, &rec.RouteDeleted, &route)
+			&rec.PointsReceived, &rec.PointsKept, &rec.PointsRejected, &rec.RideMeters, &rec.RideSeconds, &rec.RouteExpiresAt, &rec.RouteDeleted, &route)
 		if route != nil {
 			rec.Route = []byte(*route)
 		}
@@ -226,7 +227,7 @@ func (r *PostgresRepo) recent(ctx context.Context, since time.Time, limit int) (
 		var u userRecording
 		s := &u.Summary
 		err := row.Scan(&s.ID, &s.Kind, &s.StartedAt, &s.EndedAt, &s.ActiveSeconds, &s.MovingSeconds, &s.DistanceMeters, &s.Quality,
-			&s.PointsReceived, &s.PointsKept, &s.PointsRejected, &s.RouteExpiresAt, &s.RouteDeleted, &u.UserID)
+			&s.PointsReceived, &s.PointsKept, &s.PointsRejected, &s.RideMeters, &s.RideSeconds, &s.RouteExpiresAt, &s.RouteDeleted, &u.UserID)
 		return u, err
 	})
 }

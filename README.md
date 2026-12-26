@@ -513,15 +513,15 @@ for review, never hold points on their own, and most users never record:
 
 | Rule | Broken when |
 | --- | --- |
-| `gps_speed` | A recording's average moving speed (distance over moving time) is over 3 m/s for a walk or 6 m/s for a run. Judged after 60 seconds of moving. |
+| `gps_speed` | A recording's average moving speed (distance over moving time) is over 3 m/s for a walk or 6 m/s for a run, judged after 60 seconds of moving, or it has at least 30 seconds of riding: stretches over 12 m/s, which its distance leaves out. |
 | `gps_errors` | Over 30% of a recording's points were dropped as GPS errors: inaccurate fixes and impossible jumps, not standing still. Judged from 20 points. |
 | `gps_distance` | A day's recorded distance is over 1.5 m per step of that day. Judged from 500 m, on days with steps, once the day is over and the phone has synced its steps since. |
 
 The review covers recordings uploaded in the last 7 days and days in the last 7
 days. A GPS flag stores the day's steps when it was raised, and `measured`: meters a
-second, the share rejected, or meters a step. `gps_speed` and `gps_errors` also
-store `recording_id`, which becomes `null` if the user deletes the recording. The
-operator's user page shows the latest recordings and days with these values.
+second (of the riding, if there was any), the share rejected, or meters a step.
+`gps_speed` and `gps_errors` also store `recording_id`, which becomes `null` if the
+user deletes the recording. The operator's user page shows the latest recordings and days with these values.
 
 Operators can also use these endpoints under `/api/v1/admin`:
 
@@ -1097,6 +1097,14 @@ Go tests compare the server with the app's results for the same tracks.
   and jumps faster than 12 m/s from the last good fix. When rejected jumps agree with each
   other and outnumber the fixes kept so far in the segment, as after a wrong first fix, the
   earlier fixes are dropped instead.
+- Riding is left out: at least 10 seconds and 3 moves in which most moves, and the way from
+  the first fix to the last, are faster than 12 m/s, without going back and forth as GPS
+  jumps do. The route starts a new line after it, so the distance ridden never counts. These
+  fixes are not GPS errors. The app tells the user that distance is not counted while they
+  move this fast.
+- A gap in the signal of over 30 seconds that was crossed faster than 6 m/s on average, as when
+  riding through a tunnel, starts a new line too and adds no distance. It raises no flag. A
+  slower gap is joined with a straight line.
 - It evens out the jitter between the remaining fixes with a light Kalman filter.
 - With an accuracy of 30 m or better, the phone's speed decides whether the user moves: below
   0.5 m/s adds nothing, and a move counts from 3 m. Without a reliable speed, a move counts
@@ -1105,7 +1113,8 @@ Go tests compare the server with the app's results for the same tracks.
 - A gap between kept points counts as a stop in `moving_seconds` when it is over 30 seconds
   and slower than 0.5 m/s.
 
-These rules only shape the route; they never change points or flags.
+These rules only shape the route and never change points. Riding also raises the `gps_speed`
+flag for review.
 
 ```json
 {
@@ -1133,8 +1142,8 @@ is `stored`, `none` (no route) or `deleted`. `duration_seconds` runs from `start
 
 `GET /api/v1/recordings` lists recordings newest first, with `limit` 1 to 50 (default
 20) and `cursor` from `next_cursor`. `GET /api/v1/recordings/{id}` adds `route`, a
-GeoJSON `MultiLineString` with one line per segment with a move, longitude first, or
-`null`.
+GeoJSON `MultiLineString` with one line per segment with a move, or more when the user rode
+in between, longitude first, or `null`.
 `DELETE /api/v1/recordings/{id}` deletes the recording, its route and its points, and
 returns 204. Another account's recording returns 404 `recording_not_found`; an `id` used
 by another account returns 409 `idempotency_conflict`.
