@@ -51,7 +51,15 @@ export const recorder = {
     notifyRecordingChanged();
     return 'started' as const;
   },
-  finishRecording: async () => null,
+  finishRecording: async () => {
+    const recording = await read(phone.active);
+    if (!recording) return null;
+    const finished = { ...recording, status: 'finished' as const };
+    phone.active = null;
+    phone.finished = [finished, ...phone.finished];
+    notifyRecordingChanged();
+    return finished;
+  },
   checkRecordingAccess: async () => undefined,
   watchPosition: async (onChange: (position: Position) => void) => {
     if (!phone.position) return null;

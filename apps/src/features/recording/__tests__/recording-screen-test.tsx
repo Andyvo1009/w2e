@@ -1,6 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { Linking } from 'react-native';
+import { Alert, Linking } from 'react-native';
 
+import { duration } from '@/styles/tokens';
 import { phone } from '@/testing/fake-recorder';
 import { renderSignedIn } from '@/testing/screen';
 import { walk } from '@/testing/track';
@@ -10,7 +11,13 @@ import { RecordingScreen } from '../recording-screen';
 
 jest.mock('../live-map', () => ({ LiveMap: () => null }));
 
-const render = () => renderSignedIn(RecordingScreen);
+const render = () => renderSignedIn(RecordingScreen, ['activities/[id]']);
+
+async function startWalk() {
+  await render();
+  await fireEvent.press(await screen.findByText('Bắt đầu'));
+  return screen.findByRole('button', { name: 'Kết thúc' });
+}
 
 test('starts a run, and shows its time, distance and pace', async () => {
   await render();
@@ -58,6 +65,41 @@ test('shows a paused recording that was interrupted', async () => {
   expect(await screen.findByText('Bản ghi đã bị gián đoạn')).toBeOnTheScreen();
   expect(screen.getByText('05:12')).toBeOnTheScreen();
   expect(screen.getByText('Ghi tiếp')).toBeOnTheScreen();
+});
+
+test('finishes the recording when the button is held', async () => {
+  const ask = jest.spyOn(Alert, 'alert');
+  await fireEvent(await startWalk(), 'longPress');
+  await act(() => jest.advanceTimersByTimeAsync(duration.hold));
+
+  expect(screen).toHavePathname('/activities/recording-1');
+  expect(phone.finished).toHaveLength(1);
+  expect(ask).not.toHaveBeenCalled();
+});
+
+test('asks before finishing after a short press', async () => {
+  const ask = jest.spyOn(Alert, 'alert').mockImplementation();
+  await fireEvent.press(await startWalk());
+  expect(phone.active).not.toBeNull();
+
+  const choices = ask.mock.calls[0][2]!;
+  expect(choices.map(({ text }) => text)).toEqual(['Ghi tiếp', 'Kết thúc']);
+  await act(async () => choices[1].onPress!());
+  expect(screen).toHavePathname('/activities/recording-1');
+});
+
+test('keeps recording and can be held again when finishing fails', async () => {
+  const button = await startWalk();
+  phone.broken = true;
+  await fireEvent(button, 'longPress');
+  await act(() => jest.advanceTimersByTimeAsync(duration.hold));
+
+  expect(await screen.findByText('Chưa thể thực hiện. Hãy thử lại.')).toBeOnTheScreen();
+  expect(phone.active).not.toBeNull();
+  phone.broken = false;
+  await fireEvent(screen.getByRole('button', { name: 'Kết thúc' }), 'longPress');
+  await act(() => jest.advanceTimersByTimeAsync(duration.hold));
+  expect(screen).toHavePathname('/activities/recording-1');
 });
 
 test('can try again when the recording cannot be read', async () => {

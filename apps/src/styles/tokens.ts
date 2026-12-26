@@ -45,8 +45,8 @@ export const size = {
   rulerStep: 14,
 } as const;
 
-// Milliseconds.
-export const duration = { fade: 150, move: 250, sheet: 260, fill: 600 } as const;
+// Milliseconds. A press longer than `press` becomes a hold, which acts after another `hold`.
+export const duration = { fade: 150, press: 200, move: 250, sheet: 260, fill: 600, hold: 800 } as const;
 
 const weight = { regular: '400', semibold: '600', bold: '700' } as const;
 

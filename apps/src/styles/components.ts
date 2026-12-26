@@ -62,6 +62,14 @@ export const controlStyles = StyleSheet.create({
   },
 });
 
+// The part of a held button that is already filled.
+export const holdStyles = StyleSheet.create({
+  button: { overflow: 'hidden' },
+  // Reaches the edges of the button, because a percentage width leaves out its padding.
+  fillArea: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
+  fill: { height: '100%', backgroundColor: palette.scrim },
+});
+
 export const segmentStyles = StyleSheet.create({
   track: { flexDirection: 'row', padding: spacing.xs, borderRadius: radius.pill, backgroundColor: palette.fill },
   option: {
