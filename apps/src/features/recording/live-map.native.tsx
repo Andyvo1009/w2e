@@ -12,6 +12,7 @@ import { palette, size, spacing } from '@/styles/tokens';
 import { hasMap } from './has-map';
 import type { LiveMapProps } from './live-map';
 import { RouteLines } from './route-lines';
+import { streetsOnly } from './streets-only';
 
 // About 400 meters, enough to recognize the streets around the user.
 const span = 0.004;
@@ -58,6 +59,7 @@ function MovingMap({ lines, place, live, covered }: LiveMapProps) {
           right: 0,
         }}
         onPanDrag={() => setFollowing(false)}
+        {...streetsOnly}
         pitchEnabled={false}
         rotateEnabled={false}
         // Location is off while paused, so the last recorded place is marked instead.

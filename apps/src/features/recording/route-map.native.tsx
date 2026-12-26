@@ -7,6 +7,7 @@ import { hasMap } from './has-map';
 import { NoRouteMap } from './no-route-map';
 import { RouteLines } from './route-lines';
 import type { RouteMapProps } from './route-map';
+import { streetsOnly } from './streets-only';
 import type { TrackPoint } from './types';
 
 // About 300 meters, so a short route is not zoomed in to a few houses.
@@ -25,6 +26,7 @@ function FinishedMap({ lines, label }: RouteMapProps) {
     <View accessible accessibilityRole="image" accessibilityLabel={label} style={recordingStyles.map}>
       <MapView
         initialRegion={regionOf(lines)}
+        {...streetsOnly}
         pitchEnabled={false}
         rotateEnabled={false}
         // Android adds its own buttons unless they are turned off.
