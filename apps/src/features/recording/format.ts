@@ -1,11 +1,7 @@
-import type { Recording, RecordingKind } from './types';
+import type { Recording } from './types';
 
-export const activityName: Record<RecordingKind, string> = { walk: 'buổi đi bộ', run: 'buổi chạy bộ' };
-export const activityTitle: Record<RecordingKind, string> = { walk: 'Đi bộ', run: 'Chạy bộ' };
-
-// For example "Đang ghi buổi đi bộ".
-export function activityStatus({ status, kind }: Pick<Recording, 'status' | 'kind'>) {
-  return `${status === 'paused' ? 'Đang tạm dừng' : 'Đang ghi'} ${activityName[kind]}`;
+export function activityStatus(status: Recording['status']) {
+  return `${status === 'paused' ? 'Đang tạm dừng' : 'Đang ghi'} buổi tập`;
 }
 
 const dateTime = new Intl.DateTimeFormat('vi-VN', {
@@ -83,6 +79,21 @@ const shortestForPace = 100;
 // Milliseconds per kilometer, or null when the distance is too short to tell.
 export function paceOf(ms: number, meters: number) {
   return meters < shortestForPace ? null : ms / (meters / 1000);
+}
+
+// Milliseconds per kilometer at 2 m/s, where most people start to run. The server labels recordings by
+// the same rule: see kindOf in backend/internal/recording/model.go.
+const slowestRun = 500_000;
+
+// Null when the pace is not known.
+export function kindOf(pace: number | null) {
+  if (pace === null) return null;
+  return pace < slowestRun ? 'run' : 'walk';
+}
+
+export function activityTitle(pace: number | null) {
+  const kind = kindOf(pace);
+  return kind === null ? 'Buổi tập' : kind === 'run' ? 'Chạy bộ' : 'Đi bộ';
 }
 
 export function formatPace(pace: number) {

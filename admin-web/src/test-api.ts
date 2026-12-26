@@ -121,7 +121,7 @@ export const walker: User = {
   ],
   more_redemptions: false,
   gps: {
-    limits: { walk_speed_mps: 3, run_speed_mps: 6, rejected_share: 0.3, meters_per_step: 1.5 },
+    limits: { speed_mps: 6, rejected_share: 0.3, meters_per_step: 1.5 },
     recordings: [],
     more_recordings: false,
     days: [],

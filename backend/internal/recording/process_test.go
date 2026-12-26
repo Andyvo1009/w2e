@@ -371,15 +371,14 @@ func TestProcessDistance(t *testing.T) {
 func TestValidate(t *testing.T) {
 	service := &Service{now: func() time.Time { return start.Add(2 * time.Hour) }}
 	valid := func() Upload {
-		return Upload{ID: "00000000-0000-4000-8000-000000000001", Kind: KindWalk, StartedAt: start, EndedAt: start.Add(time.Hour), Points: walk(3)}
+		return Upload{ID: "00000000-0000-4000-8000-000000000001", StartedAt: start, EndedAt: start.Add(time.Hour), Points: walk(3)}
 	}
 	require.NoError(t, service.validate(valid()))
-	require.NoError(t, service.validate(Upload{ID: valid().ID, Kind: KindRun, StartedAt: start, EndedAt: start.Add(time.Minute)}), "a recording may have no points")
+	require.NoError(t, service.validate(Upload{ID: valid().ID, StartedAt: start, EndedAt: start.Add(time.Minute)}), "a recording may have no points")
 
 	nan, negative := math.NaN(), -1.0
 	for name, change := range map[string]func(*Upload){
 		"bad id":             func(u *Upload) { u.ID = "walk-1" },
-		"bad kind":           func(u *Upload) { u.Kind = "cycle" },
 		"ends before start":  func(u *Upload) { u.EndedAt = u.StartedAt },
 		"longer than a day":  func(u *Upload) { u.EndedAt = u.StartedAt.Add(25 * time.Hour) },
 		"ends in the future": func(u *Upload) { u.StartedAt, u.EndedAt = start.Add(2*time.Hour), start.Add(3*time.Hour) },

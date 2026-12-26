@@ -13,7 +13,6 @@ import { HoldButton } from '@/components/hold-button';
 import { Loading } from '@/components/loading';
 import { Message } from '@/components/message';
 import { CrossFade, glide } from '@/components/motion';
-import { Segmented } from '@/components/segmented';
 import { ThemedText } from '@/components/themed-text';
 import { useReducedMotion } from '@/components/use-reduced-motion';
 import { useAuth } from '@/features/auth/session-context';
@@ -24,21 +23,16 @@ import { size, spacing } from '@/styles/tokens';
 
 import { ProblemMessage, useAction } from './controls';
 import { linesToLatest } from './distance';
-import { activityName, activityStatus, activityTitle, formatDistance, formatDuration, formatPace, paceOf, spokenDuration, spokenPace } from './format';
+import { activityStatus, formatDistance, formatDuration, formatPace, paceOf, spokenDuration, spokenPace } from './format';
 import { hasMap } from './has-map';
 import { LiveMap } from './live-map';
 import { finishRecording, pauseRecording, resumeRecording, startRecording } from './recorder';
 import { signalName, signalOf, signalText, tooFastText } from './signal';
 import { Stat } from './stat';
-import { elapsedMs, type Position, type Recording, type RecordingKind, type StartResult } from './types';
+import { elapsedMs, type Position, type Recording, type StartResult } from './types';
 import { useActiveRecording } from './use-active-recording';
 import { useTrack } from './use-track';
 import { useWarmUp } from './use-warm-up';
-
-const kinds: { value: RecordingKind; label: string }[] = [
-  { value: 'walk', label: activityTitle.walk },
-  { value: 'run', label: activityTitle.run },
-];
 
 // Lets the user feel that it worked without looking at the screen.
 async function withTap(action: () => Promise<StartResult | void>) {
@@ -70,13 +64,12 @@ export function RecordingScreen() {
 
 function Start({ searching, position }: { searching: boolean; position: Position | null }) {
   const { session } = useAuth();
-  const [kind, setKind] = useState<RecordingKind>('walk');
   const { busy, problem, run } = useAction();
   const now = useNow(searching);
 
   return (
     <>
-      <Heading title={`Sẵn sàng ${activityTitle[kind].toLocaleLowerCase('vi-VN')}`} subtitle="Vị trí chỉ được lưu từ lúc bạn bấm Bắt đầu đến khi tạm dừng hoặc kết thúc." />
+      <Heading title="Sẵn sàng ghi buổi tập" subtitle="Vị trí chỉ được lưu từ lúc bạn bấm Bắt đầu đến khi tạm dừng hoặc kết thúc." />
       {hasMap && (
         <View style={recordingStyles.map}>
           {searching ? (
@@ -90,7 +83,6 @@ function Start({ searching, position }: { searching: boolean; position: Position
           )}
         </View>
       )}
-      <Segmented options={kinds} selected={kind} onSelect={setKind} />
       <View>
         <Fact label="Tín hiệu GPS" value={searching ? signalName[signalOf(position, now)] : 'Chưa bật'} />
         <Fact label="Khi khóa màn hình" value="Vẫn ghi tiếp" />
@@ -101,7 +93,7 @@ function Start({ searching, position }: { searching: boolean; position: Position
         <Button
           busy={busy}
           label={busy ? 'Đang bắt đầu…' : 'Bắt đầu'}
-          onPress={() => void run(async () => session ? withTap(() => startRecording(session.user.id, kind)) : undefined)}
+          onPress={() => void run(async () => session ? withTap(() => startRecording(session.user.id)) : undefined)}
         />
       </View>
     </>
@@ -116,7 +108,7 @@ function Active({ recording, startedNear }: { recording: Recording; startedNear:
   const track = state.status === 'ready' ? state.track : null;
   const paused = recording.status === 'paused';
   const now = useNow(!paused);
-  const status = activityStatus(recording);
+  const status = activityStatus(recording.status);
   const signal = signalOf(track?.last ?? startedNear, now);
   const panelBottom = Math.max(bottom, spacing.md);
   const barTop = top + spacing.sm;
@@ -175,7 +167,7 @@ function Controls({ recording, elapsed, meters, signal }: { recording: Recording
   };
 
   const confirmFinish = () => Alert.alert(
-    `Kết thúc ${activityName[recording.kind]}?`,
+    'Kết thúc buổi tập?',
     'Bạn không thể ghi tiếp sau khi kết thúc.',
     [
       { text: 'Ghi tiếp', style: 'cancel' },

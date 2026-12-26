@@ -1,6 +1,6 @@
 import { deleteSavedCopy } from './api';
 import { notifyRecordingChanged } from './recording-changes';
-import type { Position, Recording, RecordingKind, StartResult, TrackPoint } from './types';
+import type { Position, Recording, StartResult, TrackPoint } from './types';
 
 // Web cannot record. iOS and Android use recorder.native.ts, which exports the same functions.
 
@@ -20,9 +20,8 @@ export async function readTrack(id: string, after?: number): Promise<TrackPoint[
   return [];
 }
 
-export async function startRecording(userID: string, kind: RecordingKind): Promise<StartResult> {
+export async function startRecording(userID: string): Promise<StartResult> {
   void userID;
-  void kind;
   return 'unavailable';
 }
 

@@ -91,7 +91,7 @@ func (r *PostgresRepo) save(ctx context.Context, userID string, upload Upload, p
 			FROM route
 			ON CONFLICT (id) DO NOTHING
 			RETURNING `+summaryColumns,
-			upload.ID, userID, string(upload.Kind), upload.StartedAt, upload.EndedAt, p.movingSeconds,
+			upload.ID, userID, string(kindOf(p.meters, activeSeconds)), upload.StartedAt, upload.EndedAt, p.movingSeconds,
 			string(p.quality), n, routeLngs, routeLats, p.keptCount, expiresAt, routeSegments, activeSeconds, p.rejected, int32(p.meters),
 			int32(p.ridden.meters), int32(p.ridden.duration/time.Second))
 		if err != nil {

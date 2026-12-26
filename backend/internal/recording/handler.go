@@ -57,9 +57,10 @@ type pointRequest struct {
 
 type uploadRequest struct {
 	ID        string    `json:"id"`
-	Kind      Kind      `json:"kind"`
 	StartedAt time.Time `json:"started_at"`
 	EndedAt   time.Time `json:"ended_at"`
+	// Kind is ignored. Older apps let the user choose it and still send it.
+	Kind json.RawMessage `json:"kind"`
 	// ActiveSeconds is the app's timer, pauses left out; omitted means from the points.
 	ActiveSeconds *int           `json:"active_seconds"`
 	Points        []pointRequest `json:"points"`
@@ -97,7 +98,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		httpjson.WriteError(w, http.StatusBadRequest, "invalid_request")
 		return
 	}
-	upload := Upload{ID: request.ID, Kind: request.Kind, StartedAt: request.StartedAt, EndedAt: request.EndedAt, ActiveSeconds: request.ActiveSeconds}
+	upload := Upload{ID: request.ID, StartedAt: request.StartedAt, EndedAt: request.EndedAt, ActiveSeconds: request.ActiveSeconds}
 	for _, p := range request.Points {
 		if p.RecordedAt.IsZero() || p.Latitude == nil || p.Longitude == nil || p.AccuracyMeters == nil {
 			httpjson.WriteError(w, http.StatusBadRequest, "invalid_request")

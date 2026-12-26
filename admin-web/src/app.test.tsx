@@ -323,7 +323,7 @@ test('GPS evidence shows its limits and what broke them', async () => {
   expect((await screen.findByText('Quá nhanh')).className).toBe('status flagged');
   expect(screen.getByText('Chờ xem xét').className).toBe('status flagged');
   expect(screen.getByText('Chưa đủ dữ liệu')).toBeTruthy(); // a day without steps is not judged
-  expect(screen.getByText(/đi bộ nhanh hơn 10,8 km\/h, chạy nhanh hơn 21,6 km\/h, hơn 30%/)).toBeTruthy();
+  expect(screen.getByText(/khi nhanh hơn 21,6 km\/h, hơn 30%/)).toBeTruthy();
   expect(screen.getAllByText(/35,6 km\/h/)).toHaveLength(2);
   expect(screen.getByText('Chưa đồng bộ')).toBeTruthy();
 });

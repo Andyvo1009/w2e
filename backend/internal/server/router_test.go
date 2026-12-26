@@ -147,14 +147,17 @@ func TestStepSyncRequiresSessionAndSavesOwnSteps(t *testing.T) {
 	call(http.MethodGet, "/api/v1/vouchers", "", walker, http.StatusOK)
 	assert.JSONEq(t, `{"recordings":[],"next_cursor":null}`, call(http.MethodGet, "/api/v1/recordings", "", walker, http.StatusOK))
 	const recordingConsentPath = "/api/v1/me/recording-consent"
-	recordingBody := fmt.Sprintf(`{"id":%q,"kind":"walk","started_at":%q,"ended_at":%q,"active_seconds":50,"points":[]}`,
+	// Older apps still send the kind the user chose.
+	recordingBody := fmt.Sprintf(`{"id":%q,"kind":"run","started_at":%q,"ended_at":%q,"active_seconds":50,"points":[]}`,
 		uuid.New().String(), now.Add(-2*time.Minute).Format(time.RFC3339Nano), now.Add(-time.Minute).Format(time.RFC3339Nano))
 	assert.JSONEq(t, `{"status":"not_set","policy_version":null,"updated_at":null}`, call(http.MethodGet, recordingConsentPath, "", walker, http.StatusOK))
 	assert.JSONEq(t, `{"code":"consent_required"}`, call(http.MethodPost, "/api/v1/recordings", recordingBody, walker, http.StatusForbidden))
 	assert.JSONEq(t, `{"code":"invalid_request"}`, call(http.MethodPut, recordingConsentPath, `{}`, walker, http.StatusBadRequest))
 	assert.JSONEq(t, `{"code":"invalid_consent_version"}`, call(http.MethodPut, recordingConsentPath, `{"granted":true}`, walker, http.StatusBadRequest))
 	call(http.MethodPut, recordingConsentPath, `{"granted":true,"policy_version":1}`, walker, http.StatusOK)
-	assert.Contains(t, call(http.MethodPost, "/api/v1/recordings", recordingBody, walker, http.StatusOK), `"active_seconds":50`)
+	saved := call(http.MethodPost, "/api/v1/recordings", recordingBody, walker, http.StatusOK)
+	assert.Contains(t, saved, `"active_seconds":50`)
+	assert.Contains(t, saved, `"kind":"walk"`, "the server decides the kind")
 	call(http.MethodPost, "/api/v1/recordings", recordingBody, other, http.StatusForbidden)
 	var activeToday bool
 	require.NoError(t, pool.QueryRow(t.Context(), `

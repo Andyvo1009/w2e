@@ -35,9 +35,8 @@ function contentOf(recording: StoredRecording, points: TrackPoint[], now: number
 
   return {
     recordingID: recording.id,
-    kind: recording.kind,
     state: weakAt === null ? 'paused' : weak ? 'weak' : 'recording',
-    title: activityStatus(recording),
+    title: activityStatus(recording.status),
     timerStart: segmentStartedAt === null ? null : now - elapsed,
     elapsed: formatDuration(elapsed),
     spokenElapsed: spokenDuration(elapsed),

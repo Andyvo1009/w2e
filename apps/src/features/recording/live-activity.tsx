@@ -17,7 +17,7 @@ function RecordingActivity(props: LiveActivityProps, { isStale }: LiveActivityEn
   'widget';
   const paused = props.state === 'paused';
   const weak = !paused && (props.state === 'weak' || isStale === true);
-  const symbol = paused ? 'pause.fill' : weak ? 'location.slash.fill' : props.kind === 'run' ? 'figure.run' : 'figure.walk';
+  const symbol = paused ? 'pause.fill' : weak ? 'location.slash.fill' : 'figure.walk';
   const secondary = foregroundStyle({ type: 'hierarchical', style: 'secondary' });
   const value = [font({ textStyle: 'title2', weight: 'semibold' }), monospacedDigit(), lineLimit(1), minimumScaleFactor(0.6)];
 

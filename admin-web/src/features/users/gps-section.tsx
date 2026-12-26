@@ -27,9 +27,8 @@ export function GPSSection({ gps: { limits, recordings, more_recordings: more, d
       <h2>Dấu hiệu GPS</h2>
       <p className="muted">
         Từ các buổi đi bộ, chạy bộ người dùng tự bật ghi, nên nhiều người không có. Đây chỉ là bằng chứng để xem xét và không tự
-        thay đổi điểm. Được đánh dấu khi đi bộ nhanh hơn {formatSpeed(limits.walk_speed_mps)}, chạy nhanh hơn{' '}
-        {formatSpeed(limits.run_speed_mps)}, hơn {formatShare(limits.rejected_share)} điểm GPS bị loại vì lỗi, hoặc quãng đường
-        ghi trong ngày dài hơn {formatPerStep(limits.meters_per_step)}.
+        thay đổi điểm. Được đánh dấu khi nhanh hơn {formatSpeed(limits.speed_mps)}, hơn {formatShare(limits.rejected_share)}{' '}
+        điểm GPS bị loại vì lỗi, hoặc quãng đường ghi trong ngày dài hơn {formatPerStep(limits.meters_per_step)}.
       </p>
       {recordings.length > 0 ? (
         <>

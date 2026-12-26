@@ -19,11 +19,9 @@ async function startWalk() {
   return screen.findByRole('button', { name: 'Kết thúc' });
 }
 
-test('starts a run, and shows its time, distance and pace', async () => {
-  await render();
-  await fireEvent.press(await screen.findByText('Chạy bộ'));
-  await fireEvent.press(screen.getByText('Bắt đầu'));
-  expect(await screen.findByText('Đang ghi buổi chạy bộ')).toBeOnTheScreen();
+test('starts a recording, and shows its time, distance and pace', async () => {
+  await startWalk();
+  expect(await screen.findByText('Đang ghi buổi tập')).toBeOnTheScreen();
   expect(screen.getByText('0,00 km')).toBeOnTheScreen();
 
   // 300 meters in the 200 seconds since the start.
@@ -71,7 +69,7 @@ test('opens the settings when only they can give access', async () => {
 
 test('shows a paused recording that was interrupted', async () => {
   phone.active = {
-    id: 'recording-1', kind: 'walk', status: 'paused', interrupted: true, startedAt: Date.now() - 900_000, recordedMs: 312_000, segmentStartedAt: null, upload: 'kept',
+    id: 'recording-1', status: 'paused', interrupted: true, startedAt: Date.now() - 900_000, recordedMs: 312_000, segmentStartedAt: null, upload: 'kept',
   };
   await render();
 

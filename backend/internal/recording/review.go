@@ -12,9 +12,9 @@ import (
 // flags put points on hold only together with a step jump; see earning.Suspicious.
 const (
 	// Average moving speed, distance over moving time, so one GPS spike does not
-	// count. Faster than almost anyone on foot, slower than a motorbike.
-	MaxWalkSpeed = 3.0 // meters a second, about 11 km/h
-	MaxRunSpeed  = 6.0 // meters a second, about 22 km/h
+	// count. Faster than almost anyone on foot, slower than a motorbike. One limit for
+	// walks and runs since 27 December 2026, because nothing proves which one it was.
+	MaxSpeed = 6.0 // meters a second, about 22 km/h
 	// The share of a recording's points dropped as GPS errors. Route quality is
 	// poor from the same share.
 	MaxRejectedShare = 0.3
@@ -67,11 +67,7 @@ func RecordingSignals(s Summary) Signals {
 	var signals Signals
 	if time.Duration(s.MovingSeconds)*time.Second >= minSpeedMoving {
 		speed := float64(s.DistanceMeters) / float64(s.MovingSeconds)
-		limit := MaxWalkSpeed
-		if s.Kind == KindRun {
-			limit = MaxRunSpeed
-		}
-		signals.Speed, signals.TooFast = &speed, speed > limit
+		signals.Speed, signals.TooFast = &speed, speed > MaxSpeed
 	}
 	// The distance leaves out rides, so the average moving speed does not show them.
 	if s.RideSeconds >= minRideSeconds {

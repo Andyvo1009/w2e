@@ -20,31 +20,31 @@ func TestRecordingSignals(t *testing.T) {
 		tooManyErrors bool
 	}{
 		"a brisk walk": {
-			summary: Summary{Kind: KindWalk, DistanceMeters: 1740, MovingSeconds: 600, PointsReceived: 200, PointsRejected: 60},
+			summary: Summary{DistanceMeters: 1740, MovingSeconds: 600, PointsReceived: 200, PointsRejected: 60},
 			speed:   ptr(2.9), share: ptr(0.3),
 		},
-		"a walk at motorbike speed": {
-			summary: Summary{Kind: KindWalk, DistanceMeters: 1860, MovingSeconds: 600, PointsReceived: 200, PointsRejected: 62},
-			speed:   ptr(3.1), tooFast: true, share: ptr(0.31), tooManyErrors: true,
+		"many GPS errors": {
+			summary: Summary{DistanceMeters: 1860, MovingSeconds: 600, PointsReceived: 200, PointsRejected: 62},
+			speed:   ptr(3.1), share: ptr(0.31), tooManyErrors: true,
 		},
 		"a fast run": {
-			summary: Summary{Kind: KindRun, DistanceMeters: 3540, MovingSeconds: 600, PointsReceived: 19, PointsRejected: 19},
+			summary: Summary{DistanceMeters: 3540, MovingSeconds: 600, PointsReceived: 19, PointsRejected: 19},
 			speed:   ptr(5.9),
 		},
-		"a run at motorbike speed": {
-			summary: Summary{Kind: KindRun, DistanceMeters: 3660, MovingSeconds: 600},
+		"motorbike speed": {
+			summary: Summary{DistanceMeters: 3660, MovingSeconds: 600},
 			speed:   ptr(6.1), tooFast: true,
 		},
 		"a slow walk with a ride": {
-			summary: Summary{Kind: KindWalk, DistanceMeters: 700, MovingSeconds: 500, RideMeters: 450, RideSeconds: 30},
+			summary: Summary{DistanceMeters: 700, MovingSeconds: 500, RideMeters: 450, RideSeconds: 30},
 			speed:   ptr(15), tooFast: true,
 		},
 		"a ride too short to judge": {
-			summary: Summary{Kind: KindWalk, DistanceMeters: 700, MovingSeconds: 500, RideMeters: 435, RideSeconds: 29},
+			summary: Summary{DistanceMeters: 700, MovingSeconds: 500, RideMeters: 435, RideSeconds: 29},
 			speed:   ptr(1.4),
 		},
 		"too short to judge": {
-			summary: Summary{Kind: KindWalk, DistanceMeters: 500, MovingSeconds: 59, PointsReceived: 19, PointsRejected: 19},
+			summary: Summary{DistanceMeters: 500, MovingSeconds: 59, PointsReceived: 19, PointsRejected: 19},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -55,6 +55,14 @@ func TestRecordingSignals(t *testing.T) {
 			assert.Equal(t, c.tooManyErrors, signals.TooManyErrors)
 		})
 	}
+}
+
+func TestKindOf(t *testing.T) {
+	assert.Equal(t, KindWalk, kindOf(1200, 600), "2 m/s is still a walk")
+	assert.Equal(t, KindRun, kindOf(1201, 600))
+	assert.Equal(t, KindWalk, kindOf(99, 10), "too short to tell")
+	assert.Equal(t, KindRun, kindOf(100, 10))
+	assert.Equal(t, KindWalk, kindOf(0, 0))
 }
 
 func TestDaySignal(t *testing.T) {

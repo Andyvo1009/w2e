@@ -55,7 +55,7 @@ export interface Redemption {
 }
 
 export interface GPSEvidence {
-  limits: { walk_speed_mps: number; run_speed_mps: number; rejected_share: number; meters_per_step: number };
+  limits: { speed_mps: number; rejected_share: number; meters_per_step: number };
   recordings: {
     id: string;
     kind: string;

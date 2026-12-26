@@ -26,12 +26,28 @@ type Consent struct {
 	UpdatedAt     *time.Time `json:"updated_at"`
 }
 
+// Kind is a label for people to read. The average speed decides it, so it never
+// loosens a review limit.
 type Kind string
 
 const (
 	KindWalk Kind = "walk"
 	KindRun  Kind = "run"
 )
+
+// The app labels recordings by the same rule: see kindOf in
+// apps/src/features/recording/format.ts.
+const (
+	runSpeed      = 2.0   // meters a second, about 7 km/h, where most people start to run
+	minKindMeters = 100.0 // a shorter distance is mostly GPS error
+)
+
+func kindOf(meters float64, activeSeconds int) Kind {
+	if meters >= minKindMeters && meters > runSpeed*float64(activeSeconds) {
+		return KindRun
+	}
+	return KindWalk
+}
 
 // Quality says how well the kept points describe the route.
 type Quality string
@@ -59,7 +75,6 @@ type Point struct {
 // Upload is a finished recording as the app sends it.
 type Upload struct {
 	ID        string
-	Kind      Kind
 	StartedAt time.Time
 	EndedAt   time.Time
 	// ActiveSeconds is the app's timer, pauses left out. Nil means from each

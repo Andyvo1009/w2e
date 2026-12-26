@@ -1,6 +1,6 @@
 import * as SQLite from 'expo-sqlite';
 
-import type { Recording, RecordingKind, TrackPoint, UploadState } from './types';
+import type { Recording, TrackPoint, UploadState } from './types';
 
 // Every recording made on this phone, with what is left to send to the server.
 let database: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -65,7 +65,6 @@ function open() {
 type Row = {
   id: string;
   user_id: string;
-  kind: RecordingKind;
   status: Recording['status'];
   interrupted: number;
   started_at: number;
@@ -88,7 +87,6 @@ function toRecording(row: Row): StoredRecording {
   return {
     id: row.id,
     userID: row.user_id,
-    kind: row.kind,
     status: row.status,
     interrupted: row.interrupted === 1,
     startedAt: row.started_at,
@@ -111,10 +109,11 @@ export async function findFinished(userID: string) {
   return rows.map(toRecording);
 }
 
-export async function insertRecording(id: string, userID: string, kind: RecordingKind, now: number) {
+export async function insertRecording(id: string, userID: string, now: number) {
   const db = await open();
   await db.withTransactionAsync(async () => {
-    await db.runAsync("INSERT INTO recordings (id, user_id, kind, status, started_at) VALUES (?, ?, ?, 'recording', ?)", id, userID, kind, now);
+    // Users once chose the kind. It is not read anymore, but the column needs a value.
+    await db.runAsync("INSERT INTO recordings (id, user_id, kind, status, started_at) VALUES (?, ?, 'walk', 'recording', ?)", id, userID, now);
     await db.runAsync('INSERT INTO segments (recording_id, number, started_at) VALUES (?, 1, ?)', id, now);
   });
 }

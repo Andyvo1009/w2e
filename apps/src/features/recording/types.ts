@@ -1,5 +1,3 @@
-export type RecordingKind = 'walk' | 'run';
-
 export type UploadState =
   // Never sent, and stays on this phone.
   | 'kept'
@@ -21,7 +19,6 @@ export type SavedCopy = {
 
 export type Recording = {
   id: string;
-  kind: RecordingKind;
   status: 'recording' | 'paused' | 'finished';
   // The app was closed while recording. Time without location updates is not counted.
   interrupted: boolean;

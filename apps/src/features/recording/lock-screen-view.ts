@@ -1,10 +1,7 @@
-import type { RecordingKind } from './types';
-
 export type LockScreenContent = {
   recordingID: string;
-  kind: RecordingKind;
   state: 'recording' | 'weak' | 'paused';
-  // For example "Đang ghi buổi đi bộ".
+  // For example "Đang ghi buổi tập".
   title: string;
   // When a clock that was never paused would have started, so the system can run it. Null while paused.
   timerStart: number | null;

@@ -161,7 +161,7 @@ func TestUserPageShowsGPSEvidence(t *testing.T) {
 	ctx := t.Context()
 	w := s.createWalker("gps")
 
-	// A "walk" at 10 m/s for two minutes: a ride.
+	// A recording at 10 m/s for two minutes: a ride.
 	started := time.Now().Add(-2 * time.Hour).UTC().Truncate(time.Second)
 	points := make([]recording.Point, 41)
 	for i := range points {
@@ -171,7 +171,7 @@ func TestUserPageShowsGPSEvidence(t *testing.T) {
 	consentVersion := 1
 	_, err := s.recordings.UpdateConsent(ctx, w.id, true, &consentVersion)
 	require.NoError(t, err)
-	_, err = s.recordings.Save(ctx, w.id, recording.Upload{ID: uuid.New().String(), Kind: recording.KindWalk,
+	_, err = s.recordings.Save(ctx, w.id, recording.Upload{ID: uuid.New().String(),
 		StartedAt: started, EndedAt: started.Add(3 * time.Minute), Points: points})
 	require.NoError(t, err)
 	require.NoError(t, s.recordings.Review(ctx))
@@ -180,7 +180,7 @@ func TestUserPageShowsGPSEvidence(t *testing.T) {
 	assert.NotContains(t, body, "106.7", "the route should stay out of the page")
 	user := read[userResponse](s, api+"/users/"+w.id)
 	require.NotNil(t, user.GPS)
-	assert.InDelta(t, 3, user.GPS.Limits.WalkSpeedMPS, 0.001)
+	assert.InDelta(t, 6, user.GPS.Limits.SpeedMPS, 0.001)
 	require.Len(t, user.GPS.Recordings, 1)
 	require.NotNil(t, user.GPS.Recordings[0].SpeedMPS)
 	assert.InDelta(t, 9.9, *user.GPS.Recordings[0].SpeedMPS, 0.2)

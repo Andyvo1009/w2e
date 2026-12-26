@@ -125,9 +125,6 @@ func (s *Service) validate(u Upload) error {
 	if _, err := uuid.Parse(u.ID); err != nil {
 		return invalid("id")
 	}
-	if u.Kind != KindWalk && u.Kind != KindRun {
-		return invalid("kind")
-	}
 	if !u.EndedAt.After(u.StartedAt) || u.EndedAt.Sub(u.StartedAt) > maxDuration ||
 		u.EndedAt.After(now.Add(clockSkew)) || u.EndedAt.Before(now.Add(-maxUploadDelay)) {
 		return invalid("times")

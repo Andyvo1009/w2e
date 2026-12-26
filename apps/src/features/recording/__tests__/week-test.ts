@@ -16,7 +16,7 @@ test.each([
 
 function saved(id: string, startedAt: string, meters: number): Recording {
   return {
-    id, kind: 'walk', status: 'finished', interrupted: false, startedAt: Date.parse(startedAt), recordedMs: 600_000, segmentStartedAt: null, upload: 'uploaded',
+    id, status: 'finished', interrupted: false, startedAt: Date.parse(startedAt), recordedMs: 600_000, segmentStartedAt: null, upload: 'uploaded',
     saved: { meters, route: 'stored', lines: [] },
   };
 }
