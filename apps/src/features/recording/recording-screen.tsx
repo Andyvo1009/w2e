@@ -9,6 +9,7 @@ import { Button } from '@/components/button';
 import { Fact } from '@/components/fact';
 import { haptics } from '@/components/haptics';
 import { Heading } from '@/components/heading';
+import { HoldButton } from '@/components/hold-button';
 import { Loading } from '@/components/loading';
 import { Message } from '@/components/message';
 import { CrossFade, glide } from '@/components/motion';
@@ -160,19 +161,26 @@ function Controls({ recording, elapsed, meters, signal }: { recording: Recording
   const paused = recording.status === 'paused';
   const pace = paceOf(elapsed, meters);
 
-  const finish = () => Alert.alert(`Kết thúc ${activityName[recording.kind]}?`, 'Bạn không thể ghi tiếp sau khi kết thúc.', [
-    { text: 'Ghi tiếp', style: 'cancel' },
-    {
-      text: 'Kết thúc',
-      style: 'destructive',
-      onPress: () => void run(async () => {
-        const finished = await finishRecording();
-        if (!finished) return;
-        haptics.tap();
-        router.replace({ pathname: '/activities/[id]', params: { id: finished.id, finished: '1' } });
-      }),
-    },
-  ]);
+  const finish = async () => {
+    let closing = false;
+    await run(async () => {
+      const finished = await finishRecording();
+      if (!finished) return;
+      haptics.tap();
+      router.replace({ pathname: '/activities/[id]', params: { id: finished.id, finished: '1' } });
+      closing = true;
+    });
+    return closing;
+  };
+
+  const confirmFinish = () => Alert.alert(
+    `Kết thúc ${activityName[recording.kind]}?`,
+    'Bạn không thể ghi tiếp sau khi kết thúc. Lần sau, bạn có thể nhấn giữ nút Kết thúc để kết thúc ngay.',
+    [
+      { text: 'Ghi tiếp', style: 'cancel' },
+      { text: 'Kết thúc', style: 'destructive', onPress: () => void finish() },
+    ],
+  );
 
   return (
     <>
@@ -205,7 +213,14 @@ function Controls({ recording, elapsed, meters, signal }: { recording: Recording
           />
         </View>
         <View style={recordingStyles.action}>
-          <Button disabled={busy} label="Kết thúc" onPress={finish} />
+          <HoldButton
+            disabled={busy}
+            label="Kết thúc"
+            holdingLabel="Giữ tiếp…"
+            hint="Nhấn để xác nhận, hoặc nhấn giữ để kết thúc ngay"
+            onPress={confirmFinish}
+            onHold={finish}
+          />
         </View>
       </View>
     </>
