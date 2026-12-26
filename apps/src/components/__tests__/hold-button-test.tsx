@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, userEvent } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 
 import { duration } from '@/styles/tokens';
 
@@ -7,7 +8,7 @@ import { useReducedMotion } from '../use-reduced-motion';
 
 jest.mock('../use-reduced-motion', () => ({ useReducedMotion: jest.fn(() => false) }));
 
-const onPress = jest.fn();
+const onAssistivePress = jest.fn();
 const onHold = jest.fn(async () => true);
 
 beforeEach(() => {
@@ -16,7 +17,15 @@ beforeEach(() => {
 });
 
 const show = (disabled = false) => render(
-  <HoldButton label="Kết thúc" holdingLabel="Giữ tiếp…" hint="Nhấn giữ" disabled={disabled} onPress={onPress} onHold={onHold} />,
+  <HoldButton
+    label="Giữ để kết thúc"
+    accessibilityLabel="Kết thúc"
+    holdingLabel="Giữ tiếp…"
+    hint="Hỏi lại"
+    disabled={disabled}
+    onAssistivePress={onAssistivePress}
+    onHold={onHold}
+  />,
 );
 const button = () => screen.getByRole('button', { name: 'Kết thúc' });
 const wait = (time: number) => act(() => jest.advanceTimersByTimeAsync(time));
@@ -32,7 +41,7 @@ test('acts once when it is held to the end', async () => {
   await fireEvent(button(), 'pressOut');
   await wait(duration.hold * 2);
   expect(onHold).toHaveBeenCalledTimes(1);
-  expect(onPress).not.toHaveBeenCalled();
+  expect(onAssistivePress).not.toHaveBeenCalled();
 });
 
 test('stays full after it worked, and can be held again after it failed', async () => {
@@ -40,7 +49,7 @@ test('stays full after it worked, and can be held again after it failed', async 
   await show();
   await fireEvent(button(), 'longPress');
   await wait(duration.hold);
-  expect(screen.getByText('Kết thúc')).toBeOnTheScreen();
+  expect(screen.getByText('Giữ để kết thúc')).toBeOnTheScreen();
   expect(button()).toBeEnabled();
 
   await fireEvent(button(), 'longPress');
@@ -55,7 +64,7 @@ test('does nothing when it is let go early, and starts over the next time', asyn
   await fireEvent(button(), 'longPress');
   await wait(duration.hold - 100);
   await fireEvent(button(), 'pressOut');
-  expect(screen.getByText('Kết thúc')).toBeOnTheScreen();
+  expect(screen.getByText('Giữ để kết thúc')).toBeOnTheScreen();
   await wait(duration.hold * 2);
   expect(onHold).not.toHaveBeenCalled();
 
@@ -66,14 +75,25 @@ test('does nothing when it is let go early, and starts over the next time', asyn
   expect(onHold).toHaveBeenCalledTimes(1);
 });
 
-test('leaves a short press to its own action', async () => {
+test('does nothing when it is tapped', async () => {
+  const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
   await show();
-  await fireEvent(button(), 'pressIn');
-  await fireEvent(button(), 'pressOut');
-  await fireEvent.press(button());
+  await user.press(button());
+  await user.press(button());
   await wait(duration.hold * 2);
-  expect(screen.getByText('Kết thúc')).toBeOnTheScreen();
-  expect(onPress).toHaveBeenCalledTimes(1);
+  expect(screen.getByText('Giữ để kết thúc')).toBeOnTheScreen();
+  expect(onAssistivePress).not.toHaveBeenCalled();
+  expect(onHold).not.toHaveBeenCalled();
+});
+
+test.each([
+  ['ios', 'accessibilityTap'],
+  ['android', 'accessibilityAction'],
+] as const)('lets a screen reader on %s press it', async (system, event) => {
+  jest.replaceProperty(Platform, 'OS', system);
+  await show();
+  await fireEvent(button(), event, { nativeEvent: { actionName: 'activate' } });
+  expect(onAssistivePress).toHaveBeenCalledTimes(1);
   expect(onHold).not.toHaveBeenCalled();
 });
 
@@ -87,11 +107,11 @@ test('does not act after it has left the screen', async () => {
 
 test('cannot be pressed or held while disabled', async () => {
   await show(true);
-  await fireEvent.press(button());
+  await fireEvent(button(), 'accessibilityTap');
   await fireEvent(button(), 'longPress');
   await wait(duration.hold);
   expect(button()).toBeDisabled();
-  expect(onPress).not.toHaveBeenCalled();
+  expect(onAssistivePress).not.toHaveBeenCalled();
   expect(onHold).not.toHaveBeenCalled();
 });
 

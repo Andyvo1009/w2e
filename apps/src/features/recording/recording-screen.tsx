@@ -175,7 +175,7 @@ function Controls({ recording, elapsed, meters, signal }: { recording: Recording
 
   const confirmFinish = () => Alert.alert(
     `Kết thúc ${activityName[recording.kind]}?`,
-    'Bạn không thể ghi tiếp sau khi kết thúc. Lần sau, bạn có thể nhấn giữ nút Kết thúc để kết thúc ngay.',
+    'Bạn không thể ghi tiếp sau khi kết thúc.',
     [
       { text: 'Ghi tiếp', style: 'cancel' },
       { text: 'Kết thúc', style: 'destructive', onPress: () => void finish() },
@@ -215,10 +215,11 @@ function Controls({ recording, elapsed, meters, signal }: { recording: Recording
         <View style={recordingStyles.action}>
           <HoldButton
             disabled={busy}
-            label="Kết thúc"
+            label="Giữ để kết thúc"
+            accessibilityLabel="Kết thúc"
             holdingLabel="Giữ tiếp…"
-            hint="Nhấn để xác nhận, hoặc nhấn giữ để kết thúc ngay"
-            onPress={confirmFinish}
+            hint="Hỏi lại trước khi kết thúc"
+            onAssistivePress={confirmFinish}
             onHold={finish}
           />
         </View>

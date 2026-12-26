@@ -77,9 +77,19 @@ test('finishes the recording when the button is held', async () => {
   expect(ask).not.toHaveBeenCalled();
 });
 
-test('asks before finishing after a short press', async () => {
+test('keeps recording when the finish button is tapped', async () => {
   const ask = jest.spyOn(Alert, 'alert').mockImplementation();
   await fireEvent.press(await startWalk());
+  await act(() => jest.advanceTimersByTimeAsync(duration.hold * 2));
+
+  expect(ask).not.toHaveBeenCalled();
+  expect(phone.active).not.toBeNull();
+  expect(phone.finished).toHaveLength(0);
+});
+
+test('asks a screen reader user before finishing', async () => {
+  const ask = jest.spyOn(Alert, 'alert').mockImplementation();
+  await fireEvent(await startWalk(), 'accessibilityTap');
   expect(phone.active).not.toBeNull();
 
   const choices = ask.mock.calls[0][2]!;

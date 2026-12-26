@@ -41,8 +41,9 @@ export const recordingStyles = StyleSheet.create({
   panelContent: { padding: spacing.lg, gap: spacing.md },
   stats: { flexDirection: 'row', gap: spacing.lg },
   // Side by side, or stacked when large text does not fit.
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
-  action: { flexGrow: 1, minWidth: '45%' },
+  actions: { flexDirection: 'row', gap: spacing.md },
+  // Equal widths, so a button keeps its size when its label changes. Large text wraps inside it.
+  action: { flex: 1 },
 });
 
 // Page 11.
