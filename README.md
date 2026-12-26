@@ -804,7 +804,8 @@ while a recording continues in the background. Both also show the recording on t
 ### Recording on the lock screen
 
 From start to finish, the lock screen shows the activity, elapsed time, distance, average pace,
-and whether the recording is running, paused, or has a weak GPS signal. It never shows a map,
+and whether the recording is running, paused, or has a weak GPS signal. On iOS, ten shoe
+prints fill up on the way to the next kilometer. It never shows a map,
 places or account details, and has no buttons. Tapping it opens the recording screen.
 
 - The numbers come from the same functions as the recording screen. The system runs the clock;

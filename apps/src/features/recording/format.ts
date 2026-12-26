@@ -48,6 +48,13 @@ export function formatDistance(meters: number) {
   return `${formatKilometers(meters)} km`;
 }
 
+// The next whole kilometer, and how many tenths of the way there are done. Rounds like
+// formatDistance, so it always fits the distance next to it.
+export function nextKilometer(meters: number) {
+  const hundredths = Math.round(meters / 10);
+  return { label: `${Math.floor(hundredths / 100) + 1} km`, tenths: Math.floor((hundredths % 100) / 10) };
+}
+
 export function formatStart(at: number) {
   return dateTime.format(new Date(at));
 }

@@ -11,6 +11,8 @@ export type LockScreenContent = {
   elapsed: string;
   spokenElapsed: string;
   distance: string;
+  // The next whole kilometer, and how many tenths of the way there are done.
+  next: { label: string; tenths: number };
   // Null when the distance is too short to tell.
   pace: string | null;
   spokenPace: string;

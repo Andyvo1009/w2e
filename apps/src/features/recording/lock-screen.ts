@@ -1,7 +1,7 @@
 import { AppState } from 'react-native';
 
 import { traceRoute } from './distance';
-import { activityStatus, formatDistance, formatDuration, formatPace, paceOf, spokenDuration, spokenPace } from './format';
+import { activityStatus, formatDistance, formatDuration, formatPace, nextKilometer, paceOf, spokenDuration, spokenPace } from './format';
 import { clearLockScreen, type LockScreenContent, showOnLockScreen } from './lock-screen-view';
 import { onRecordingChanged } from './recording-changes';
 import { lostAfter, signalOf } from './signal';
@@ -42,6 +42,7 @@ function contentOf(recording: StoredRecording, points: TrackPoint[], now: number
     elapsed: formatDuration(elapsed),
     spokenElapsed: spokenDuration(elapsed),
     distance: formatDistance(meters),
+    next: nextKilometer(meters),
     pace: pace === null ? null : formatPace(pace),
     spokenPace: pace === null ? 'chưa có' : spokenPace(pace),
     weakSignal: 'GPS yếu',
