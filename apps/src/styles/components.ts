@@ -12,6 +12,9 @@ export const textStyles = StyleSheet.create({
   onDark: { color: palette.surface },
   center: { textAlign: 'center' },
   end: { textAlign: 'right' },
+  // A note with links in the sentence. The tall lines make the links easier to tap.
+  legal: { color: palette.secondary, textAlign: 'center', lineHeight: spacing.xl },
+  legalLink: { color: palette.ink, lineHeight: spacing.xl, textDecorationLine: 'underline' },
   // Digits keep the same width, so changing numbers do not jump.
   tabular: { fontVariant: ['tabular-nums'] },
 });
