@@ -76,6 +76,12 @@ const tracks = {
   'a gap in the signal': track({ parts: [[60, 1.4, 0], [90, 1.4, 0, 'gap'], [60, 1.4, 0]] }),
   'one fix': track({ parts: [[1, 0, 0]] }),
   'no usable fixes': track({ parts: [[30, 1.4, 0]], accuracy: 120 }),
+  'a ride mid-walk': track({ parts: [[60, 1.4, 0], [60, 15, 0], [60, 1.4, 0]] }),
+  'a ride with noisy fixes and a slow stretch': track({ parts: [[60, 1.4, 0], [40, 16, 4], [15, 5, 0], [40, 0, 17], [60, 0, 1.4]], noise: 8 }),
+  'a ride from the start with few fixes': track({ parts: [[80, 14, 0], [100, 1.4, 0]], every: 4, speed: false }),
+  'a ride through a gap in the signal': track({ parts: [[60, 1.4, 0], [30, 15, 0], [90, 15, 0, 'gap'], [30, 15, 0], [60, 1.4, 0]] }),
+  'a ride through a tunnel, then a walk': track({ parts: [[60, 1.4, 0], [90, 14, 0, 'gap'], [120, 1.4, 0]] }),
+  'a slower ride through a tunnel, then a walk': track({ parts: [[60, 1.4, 0], [90, 8, 0, 'gap'], [60, 0, 1.4]] }),
 };
 
 const cases = Object.entries(tracks).map(([name, points]) => {

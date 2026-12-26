@@ -10,7 +10,7 @@ import (
 // These rules and values are the app's, in apps/src/features/recording/distance.ts,
 // so a recording shows the same distance on the phone that made it and on another
 // one. Change both together and regenerate testdata/tracks.json. They only shape the
-// stored route and its summary; they never change points, flags or eligibility.
+// stored route and its summary; they never change points or eligibility.
 const (
 	earthRadius = 6_371_000.0 // meters
 	// maxAccuracy drops fixes the device itself reports as more uncertain than this.
@@ -25,8 +25,16 @@ const (
 	// to be larger than the errors of both fixes.
 	minUnsureMove = 5.0 // meters
 	// maxSpeed is faster than any runner, so reaching a point this fast means a
-	// GPS jump, not movement.
+	// GPS jump, or a ride when it goes on.
 	maxSpeed = 12.0 // meters per second
+	// A ride is this fast for at least minRide and minRideMoves moves in a row, which
+	// no GPS jump is.
+	minRide      = 10 * time.Second
+	minRideMoves = 3
+	// Crossing a gap in the signal longer than maxSignalGap faster than maxGapSpeed on
+	// average was no run, but a ride, as through a tunnel.
+	maxSignalGap = 30 * time.Second
+	maxGapSpeed  = 6.0 // meters per second
 
 	// movingSpread and stillSpread say how far a position is expected to change per
 	// second, as a variance in square meters.
@@ -49,18 +57,19 @@ const (
 type processed struct {
 	points        []Point   // sorted by segment, then time
 	kept          []bool    // per point: used for the route
-	route         [][]Point // the kept points with their jitter evened out, one line per segment with a move
+	route         [][]Point // the kept points with their jitter evened out, one line per part with a move
 	meters        float64   // the length of the route
 	keptCount     int
 	rejected      int // dropped as GPS errors: inaccurate, repeated or impossible fixes
+	ridden        ride
 	activeSeconds int
 	movingSeconds int
 	quality       Quality
 }
 
 // process sorts the points by segment and time, drops those that are GPS errors and
-// measures the route through the others. Points in different segments are never
-// joined, so nothing covered during a pause counts.
+// measures the route through the others. Segments and the parts of one before and after
+// a ride are never joined, so nothing covered during a pause or a ride counts.
 func process(points []Point) processed {
 	sorted := slices.Clone(points)
 	sort.SliceStable(sorted, func(i, j int) bool {
@@ -71,15 +80,25 @@ func process(points []Point) processed {
 	})
 	result := processed{points: sorted, kept: make([]bool, len(sorted)), rejected: len(sorted)}
 	var active, moving time.Duration
+	part := 0
 	for first := 0; first < len(sorted); {
 		end := first + 1
 		for end < len(sorted) && sorted[end].Segment == sorted[first].Segment {
 			end++
 		}
 		active += sorted[end-1].RecordedAt.Sub(sorted[first].RecordedAt)
-		fixes := plausibleFixes(sorted, first, end)
-		result.rejected -= len(fixes)
-		moving += result.trace(fixes)
+		parts, ridden := split(sorted, usable(sorted, first, end))
+		result.rejected -= ridden.fixes
+		result.ridden.fixes += ridden.fixes
+		result.ridden.meters += ridden.meters
+		result.ridden.duration += ridden.duration
+		for _, indexes := range parts {
+			for _, fixes := range splitAtRiddenGaps(sorted, plausibleFixes(sorted, indexes)) {
+				part++
+				result.rejected -= len(fixes)
+				moving += result.trace(fixes, part)
+			}
+		}
 		first = end
 	}
 	result.activeSeconds = int(active / time.Second)
@@ -88,26 +107,99 @@ func process(points []Point) processed {
 	return result
 }
 
-// plausibleFixes returns the indexes of a segment's points, from first until end,
-// without repeated times, weak fixes and jumps. After a jump it follows both places
-// until one has more fixes, because the earlier fixes can be the wrong ones, as when
-// the first is far off.
-func plausibleFixes(points []Point, first, end int) []int {
-	var fixes, other []int
-	follows := func(track []int, i int) bool {
-		previous, p := points[track[len(track)-1]], points[i]
-		return distance(previous, p) <= maxSpeed*p.RecordedAt.Sub(previous.RecordedAt).Seconds()
-	}
+// usable returns the indexes of a segment's points, from first until end, without
+// repeated times and weak fixes.
+func usable(points []Point, first, end int) []int {
+	var fixes []int
 	for i := first; i < end; i++ {
-		p := points[i]
-		if (i > first && p.RecordedAt.Equal(points[i-1].RecordedAt)) || p.AccuracyMeters > maxAccuracy {
+		if (i > first && points[i].RecordedAt.Equal(points[i-1].RecordedAt)) || points[i].AccuracyMeters > maxAccuracy {
 			continue
 		}
+		fixes = append(fixes, i)
+	}
+	return fixes
+}
+
+// follows reports whether someone on foot can get from one point to the next.
+func follows(previous, p Point) bool {
+	return distance(previous, p) <= maxSpeed*p.RecordedAt.Sub(previous.RecordedAt).Seconds()
+}
+
+// ride adds up what was covered faster than anyone can run.
+type ride struct {
+	fixes    int
+	meters   float64
+	duration time.Duration
+}
+
+// split divides a segment's usable fixes at every ride, whose fixes are left out.
+func split(points []Point, fixes []int) (parts [][]int, total ride) {
+	ridden := findRides(points, fixes)
+	for i, index := range fixes {
+		if ridden[i] {
+			previous := points[fixes[i-1]]
+			total.fixes++
+			total.meters += distance(previous, points[index])
+			total.duration += points[index].RecordedAt.Sub(previous.RecordedAt)
+			continue
+		}
+		if i == 0 || ridden[i-1] {
+			parts = append(parts, nil)
+		}
+		parts[len(parts)-1] = append(parts[len(parts)-1], index)
+	}
+	return parts, total
+}
+
+// findRides says for each fix of a segment whether it was reached by riding. In every
+// stretch just long enough to judge, most moves and the way from its first to its last
+// fix have to be too fast. The moves also have to lead somewhere, because GPS jumps go
+// back and forth.
+func findRides(points []Point, fixes []int) []bool {
+	at := func(i int) Point { return points[fixes[i]] }
+	lasted := func(from, to int) time.Duration { return at(to).RecordedAt.Sub(at(from).RecordedAt) }
+	ridden := make([]bool, len(fixes))
+	from := 0
+	for to := minRideMoves; to < len(fixes); to++ {
+		for from+1 <= to-minRideMoves && lasted(from+1, to) >= minRide {
+			from++
+		}
+		if lasted(from, to) < minRide || follows(at(from), at(to)) {
+			continue
+		}
+		count, first, last, covered := 0, 0, 0, 0.0
+		for i := from + 1; i <= to; i++ {
+			covered += distance(at(i-1), at(i))
+			if follows(at(i-1), at(i)) {
+				continue
+			}
+			if count == 0 {
+				first = i
+			}
+			count, last = count+1, i
+		}
+		if count*2 <= to-from || distance(at(from), at(to))*2 <= covered {
+			continue
+		}
+		for i := first; i <= last; i++ {
+			ridden[i] = true
+		}
+	}
+	return ridden
+}
+
+// plausibleFixes returns the indexes of a part's fixes without jumps. After a jump it
+// follows both places until one has more fixes, because the earlier fixes can be the
+// wrong ones, as when the first is far off.
+func plausibleFixes(points []Point, part []int) []int {
+	var fixes, other []int
+	reaches := func(track []int, i int) bool { return follows(points[track[len(track)-1]], points[i]) }
+	for _, i := range part {
 		switch {
-		case len(fixes) == 0 || follows(fixes, i):
+		case len(fixes) == 0 || reaches(fixes, i):
 			fixes, other = append(fixes, i), nil
 			continue
-		case len(other) > 0 && follows(other, i):
+		case len(other) > 0 && reaches(other, i):
 			other = append(other, i)
 		default:
 			other = []int{i}
@@ -119,14 +211,33 @@ func plausibleFixes(points []Point, first, end int) []int {
 	return fixes
 }
 
-// trace adds the route through a segment's plausible fixes and returns its moving time.
-func (r *processed) trace(indexes []int) (moving time.Duration) {
+// splitAtRiddenGaps splits a part where the signal was lost and the user came out of the
+// gap too far away for a run. Losing the signal is normal, so it raises no flag.
+func splitAtRiddenGaps(points []Point, fixes []int) (parts [][]int) {
+	for i, index := range fixes {
+		if i > 0 {
+			previous, p := points[fixes[i-1]], points[index]
+			gap := p.RecordedAt.Sub(previous.RecordedAt)
+			if gap <= maxSignalGap || distance(previous, p) <= maxGapSpeed*gap.Seconds() {
+				parts[len(parts)-1] = append(parts[len(parts)-1], index)
+				continue
+			}
+		}
+		parts = append(parts, []int{index})
+	}
+	return parts
+}
+
+// trace adds the route through a part's plausible fixes and returns its moving time. In
+// the route, Segment is the number of the part.
+func (r *processed) trace(indexes []int, part int) (moving time.Duration) {
 	if len(indexes) == 0 {
 		return 0
 	}
 	fixes := make([]Point, len(indexes))
 	for i, index := range indexes {
 		fixes[i] = r.points[index]
+		fixes[i].Segment = part
 	}
 	motions := make([]motion, len(fixes))
 	for i := range fixes {
