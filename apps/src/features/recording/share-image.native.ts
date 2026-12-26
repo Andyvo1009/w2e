@@ -1,3 +1,4 @@
+import { setImageAsync } from 'expo-clipboard';
 import * as Sharing from 'expo-sharing';
 import { type HostInstance, Platform } from 'react-native';
 import { captureRef, releaseCapture } from 'react-native-view-shot';
@@ -11,4 +12,9 @@ export async function shareImage(view: HostInstance) {
     // On Android the chosen app can still be reading the image. It is removed the next time the app opens.
     if (Platform.OS === 'ios') releaseCapture(uri);
   }
+}
+
+// Copies the view as an image, which keeps its transparent parts when it is pasted on a photo.
+export async function copyImage(view: HostInstance) {
+  await setImageAsync(await captureRef(view, { format: 'png', result: 'base64' }));
 }

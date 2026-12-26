@@ -9,6 +9,14 @@
   "secondary": "#66666B",
   "error": "#B3261E",
   "scrim": "#00000066",
+  "mapPanel": "#000000C2",
   "photoTrack": "#FFFFFF80",
+  "checker": "#77777C",
+  "sunset": "#8A1F3D",
+  "night": "#0B1026",
+  "dusk": "#3B2A5C",
+  "river": "#00494D",
+  "leaf": "#0F6B5C",
+  "sun": "#FFD166",
   "googleBorder": "#747775"
 }

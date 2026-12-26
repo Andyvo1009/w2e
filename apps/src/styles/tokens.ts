@@ -31,14 +31,18 @@ export const size = {
   // Width divided by height of the Dibo logo.
   logoRatio: 473 / 240,
   splashLogo: 96,
-  shareLogo: 44,
+  shareLogo: 36,
   welcomeHero: 280,
   homeHero: 320,
   voucherHero: 290,
   map: 270,
   routeLine: 5,
-  shareRoute: 250,
   shareLine: 5,
+  // The edge that keeps the route apart from a map or a photo.
+  shareLineEdge: 3,
+  // The strip at the bottom of a map with the name of its provider, which has to stay visible.
+  mapCredit: 30,
+  swatch: 48,
   smallRoute: 36,
   smallRouteLine: 3,
   // Distance between two marks of the step goal ruler.
@@ -52,6 +56,8 @@ const weight = { regular: '400', semibold: '600', bold: '700' } as const;
 
 // No font family, so iOS uses SF Pro and Android uses Roboto.
 export const typography = {
+  // Only on the shared image.
+  poster: { fontWeight: weight.bold, fontSize: 104, lineHeight: 112, letterSpacing: -3 },
   hero: { fontWeight: weight.bold, fontSize: 72, lineHeight: 80, letterSpacing: -1.5 },
   display: { fontWeight: weight.bold, fontSize: 60, lineHeight: 70, letterSpacing: -1 },
   amount: { fontWeight: weight.bold, fontSize: 40, lineHeight: 48 },

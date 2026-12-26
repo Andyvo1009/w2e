@@ -40,8 +40,12 @@ export function spokenDuration(ms: number) {
   return `${Math.floor(seconds / 3600)} giờ ${Math.floor(seconds / 60) % 60} phút ${seconds % 60} giây`;
 }
 
+export function formatKilometers(meters: number) {
+  return kilometers.format(meters / 1000);
+}
+
 export function formatDistance(meters: number) {
-  return `${kilometers.format(meters / 1000)} km`;
+  return `${formatKilometers(meters)} km`;
 }
 
 export function formatStart(at: number) {
